@@ -166,7 +166,6 @@
   "tm5-user-pool": {
     "resource_type": "cognito_idp",
     "username_attributes": ["email"],
-    "auto_verified_attributes": ["email"],
     "user_pool_clients": [
       {
         "client_name": "restaurant-app",
