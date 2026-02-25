@@ -33,5 +33,21 @@
     ],
     "resource_type": "iam_role",
     "tags": {}
+  },
+
+  "Users": {
+    "resource_type": "dynamodb_table",
+    "hash_key_name": "userId",
+    "hash_key_type": "S",
+    "read_capacity": 1,
+    "write_capacity": 1,
+    "global_indexes": [
+      {
+        "index_name": "email-index",
+        "index_key_name": "email",
+        "index_key_type": "S"
+      }
+    ],
+    "tags": {}
   }
 }
