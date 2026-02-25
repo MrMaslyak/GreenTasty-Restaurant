@@ -22,7 +22,7 @@ public class SeedTablesHandler implements  RequestHandler<Map<String, Object>, S
     public String handleRequest(Map<String, Object> stringObjectMap, Context context) {
         context.getLogger().log("Starting seed...");
         seedLocations();
-//        seedStuffEmailList();
+        seedStaffEmailList();
         seedTables();
         seedMenuItems();
         seedUsers();
@@ -57,6 +57,36 @@ public class SeedTablesHandler implements  RequestHandler<Map<String, Object>, S
         );
 
         helper.putItems(tableName, locations, "locationId");
+    }
+
+    private void seedStaffEmailList() {
+        String tableName = TABLE_PREFIX + "-StaffEmailList";
+
+        List<Map<String, AttributeValue>> staffEmails = List.of(
+                Map.of(
+                        "email",      helper.str("waiter1@restaurant.com"),
+                        "role",       helper.str("WAITER"),
+                        "locationId", helper.str("loc-001"),
+                        "createdAt",  helper.str(Instant.now().toString()),
+                        "addedBy",    helper.str("a1b2c3d4-e5f6-7890-abcd-ef1234567890")
+                ),
+                Map.of(
+                        "email",      helper.str("waiter2@restaurant.com"),
+                        "role",       helper.str("WAITER"),
+                        "locationId", helper.str("loc-002"),
+                        "createdAt",  helper.str(Instant.now().toString()),
+                        "addedBy",    helper.str("a1b2c3d4-e5f6-7890-abcd-ef1234567890")
+                ),
+                Map.of(
+                        "email",      helper.str("waiter3@restaurant.com"),
+                        "role",       helper.str("WAITER"),
+                        "locationId", helper.str("loc-001"),
+                        "createdAt",  helper.str(Instant.now().toString()),
+                        "addedBy",    helper.str("a1b2c3d4-e5f6-7890-abcd-ef1234567890")
+                )
+        );
+
+        helper.putItems(tableName, staffEmails, "email");
     }
 
     private void seedTables() {
