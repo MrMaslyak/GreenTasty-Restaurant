@@ -1,0 +1,145 @@
+{
+  "lambda-basic-execution": {
+    "policy_content": {
+      "Statement": [
+        {
+          "Action": [
+            "logs:CreateLogGroup",
+            "logs:CreateLogStream",
+            "logs:PutLogEvents",
+            "dynamodb:GetItem",
+            "dynamodb:Query",
+            "dynamodb:PutItem",
+            "dynamodb:Batch*",
+            "dynamodb:DeleteItem",
+            "ssm:PutParameter",
+            "ssm:GetParameter",
+            "kms:Decrypt"
+          ],
+          "Effect": "Allow",
+          "Resource": "*"
+        }
+      ],
+      "Version": "2012-10-17"
+    },
+    "resource_type": "iam_policy",
+    "tags": {}
+  },
+  "api-handler-role": {
+    "predefined_policies": [],
+    "principal_service": "lambda",
+    "custom_policies": [
+      "lambda-basic-execution"
+    ],
+    "resource_type": "iam_role",
+    "tags": {}
+  },
+
+  "Users": {
+    "resource_type": "dynamodb_table",
+    "hash_key_name": "userId",
+    "hash_key_type": "S",
+    "read_capacity": 1,
+    "write_capacity": 1,
+    "global_indexes": [
+      {
+        "name": "email-index",
+        "index_key_name": "email",
+        "index_key_type": "S"
+      }
+    ],
+    "tags": {}
+  },
+
+  "Locations": {
+    "resource_type": "dynamodb_table",
+    "hash_key_name": "locationId",
+    "hash_key_type": "S",
+    "read_capacity": 1,
+    "write_capacity": 1,
+    "tags": {}
+  },
+
+  "Tables": {
+    "resource_type": "dynamodb_table",
+    "hash_key_name": "tableId",
+    "hash_key_type": "S",
+    "read_capacity": 1,
+    "write_capacity": 1,
+    "global_indexes": [
+      {
+        "name": "locationId-index",
+        "index_key_name": "locationId",
+        "index_key_type": "S"
+      }
+    ],
+    "tags": {}
+  },
+  "Reservations": {
+    "resource_type": "dynamodb_table",
+    "hash_key_name": "reservationId",
+    "hash_key_type": "S",
+    "read_capacity": 1,
+    "write_capacity": 1,
+    "global_indexes": [
+      {
+        "name": "customerId-index",
+        "index_key_name": "customerId",
+        "index_key_type": "S"
+      },
+      {
+        "name": "waiterId-index",
+        "index_key_name": "waiterId",
+        "index_key_type": "S"
+      },
+      {
+        "name": "tableId-index",
+        "index_key_name": "tableId",
+        "index_key_type": "S"
+      }
+    ],
+    "tags": {}
+  },
+
+  "Orders": {
+    "resource_type": "dynamodb_table",
+    "hash_key_name": "orderId",
+    "hash_key_type": "S",
+    "read_capacity": 1,
+    "write_capacity": 1,
+    "global_indexes": [
+      {
+        "name": "reservationId-index",
+        "index_key_name": "reservationId",
+        "index_key_type": "S"
+      }
+    ],
+    "tags": {}
+  },
+
+
+  "MenuItems": {
+    "resource_type": "dynamodb_table",
+    "hash_key_name": "dishId",
+    "hash_key_type": "S",
+    "read_capacity": 1,
+    "write_capacity": 1,
+    "tags": {}
+  },
+
+  "Feedback": {
+    "resource_type": "dynamodb_table",
+    "hash_key_name": "feedbackId",
+    "hash_key_type": "S",
+    "read_capacity": 1,
+    "write_capacity": 1,
+    "global_indexes": [
+      {
+        "name": "reservationId-index",
+        "index_key_name": "reservationId",
+        "index_key_type": "S"
+      }
+    ],
+    "tags": {}
+  }
+}
