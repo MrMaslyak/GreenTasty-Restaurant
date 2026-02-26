@@ -14,7 +14,11 @@
             "dynamodb:DeleteItem",
             "ssm:PutParameter",
             "ssm:GetParameter",
-            "kms:Decrypt"
+            "kms:Decrypt",
+            "cognito-idp:SignUp",
+            "cognito-idp:AdminAddUserToGroup",
+            "cognito-idp:AdminGetUser",
+            "cognito-idp:ListUsersInGroup"
           ],
           "Effect": "Allow",
           "Resource": "*"
@@ -219,5 +223,30 @@
         "precedence": 3
       }
     ]
+  },
+  "restaurant-api": {
+    "resource_type": "api_gateway",
+    "deploy_stage": "dev",
+    "minimum_compression_size": 0,
+    "resources": {
+      "/auth/sign-up": {
+        "enable_cors": true,
+        "POST": {
+          "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      }
+    },
+    "tags": {
+      "team": "5"
+    }
   }
 }
