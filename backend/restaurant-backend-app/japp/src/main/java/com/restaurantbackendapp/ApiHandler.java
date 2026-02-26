@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.restaurantbackendapp.handler.SignUpHandler;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
+import com.restaurantbackendapp.handler.SignInHandler;
 import com.syndicate.deployment.annotations.lambda.LambdaHandler;
 import com.syndicate.deployment.model.DeploymentRuntime;
 import com.syndicate.deployment.model.RetentionSetting;
@@ -28,6 +29,8 @@ import java.util.Map;
 public class ApiHandler implements RequestHandler<Map<String, Object>, Map<String, Object>> {
 
     private final SignUpHandler signUpHandler = new SignUpHandler();
+    private final SignInHandler signInHandler = new SignInHandler();
+
 
     public Map<String, Object> handleRequest(Map<String, Object> request, Context context) {
         context.getLogger().log("FULL REQUEST: " + request.toString());
@@ -40,6 +43,8 @@ public class ApiHandler implements RequestHandler<Map<String, Object>, Map<Strin
             // ─── Auth routes ───────────────────────────────
             if ("/auth/sign-up".equals(path) && "POST".equals(method)) {
                return signUpHandler.handle(request, context);
+            } else if ("/auth/sign-in".equals(path) && "POST".equals(method)) {
+                return signInHandler.handle(request, context);
             }
 
             // ─── 404 если роут не найден ───────────────────

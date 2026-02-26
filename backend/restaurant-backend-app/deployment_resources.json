@@ -19,7 +19,8 @@
             "cognito-idp:SignUp",
             "cognito-idp:AdminAddUserToGroup",
             "cognito-idp:AdminGetUser",
-            "cognito-idp:ListUsersInGroup"
+            "cognito-idp:ListUsersInGroup",
+            "cognito-idp:AdminListGroupsForUser"
           ],
           "Effect": "Allow",
           "Resource": "*"
@@ -197,7 +198,8 @@
         "explicit_auth_flows": [
           "ALLOW_ADMIN_USER_PASSWORD_AUTH",
           "ALLOW_USER_SRP_AUTH",
-          "ALLOW_REFRESH_TOKEN_AUTH"
+          "ALLOW_REFRESH_TOKEN_AUTH",
+          "ALLOW_USER_PASSWORD_AUTH"
         ],
         "access_token_validity": 1,
         "id_token_validity": 1,
@@ -233,6 +235,21 @@
     "minimum_compression_size": 0,
     "resources": {
       "/auth/sign-up": {
+        "enable_cors": true,
+        "POST": {
+          "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/auth/sign-in": {
         "enable_cors": true,
         "POST": {
           "authorization_type": "NONE",
