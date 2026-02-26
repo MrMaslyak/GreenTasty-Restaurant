@@ -180,11 +180,13 @@
     "custom_attributes": [
       {
         "name": "firstName",
-        "type": "String"
+        "type": "String",
+        "mutable": true
       },
       {
         "name": "lastName",
-        "type": "String"
+        "type": "String",
+        "mutable": true
       }
     ],
     "user_pool_clients": [
