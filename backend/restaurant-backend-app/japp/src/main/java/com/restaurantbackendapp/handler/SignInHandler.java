@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.model.request.SignInRequest;
 import com.restaurantbackendapp.model.response.SignInResponse;
+import com.restaurantbackendapp.model.validator.SignInValidator;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 
@@ -23,6 +24,8 @@ public class SignInHandler {
         try {
             String bodyString = (String) request.get("body");
             SignInRequest signInRequest = OBJECT_MAPPER.readValue(bodyString, SignInRequest.class);
+
+            SignInValidator.validate(signInRequest);
 
             var authResponse = COGNITO_CLIENT.initiateAuth(InitiateAuthRequest.builder()
                     .authFlow(AuthFlowType.USER_PASSWORD_AUTH)
@@ -63,9 +66,14 @@ public class SignInHandler {
 
             return createResponse(200, responseBody);
 
+        } catch (IllegalArgumentException e) {
+            // Validator returns descriptive error messages by design
+            return createResponse(400, Map.of("message", e.getMessage()));
+        } catch (NotAuthorizedException | UserNotFoundException e) {
+            return createResponse(401, Map.of("message", "Invalid email or password"));
         } catch (Exception e) {
             context.getLogger().log("Sign-in error: " + e.getMessage());
-            return createResponse(400, Map.of("message", "Invalid email or password"));
+            return createResponse(500, Map.of("message", "Server-side sign in error"));
         }
     }
 
