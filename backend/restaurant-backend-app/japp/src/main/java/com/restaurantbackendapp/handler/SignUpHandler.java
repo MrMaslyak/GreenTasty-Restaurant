@@ -15,6 +15,7 @@ import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
 
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -73,6 +74,19 @@ public class SignUpHandler {
                             .build()
             );
             context.getLogger().log("Cognito signUp success");
+
+            AttributeType emailVerified = AttributeType.builder()
+                    .name("email_verified")
+                    .value("true")
+                    .build();
+
+            AdminUpdateUserAttributesRequest requestUpdate = AdminUpdateUserAttributesRequest.builder()
+                    .userPoolId(USER_POOL_ID)
+                    .username(body.email)
+                    .userAttributes(Arrays.asList(emailVerified))
+                    .build();
+
+            cognito.adminUpdateUserAttributes(requestUpdate);
 
             //Check staff email
             Map <String, AttributeValue> attributeValue = new HashMap<>();
