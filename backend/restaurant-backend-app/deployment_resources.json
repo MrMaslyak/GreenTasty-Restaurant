@@ -20,7 +20,8 @@
             "cognito-idp:AdminAddUserToGroup",
             "cognito-idp:AdminGetUser",
             "cognito-idp:ListUsersInGroup",
-            "cognito-idp:AdminListGroupsForUser"
+            "cognito-idp:AdminListGroupsForUser",
+            "cognito-idp:AdminUpdateUserAttributes"
           ],
           "Effect": "Allow",
           "Resource": "*"
