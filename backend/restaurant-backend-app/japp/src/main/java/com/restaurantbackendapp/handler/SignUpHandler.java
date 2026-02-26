@@ -33,9 +33,11 @@ public class SignUpHandler {
 
         try {
             // Parse body
+            context.getLogger().log("FULL REQUEST: " + request.toString());
             String bodyStr = (String) request.get("body");
             SignUpRequest body = objectMapper.readValue(bodyStr, SignUpRequest.class);
             context.getLogger().log("Parsed email: " + body.email);
+
 
             // Validate input
             validator.validate(body);

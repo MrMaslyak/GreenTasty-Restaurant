@@ -30,11 +30,12 @@ public class ApiHandler implements RequestHandler<Map<String, Object>, Map<Strin
     private final SignUpHandler signUpHandler = new SignUpHandler();
 
     public Map<String, Object> handleRequest(Map<String, Object> request, Context context) {
+        context.getLogger().log("FULL REQUEST: " + request.toString());
         String path = (String) request.get("path");
         String method = (String) request.get("httpMethod");
 
         context.getLogger().log("Request: " + method + " " + path);
-
+        context.getLogger().log("Request: " + method + " " + path);
         try {
             // ─── Auth routes ───────────────────────────────
             if ("/auth/sign-up".equals(path) && "POST".equals(method)) {
