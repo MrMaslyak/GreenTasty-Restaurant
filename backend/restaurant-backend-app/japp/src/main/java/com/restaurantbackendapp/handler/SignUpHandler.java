@@ -62,11 +62,11 @@ public class SignUpHandler {
                                             .value(body.email)
                                             .build(),
                                     AttributeType.builder()
-                                            .name("firstName")
+                                            .name("givenName")
                                             .value(body.firstName)
                                             .build(),
                                     AttributeType.builder()
-                                            .name("lastName")
+                                            .name("familyName")
                                             .value(body.lastName)
                                             .build()
 
