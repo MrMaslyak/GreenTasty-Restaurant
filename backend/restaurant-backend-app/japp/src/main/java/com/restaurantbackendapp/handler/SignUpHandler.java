@@ -3,11 +3,13 @@ package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.request.SignUpRequest;
 import com.restaurantbackendapp.model.validator.SignUpValidator;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 
 
 import java.util.HashMap;
@@ -23,12 +25,11 @@ public class SignUpHandler {
     private final SignUpValidator validator = new SignUpValidator();
 
     public Map<String, Object> handle(Map<String, Object> request, Context context) {
-        // Создаём клиентов внутри метода
         CognitoIdentityProviderClient cognito = CognitoIdentityProviderClient.create();
         DynamoDbClient dynamoDB = DynamoDbClient.create();
 
         try {
-            // Парсим body
+            // Parse body
             String bodyStr = (String) request.get("body");
             SignUpRequest body = objectMapper.readValue(bodyStr, SignUpRequest.class);
             context.getLogger().log("Parsed email: " + body.email);
@@ -36,7 +37,7 @@ public class SignUpHandler {
             // Validate input
             validator.validate(body);
 
-            // Регистрируем в Cognito
+            // Register in Cognito
             cognito.signUp(
                     software.amazon.awssdk.services.cognitoidentityprovider.model
                             .SignUpRequest.builder()
@@ -53,22 +54,19 @@ public class SignUpHandler {
             );
             context.getLogger().log("Cognito signUp success");
 
-
-            // Сохраняем firstName, lastName в DynamoDB Users
-            String now = java.time.Instant.now().toString();
-            Map<String, software.amazon.awssdk.services.dynamodb.model.AttributeValue> item = new HashMap<>();
-            item.put("userId",    software.amazon.awssdk.services.dynamodb.model.AttributeValue.builder().s(body.email).build());
-            item.put("email",     software.amazon.awssdk.services.dynamodb.model.AttributeValue.builder().s(body.email).build());
-            item.put("firstName", software.amazon.awssdk.services.dynamodb.model.AttributeValue.builder().s(body.firstName).build());
-            item.put("lastName",  software.amazon.awssdk.services.dynamodb.model.AttributeValue.builder().s(body.lastName).build());
-            item.put("role",      software.amazon.awssdk.services.dynamodb.model.AttributeValue.builder().s("ROLE").build());
-            item.put("createdAt", software.amazon.awssdk.services.dynamodb.model.AttributeValue.builder().s(now).build());
-            item.put("updatedAt", software.amazon.awssdk.services.dynamodb.model.AttributeValue.builder().s(now).build());
-
-            dynamoDB.putItem(software.amazon.awssdk.services.dynamodb.model.PutItemRequest.builder()
-                    .tableName(TABLE_PREFIX + "-Users")
-                    .item(item)
-                    .build());
+//          Save in DB with current user-data
+            dynamoDB.putItem(
+                    PutItemRequest.builder()
+                            .tableName(TABLE_PREFIX + "-Users")
+                            .item(DynamoDbMapper.userItem(
+                                    body.email,
+                                    body.email,
+                                    body.firstName,
+                                    body.lastName,
+                                    "ROLE"
+                            ))
+                            .build()
+            );
 
 
             return response(201, "User registered successfully");
