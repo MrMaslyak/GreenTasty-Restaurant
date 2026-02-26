@@ -92,7 +92,7 @@ public class SignUpHandler {
                     .userPoolId(USER_POOL_ID)
                     .username(body.email)
                     .build();
-            AdminConfirmSignUpResponse response = cognito.adminConfirmSignUp(confirmRequest);
+            cognito.adminConfirmSignUp(confirmRequest);
 
             //Check staff email
             Map <String, AttributeValue> attributeValue = new HashMap<>();
