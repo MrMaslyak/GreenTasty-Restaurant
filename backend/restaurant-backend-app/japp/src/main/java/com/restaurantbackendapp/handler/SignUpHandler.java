@@ -4,6 +4,7 @@ package com.restaurantbackendapp.handler;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.model.request.SignUpRequest;
+import com.restaurantbackendapp.model.validator.SignUpValidator;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -19,6 +20,7 @@ public class SignUpHandler {
     private final String CLIENT_ID = System.getenv("COGNITO_CLIENT_ID");
     private final String TABLE_PREFIX = System.getenv("TABLE_PREFIX") != null
             ? System.getenv("TABLE_PREFIX") : "dev";
+    private final SignUpValidator validator = new SignUpValidator();
 
     public Map<String, Object> handle(Map<String, Object> request, Context context) {
         // Создаём клиентов внутри метода
@@ -30,6 +32,9 @@ public class SignUpHandler {
             String bodyStr = (String) request.get("body");
             SignUpRequest body = objectMapper.readValue(bodyStr, SignUpRequest.class);
             context.getLogger().log("Parsed email: " + body.email);
+
+            // Validate input
+            validator.validate(body);
 
             // Регистрируем в Cognito
             cognito.signUp(
@@ -68,6 +73,9 @@ public class SignUpHandler {
 
             return response(201, "User registered successfully");
 
+        } catch (IllegalArgumentException e) {
+            context.getLogger().log("ERROR: " + e.getMessage());
+            return response(400, e.getMessage());
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
             return response(500, "Internal server error");
