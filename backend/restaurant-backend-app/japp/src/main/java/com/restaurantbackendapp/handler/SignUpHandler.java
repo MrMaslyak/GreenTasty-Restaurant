@@ -18,7 +18,6 @@ import java.util.Map;
 public class SignUpHandler {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final String USER_POOL_ID = System.getenv("COGNITO_USER_POOL_ID");
     private final String CLIENT_ID = System.getenv("COGNITO_CLIENT_ID");
     private final String TABLE_PREFIX = System.getenv("TABLE_PREFIX") != null
             ? System.getenv("TABLE_PREFIX") : "dev";
@@ -48,7 +47,16 @@ public class SignUpHandler {
                                     AttributeType.builder()
                                             .name("email")
                                             .value(body.email)
+                                            .build(),
+                                    AttributeType.builder()
+                                            .name("firstName")
+                                            .value(body.firstName)
+                                            .build(),
+                                    AttributeType.builder()
+                                            .name("lastName")
+                                            .value(body.lastName)
                                             .build()
+
                             )
                             .build()
             );
