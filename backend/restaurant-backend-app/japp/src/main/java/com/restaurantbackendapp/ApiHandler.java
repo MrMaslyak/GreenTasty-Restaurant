@@ -2,6 +2,9 @@ package com.restaurantbackendapp;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
+import com.restaurantbackendapp.handler.SignUpHandler;
+import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
+import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
 import com.syndicate.deployment.annotations.lambda.LambdaHandler;
 import com.syndicate.deployment.model.DeploymentRuntime;
 import com.syndicate.deployment.model.RetentionSetting;
@@ -17,8 +20,14 @@ import java.util.Map;
 	aliasName = "${lambdas_alias_name}",
 	logsExpiration = RetentionSetting.SYNDICATE_ALIASES_SPECIFIED
 )
+@EnvironmentVariables(value = {
+        @EnvironmentVariable(key = "COGNITO_USER_POOL_ID", value = "eu-north-1_sKwUaDgX0"),
+        @EnvironmentVariable(key = "COGNITO_CLIENT_ID", value = "6dq3nubjddrj6qlupnvitm9cue"),
+        @EnvironmentVariable(key = "TABLE_PREFIX", value = "dev")
+})
 public class ApiHandler implements RequestHandler<Map<String, Object>, Map<String, Object>> {
 
+    private final SignUpHandler signUpHandler = new SignUpHandler();
 
     public Map<String, Object> handleRequest(Map<String, Object> request, Context context) {
         String path = (String) request.get("path");
@@ -29,7 +38,7 @@ public class ApiHandler implements RequestHandler<Map<String, Object>, Map<Strin
         try {
             // ─── Auth routes ───────────────────────────────
             if ("/auth/sign-up".equals(path) && "POST".equals(method)) {
-//                return signUpHandler.handle(request, context);
+               return signUpHandler.handle(request, context);
             }
 
             // ─── 404 если роут не найден ───────────────────
@@ -42,11 +51,15 @@ public class ApiHandler implements RequestHandler<Map<String, Object>, Map<Strin
     }
 
     private Map<String, Object> response(int statusCode, String message) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("message", message);
+        String bodyJson = "{\"message\": \"" + message + "\"}";
+
         Map<String, Object> result = new HashMap<>();
         result.put("statusCode", statusCode);
-        result.put("body", body);
+        result.put("body", bodyJson);
+        result.put("headers", Map.of(
+                "Content-Type", "application/json",
+                "Access-Control-Allow-Origin", "*"
+        ));
         return result;
     }
 }
