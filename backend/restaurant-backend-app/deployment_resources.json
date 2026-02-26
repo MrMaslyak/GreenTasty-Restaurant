@@ -179,18 +179,6 @@
       "require_numbers": true
     },
     "username_attributes": ["email"],
-    "custom_attributes": [
-      {
-        "name": "firstName",
-        "type": "String",
-        "mutable": true
-      },
-      {
-        "name": "lastName",
-        "type": "String",
-        "mutable": true
-      }
-    ],
     "user_pool_clients": [
       {
         "client_name": "restaurant-app",

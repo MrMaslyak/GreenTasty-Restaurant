@@ -40,8 +40,8 @@ public class SignInHandler {
                     .username(signInRequest.getEmail())
                     .build());
 
-            String firstName = getAttributeValue(userResponse.userAttributes(), "custom:firstName");
-            String lastName = getAttributeValue(userResponse.userAttributes(), "custom:lastName");
+            String firstName = getAttributeValue(userResponse.userAttributes(), "given_name");
+            String lastName = getAttributeValue(userResponse.userAttributes(), "family_name");
 
             var groupsResponse = COGNITO_CLIENT.adminListGroupsForUser(AdminListGroupsForUserRequest.builder()
                     .userPoolId(USER_POOL_ID)
