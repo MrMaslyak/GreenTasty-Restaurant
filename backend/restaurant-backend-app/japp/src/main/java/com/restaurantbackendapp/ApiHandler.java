@@ -3,6 +3,7 @@ package com.restaurantbackendapp;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.restaurantbackendapp.handler.RefreshTokenHandler;
+import com.restaurantbackendapp.handler.SignOutHandler;
 import com.restaurantbackendapp.handler.SignUpHandler;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
@@ -32,6 +33,7 @@ public class ApiHandler implements RequestHandler<Map<String, Object>, Map<Strin
     private final SignUpHandler signUpHandler = new SignUpHandler();
     private final SignInHandler signInHandler = new SignInHandler();
     private final RefreshTokenHandler refreshHandler = new RefreshTokenHandler();
+    private final SignOutHandler signOutHandler = new SignOutHandler();
 
     public Map<String, Object> handleRequest(Map<String, Object> request, Context context) {
         context.getLogger().log("FULL REQUEST: " + request.toString());
@@ -46,8 +48,10 @@ public class ApiHandler implements RequestHandler<Map<String, Object>, Map<Strin
                return signUpHandler.handle(request, context);
             } else if ("/auth/sign-in".equals(path) && "POST".equals(method)) {
                 return signInHandler.handle(request, context);
-            } else if ("/auth/refresh".equals(path) && "POST".equals(method)) {
+            } else if ("/auth/sign-out".equals(path) && "POST".equals(method)) {
                 return refreshHandler.handle(request, context);
+            } else if ("/auth/refresh".equals(path) && "POST".equals(method)) {
+                return signOutHandler.handle(request, context);
             }
 
             // ─── 404 если роут не найден ───────────────────
