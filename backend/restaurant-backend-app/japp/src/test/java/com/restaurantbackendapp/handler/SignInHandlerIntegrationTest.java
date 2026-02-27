@@ -1,17 +1,19 @@
 package com.restaurantbackendapp.handler;
 
-import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
-import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
+import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import software.amazon.awssdk.services.sts.StsClient;
 import software.amazon.awssdk.services.sts.model.AssumeRoleRequest;
 import software.amazon.awssdk.services.sts.model.AssumeRoleResponse;
@@ -29,27 +31,27 @@ import static org.mockito.Mockito.when;
 public class SignInHandlerIntegrationTest {
 
     // AWS Config
-    private static final String REGION       = "eu-north-1";
+    private static final String REGION = "eu-north-1";
     private static final String USER_POOL_ID = "eu-north-1_sKwUaDgX0";
-    private static final String CLIENT_ID    = "6dq3nubjddrj6qlupnvitm9cue";
+    private static final String CLIENT_ID = "6dq3nubjddrj6qlupnvitm9cue";
     private static final String TABLE_PREFIX = "dev";
 
     // Test data — already created
     private static final String TEST_EMAIL_CUSTOMER = "example@grestaurant.com";
-    private static final String TEST_EMAIL_WAITER   = "waiterExample@restaurant.com";
-    private static final String TEST_EMAIL_ADMIN    = "adminExample@restaurant.com";
-    private static final String VALID_PASSWORD      = "Test123!";
-    private static final String WRONG_PASSWORD      = "WrongPass999!";
-    private static final String TEST_EMPTY          = "";
+    private static final String TEST_EMAIL_WAITER = "waiterExample@restaurant.com";
+    private static final String TEST_EMAIL_ADMIN = "adminExample@restaurant.com";
+    private static final String VALID_PASSWORD = "Test123!";
+    private static final String WRONG_PASSWORD = "WrongPass999!";
+    private static final String TEST_EMPTY = "";
     private static DynamoDbClient dynamoDB;
     private static SignInHandler handler;
     private static Context context;
 
     private static void setEnvFromDotenv(Dotenv dotenv) throws Exception {
         Map<String, String> toSet = new HashMap<>();
-        toSet.put("AWS_REGION",            dotenv.get("AWS_REGION",            REGION));
-        toSet.put("COGNITO_CLIENT_ID",     dotenv.get("COGNITO_CLIENT_ID",     CLIENT_ID));
-        toSet.put("COGNITO_USER_POOL_ID",  dotenv.get("COGNITO_USER_POOL_ID",  USER_POOL_ID));
+        toSet.put("AWS_REGION", dotenv.get("AWS_REGION", REGION));
+        toSet.put("COGNITO_CLIENT_ID", dotenv.get("COGNITO_CLIENT_ID", CLIENT_ID));
+        toSet.put("COGNITO_USER_POOL_ID", dotenv.get("COGNITO_USER_POOL_ID", USER_POOL_ID));
 
         Class<?> processEnvClass = Class.forName("java.lang.ProcessEnvironment");
 
@@ -76,9 +78,9 @@ public class SignInHandlerIntegrationTest {
             setEnvFromDotenv(dotenv);
             System.setProperty("aws.region", REGION);
 
-            String accessKey    = dotenv.get("AWS_ACCESS_KEY_ID",     System.getenv("AWS_ACCESS_KEY_ID"));
-            String secretKey    = dotenv.get("AWS_SECRET_ACCESS_KEY", System.getenv("AWS_SECRET_ACCESS_KEY"));
-            String sessionToken = dotenv.get("AWS_SESSION_TOKEN",     System.getenv("AWS_SESSION_TOKEN"));
+            String accessKey = dotenv.get("AWS_ACCESS_KEY_ID", System.getenv("AWS_ACCESS_KEY_ID"));
+            String secretKey = dotenv.get("AWS_SECRET_ACCESS_KEY", System.getenv("AWS_SECRET_ACCESS_KEY"));
+            String sessionToken = dotenv.get("AWS_SESSION_TOKEN", System.getenv("AWS_SESSION_TOKEN"));
 
             System.out.println("AWS_ACCESS_KEY_ID: " + accessKey);
 
@@ -109,9 +111,9 @@ public class SignInHandlerIntegrationTest {
             );
 
             Map<String, String> roleEnv = new HashMap<>();
-            roleEnv.put("AWS_ACCESS_KEY_ID",     roleCredentials.accessKeyId());
-            roleEnv.put("AWS_SECRET_ACCESS_KEY",  roleCredentials.secretAccessKey());
-            roleEnv.put("AWS_SESSION_TOKEN",      roleCredentials.sessionToken());
+            roleEnv.put("AWS_ACCESS_KEY_ID", roleCredentials.accessKeyId());
+            roleEnv.put("AWS_SECRET_ACCESS_KEY", roleCredentials.secretAccessKey());
+            roleEnv.put("AWS_SESSION_TOKEN", roleCredentials.sessionToken());
 
             Class<?> processEnvClass = Class.forName("java.lang.ProcessEnvironment");
 
@@ -142,17 +144,21 @@ public class SignInHandlerIntegrationTest {
         }
     }
 
-    private Map<String, Object> buildRequest(String email, String password) {
-        Map<String, Object> request = new HashMap<>();
-        request.put("body", String.format(
-                "{\"email\":\"%s\",\"password\":\"%s\"}", email, password));
-        System.out.println("Request body: " + request.get("body"));
+    private APIGatewayProxyRequestEvent buildRequest(String email, String password) {
+        var body = String.format("{\"email\":\"%s\",\"password\":\"%s\"}", email, password);
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent().withBody(body);
+        System.out.println("Request body: " + request.getBody());
         return request;
     }
 
-    private String extractField(Map<String, Object> response, String field) throws Exception {
-        String body = (String) response.get("body");
-        return new ObjectMapper().readTree(body).path(field).asText();
+    private String extractField(APIGatewayProxyRequestEvent response, String field) throws Exception {
+        String body = response.getBody();
+        return new ObjectMapper().readTree(body).path(field).asText(null);
+    }
+
+    private String extractField(APIGatewayProxyResponseEvent response, String field) throws Exception {
+        String body = response.getBody();
+        return new ObjectMapper().readTree(body).path(field).asText(null);
     }
 
     // ===== SUCCESSFUL LOGIN =====
@@ -160,14 +166,14 @@ public class SignInHandlerIntegrationTest {
     @Test
     @Order(1)
     void loginCustomerSuccessfully() throws Exception {
-        Map<String, Object> response = handler.handle(
-                buildRequest(TEST_EMAIL_CUSTOMER, VALID_PASSWORD), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(TEST_EMAIL_CUSTOMER, VALID_PASSWORD), context, null);
 
-        System.out.println("Response: " + response.get("body"));
-        assertEquals(200, response.get("statusCode"));
+        System.out.println("Response: " + response.getBody());
+        assertEquals(200, response.getStatusCode());
 
-        assertFalse(extractField(response, "idToken").isEmpty(),      "idToken має бути присутній");
-        assertFalse(extractField(response, "accessToken").isEmpty(),  "accessToken має бути присутній");
+        assertFalse(extractField(response, "idToken").isEmpty(), "idToken має бути присутній");
+        assertFalse(extractField(response, "accessToken").isEmpty(), "accessToken має бути присутній");
         assertFalse(extractField(response, "refreshToken").isEmpty(), "refreshToken має бути присутній");
         assertEquals("CUSTOMER", extractField(response, "role"));
 
@@ -180,11 +186,11 @@ public class SignInHandlerIntegrationTest {
     @Test
     @Order(2)
     void loginWaiterSuccessfully() throws Exception {
-        Map<String, Object> response = handler.handle(
-                buildRequest(TEST_EMAIL_WAITER, VALID_PASSWORD), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(TEST_EMAIL_WAITER, VALID_PASSWORD), context, null);
 
-        System.out.println("Response: " + response.get("body"));
-        assertEquals(200, response.get("statusCode"));
+        System.out.println("Response: " + response.getBody());
+        assertEquals(200, response.getStatusCode());
 
         assertFalse(extractField(response, "idToken").isEmpty());
         assertEquals("WAITER", extractField(response, "role"));
@@ -198,11 +204,11 @@ public class SignInHandlerIntegrationTest {
     @Test
     @Order(3)
     void loginAdminSuccessfully() throws Exception {
-        Map<String, Object> response = handler.handle(
-                buildRequest(TEST_EMAIL_ADMIN, VALID_PASSWORD), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(TEST_EMAIL_ADMIN, VALID_PASSWORD), context, null);
 
-        System.out.println("Response: " + response.get("body"));
-        assertEquals(200, response.get("statusCode"));
+        System.out.println("Response: " + response.getBody());
+        assertEquals(200, response.getStatusCode());
 
         assertFalse(extractField(response, "idToken").isEmpty());
         assertEquals("ADMIN", extractField(response, "role"));
@@ -218,23 +224,22 @@ public class SignInHandlerIntegrationTest {
     @Test
     @Order(4)
     void responseShouldContainFullName() throws Exception {
-        Map<String, Object> response = handler.handle(
-                buildRequest(TEST_EMPTY, TEST_EMPTY), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(TEST_EMPTY, TEST_EMPTY), context, null);
 
-        System.out.println("Response: " + response.get("body"));
-        assertEquals(400, response.get("statusCode"));
+        System.out.println("Response: " + response.getBody());
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     @Order(5)
     void responseShouldHaveContentTypeHeader() {
-        Map<String, Object> response = handler.handle(
-                buildRequest(TEST_EMAIL_CUSTOMER, VALID_PASSWORD), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(TEST_EMAIL_CUSTOMER, VALID_PASSWORD), context, null);
 
-        assertEquals(200, response.get("statusCode"));
+        assertEquals(200, response.getStatusCode());
 
-        @SuppressWarnings("unchecked")
-        Map<String, String> headers = (Map<String, String>) response.get("headers");
+        Map<String, String> headers = response.getHeaders();
         assertNotNull(headers);
         assertEquals("application/json", headers.get("Content-Type"));
     }
@@ -244,21 +249,21 @@ public class SignInHandlerIntegrationTest {
     @Test
     @Order(6)
     void shouldReturn422WhenPasswordIsWrong() {
-        Map<String, Object> response = handler.handle(
-                buildRequest(TEST_EMAIL_CUSTOMER, WRONG_PASSWORD), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(TEST_EMAIL_CUSTOMER, WRONG_PASSWORD), context, null);
 
-        System.out.println("Response: " + response.get("body"));
-        assertEquals(422, response.get("statusCode"));
+        System.out.println("Response: " + response.getBody());
+        assertEquals(422, response.getStatusCode());
     }
 
     @Test
     @Order(7)
     void shouldReturn422WhenUserDoesNotExist() {
-        Map<String, Object> response = handler.handle(
-                buildRequest("nonexistent@restaurant.com", VALID_PASSWORD), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("nonexistent@restaurant.com", VALID_PASSWORD), context, null);
 
-        System.out.println("Response: " + response.get("body"));
-        assertEquals(422, response.get("statusCode"));
+        System.out.println("Response: " + response.getBody());
+        assertEquals(422, response.getStatusCode());
     }
 
     // ===== VALIDATION =====
@@ -266,43 +271,42 @@ public class SignInHandlerIntegrationTest {
     @Test
     @Order(8)
     void shouldReturn400WhenEmailIsEmpty() {
-        Map<String, Object> response = handler.handle(
-                buildRequest("", VALID_PASSWORD), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("", VALID_PASSWORD), context, null);
 
-        System.out.println("Response: " + response.get("body"));
-        assertEquals(400, response.get("statusCode"));
+        System.out.println("Response: " + response.getBody());
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     @Order(9)
     void shouldReturn400WhenPasswordIsEmpty() {
-        Map<String, Object> response = handler.handle(
-                buildRequest(TEST_EMAIL_CUSTOMER, ""), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(TEST_EMAIL_CUSTOMER, ""), context, null);
 
-        System.out.println("Response: " + response.get("body"));
-        assertEquals(400, response.get("statusCode"));
+        System.out.println("Response: " + response.getBody());
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     @Order(10)
     void shouldReturn400WhenEmailFormatIsInvalid() {
-        Map<String, Object> response = handler.handle(
-                buildRequest("not-an-email", VALID_PASSWORD), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("not-an-email", VALID_PASSWORD), context, null);
 
-        System.out.println("Response: " + response.get("body"));
-        assertEquals(400, response.get("statusCode"));
+        System.out.println("Response: " + response.getBody());
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     @Order(11)
     void shouldReturn400WhenBodyIsNull() {
-        Map<String, Object> request = new HashMap<>();
-        request.put("body", null);
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent().withBody(null);
 
-        Map<String, Object> response = handler.handle(request, context);
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
 
-        System.out.println("Response: " + response.get("body"));
-        assertEquals(400, response.get("statusCode"));
+        System.out.println("Response: " + response.getBody());
+        assertEquals(400, response.getStatusCode());
     }
 
     // ===== HELPERS =====

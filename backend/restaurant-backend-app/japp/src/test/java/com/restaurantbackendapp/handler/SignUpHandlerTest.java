@@ -2,6 +2,8 @@ package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -14,9 +16,7 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -45,14 +45,13 @@ public class SignUpHandlerTest {
         handler = new SignUpHandler(cognito, dynamoDB, "test-pool-id", "test-client-id", "dev");
     }
 
-    private Map<String, Object> buildRequest(String firstName, String lastName,
-                                             String email, String password) {
-        Map<String, Object> request = new HashMap<>();
-        request.put("body", String.format(
+    private APIGatewayProxyRequestEvent buildRequest(String firstName, String lastName,
+                                                     String email, String password) {
+        var body = String.format(
                 "{\"firstName\":\"%s\",\"lastName\":\"%s\",\"email\":\"%s\",\"password\":\"%s\"}",
                 firstName, lastName, email, password
-        ));
-        return request;
+        );
+        return new APIGatewayProxyRequestEvent().withBody(body);
     }
 
     // ===== SUCCESS =====
@@ -68,104 +67,104 @@ public class SignUpHandlerTest {
         when(cognito.signUp(any(software.amazon.awssdk.services.cognitoidentityprovider.model.SignUpRequest.class)))
                 .thenReturn(SignUpResponse.builder().build());
 
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "Smith", "john@example.com", "Test123!@#"),
-                context
+                context, null
         );
 
-        assertEquals(201, response.get("statusCode"));
+        assertEquals(201, response.getStatusCode());
     }
 
     // ===== VALIDATION 400 =====
 
     @Test
     void shouldReturn400WhenFirstNameIsEmpty() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("", "Smith", "john@example.com", "Test123!@#"),
-                context
+                context, null
         );
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     void shouldReturn400WhenLastNameIsEmpty() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "", "john@example.com", "Test123!@#"),
-                context
+                context, null
         );
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     void shouldReturn400WhenEmailIsEmpty() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "Smith", "", "Test123!@#"),
-                context
+                context, null
         );
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     void shouldReturn400WhenEmailIsInvalid() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "Smith", "invalid-email", "Test123!@#"),
-                context
+                context, null
         );
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     void shouldReturn400WhenPasswordIsEmpty() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "Smith", "john@example.com", ""),
-                context
+                context, null
         );
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     void shouldReturn400WhenPasswordTooShort() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "Smith", "john@example.com", "T1!a"),
-                context
+                context, null
         );
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     void shouldReturn400WhenPasswordNoUppercase() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "Smith", "john@example.com", "test123!@#"),
-                context
+                context, null
         );
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     void shouldReturn400WhenPasswordNoLowercase() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "Smith", "john@example.com", "TEST123!@#"),
-                context
+                context, null
         );
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     void shouldReturn400WhenPasswordNoDigit() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "Smith", "john@example.com", "TestABC!@#"),
-                context
+                context, null
         );
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     void shouldReturn400WhenPasswordNoSpecialChar() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "Smith", "john@example.com", "TestABC123"),
-                context
+                context, null
         );
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     // ===== EMAIL EXISTS 409 =====
@@ -175,11 +174,11 @@ public class SignUpHandlerTest {
         when(dynamoDB.scan(any(ScanRequest.class)))
                 .thenReturn(ScanResponse.builder().count(1).build());
 
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "Smith", "john@example.com", "Test123!@#"),
-                context
+                context, null
         );
-        assertEquals(409, response.get("statusCode"));
+        assertEquals(409, response.getStatusCode());
     }
 
     @Test
@@ -190,11 +189,11 @@ public class SignUpHandlerTest {
         when(cognito.signUp(any(software.amazon.awssdk.services.cognitoidentityprovider.model.SignUpRequest.class)))
                 .thenThrow(UsernameExistsException.builder().message("Email address already exists").build());
 
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "Smith", "john@example.com", "Test123!@#"),
-                context
+                context, null
         );
-        assertEquals(409, response.get("statusCode"));
+        assertEquals(409, response.getStatusCode());
     }
 
     // ===== SERVER ERROR 500 =====
@@ -204,10 +203,10 @@ public class SignUpHandlerTest {
         when(dynamoDB.scan(any(ScanRequest.class)))
                 .thenThrow(new RuntimeException("DynamoDB connection failed"));
 
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("John", "Smith", "john@example.com", "Test123!@#"),
-                context
+                context, null
         );
-        assertEquals(500, response.get("statusCode"));
+        assertEquals(500, response.getStatusCode());
     }
 }

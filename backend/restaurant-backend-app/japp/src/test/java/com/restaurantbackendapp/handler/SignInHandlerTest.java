@@ -2,6 +2,8 @@ package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -11,8 +13,6 @@ import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityPr
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 
 import java.lang.reflect.Field;
-import java.util.HashMap;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -47,8 +47,8 @@ public class SignInHandlerTest {
 
         // Підміняємо статичні final поля через Unsafe (Java 17+)
         injectStaticField("COGNITO_CLIENT", cognito);
-        injectStaticField("CLIENT_ID",      "test-client-id");
-        injectStaticField("USER_POOL_ID",   "test-pool-id");
+        injectStaticField("CLIENT_ID", "test-client-id");
+        injectStaticField("USER_POOL_ID", "test-pool-id");
     }
 
     private void injectStaticField(String fieldName, Object value) throws Exception {
@@ -61,11 +61,9 @@ public class SignInHandlerTest {
         unsafe.putObject(unsafe.staticFieldBase(field), unsafe.staticFieldOffset(field), value);
     }
 
-    private Map<String, Object> buildRequest(String email, String password) {
-        Map<String, Object> request = new HashMap<>();
-        request.put("body", String.format(
-                "{\"email\":\"%s\",\"password\":\"%s\"}", email, password));
-        return request;
+    private APIGatewayProxyRequestEvent buildRequest(String email, String password) {
+        var body = String.format("{\"email\":\"%s\",\"password\":\"%s\"}", email, password);
+        return new APIGatewayProxyRequestEvent().withBody(body);
     }
 
     private void mockSuccessfulAuth(String role) {
@@ -100,66 +98,65 @@ public class SignInHandlerTest {
     void shouldReturn200WhenValidCustomerCredentials() {
         mockSuccessfulAuth("CUSTOMER");
 
-        Map<String, Object> response = handler.handle(
-                buildRequest("john@example.com", "Test123!"), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("john@example.com", "Test123!"), context, null);
 
-        assertEquals(200, response.get("statusCode"));
+        assertEquals(200, response.getStatusCode());
     }
 
     @Test
     void shouldReturn200WhenValidWaiterCredentials() {
         mockSuccessfulAuth("WAITER");
 
-        Map<String, Object> response = handler.handle(
-                buildRequest("waiter@example.com", "Test123!"), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("waiter@example.com", "Test123!"), context, null);
 
-        assertEquals(200, response.get("statusCode"));
+        assertEquals(200, response.getStatusCode());
     }
 
     @Test
     void shouldReturn200WhenValidAdminCredentials() {
         mockSuccessfulAuth("ADMIN");
 
-        Map<String, Object> response = handler.handle(
-                buildRequest("admin@example.com", "Test123!"), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("admin@example.com", "Test123!"), context, null);
 
-        assertEquals(200, response.get("statusCode"));
+        assertEquals(200, response.getStatusCode());
     }
 
     // ===== VALIDATION 400 =====
 
     @Test
     void shouldReturn400WhenEmailIsEmpty() {
-        Map<String, Object> response = handler.handle(
-                buildRequest("", "Test123!"), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("", "Test123!"), context, null);
 
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     void shouldReturn400WhenPasswordIsEmpty() {
-        Map<String, Object> response = handler.handle(
-                buildRequest("john@example.com", ""), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("john@example.com", ""), context, null);
 
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     void shouldReturn400WhenEmailIsInvalid() {
-        Map<String, Object> response = handler.handle(
-                buildRequest("not-an-email", "Test123!"), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("not-an-email", "Test123!"), context, null);
 
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     @Test
     void shouldReturn400WhenBodyIsNull() {
-        Map<String, Object> request = new HashMap<>();
-        request.put("body", null);
+        var request = new APIGatewayProxyRequestEvent().withBody(null);
 
-        Map<String, Object> response = handler.handle(request, context);
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
 
-        assertEquals(400, response.get("statusCode"));
+        assertEquals(400, response.getStatusCode());
     }
 
     // ===== INVALID CREDENTIALS 422 =====
@@ -170,10 +167,10 @@ public class SignInHandlerTest {
                 .thenThrow(NotAuthorizedException.builder()
                         .message("Incorrect username or password").build());
 
-        Map<String, Object> response = handler.handle(
-                buildRequest("john@example.com", "WrongPass999!"), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("john@example.com", "WrongPass999!"), context, null);
 
-        assertEquals(422, response.get("statusCode"));
+        assertEquals(422, response.getStatusCode());
     }
 
     @Test
@@ -182,10 +179,10 @@ public class SignInHandlerTest {
                 .thenThrow(UserNotFoundException.builder()
                         .message("User does not exist").build());
 
-        Map<String, Object> response = handler.handle(
-                buildRequest("nonexistent@example.com", "Test123!"), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("nonexistent@example.com", "Test123!"), context, null);
 
-        assertEquals(422, response.get("statusCode"));
+        assertEquals(422, response.getStatusCode());
     }
 
     // ===== SERVER ERROR 500 =====
@@ -195,9 +192,9 @@ public class SignInHandlerTest {
         when(cognito.initiateAuth(any(InitiateAuthRequest.class)))
                 .thenThrow(new RuntimeException("Cognito connection failed"));
 
-        Map<String, Object> response = handler.handle(
-                buildRequest("john@example.com", "Test123!"), context);
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("john@example.com", "Test123!"), context, null);
 
-        assertEquals(500, response.get("statusCode"));
+        assertEquals(500, response.getStatusCode());
     }
 }

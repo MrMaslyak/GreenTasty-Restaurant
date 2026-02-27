@@ -2,6 +2,8 @@ package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
@@ -12,8 +14,8 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
+import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import software.amazon.awssdk.services.sts.StsClient;
 import software.amazon.awssdk.services.sts.model.AssumeRoleRequest;
 import software.amazon.awssdk.services.sts.model.AssumeRoleResponse;
@@ -128,14 +130,14 @@ class SignUpHandlerIntegrationTest {
         dynamoDB.close();
     }
 
-    private Map<String, Object> buildRequest(String firstName, String lastName,
-                                             String email, String password) {
-        Map<String, Object> request = new HashMap<>();
-        request.put("body", String.format(
+    private APIGatewayProxyRequestEvent buildRequest(String firstName, String lastName,
+                                                     String email, String password) {
+        var body = String.format(
                 "{\"firstName\":\"%s\",\"lastName\":\"%s\",\"email\":\"%s\",\"password\":\"%s\"}",
                 firstName, lastName, email, password
-        ));
-        System.out.println("Request body: " + request.get("body"));
+        );
+        var request = new APIGatewayProxyRequestEvent().withBody(body);
+        System.out.println("Request body: " + request.getBody());
         return request;
     }
 
@@ -144,13 +146,13 @@ class SignUpHandlerIntegrationTest {
     @Test
     @Order(1)
     void shouldRegisterCustomerSuccessfully() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(FIRST_NAME, LAST_NAME, TEST_EMAIL_CUSTOMER, VALID_PASSWORD),
-                context
+                context, null // we have no path params in sign-up endpoint
         );
 
-        System.out.println("Response: " + response.get("body"));
-        assertEquals(201, response.get("statusCode"));
+        System.out.println("Response: " + response.getBody());
+        assertEquals(201, response.getStatusCode());
 
         // Verify user exists in DynamoDB
         Map<String, AttributeValue> item = getUserFromDynamoDB(TEST_EMAIL_CUSTOMER);
@@ -166,12 +168,12 @@ class SignUpHandlerIntegrationTest {
     @Test
     @Order(2)
     void shouldAssignWaiterRoleWhenEmailInStaffList() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(FIRST_NAME, LAST_NAME, TEST_EMAIL_WAITER, VALID_PASSWORD),
-                context
+                context, null
         );
 
-        assertEquals(201, response.get("statusCode"));
+        assertEquals(201, response.getStatusCode());
 
         // Verify WAITER role in DynamoDB
         Map<String, AttributeValue> item = getUserFromDynamoDB(TEST_EMAIL_WAITER);
@@ -185,12 +187,12 @@ class SignUpHandlerIntegrationTest {
     @Test
     @Order(3)
     void shouldAssignAdminRoleWhenEmailInStaffListAsAdmin() {
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(FIRST_NAME, LAST_NAME, TEST_EMAIL_ADMIN, VALID_PASSWORD),
-                context
+                context, null
         );
 
-        assertEquals(201, response.get("statusCode"));
+        assertEquals(201, response.getStatusCode());
 
         // Verify ADMIN role in DynamoDB
         Map<String, AttributeValue> item = getUserFromDynamoDB(TEST_EMAIL_ADMIN);
@@ -214,12 +216,12 @@ class SignUpHandlerIntegrationTest {
     @Order(5)
     void shouldReturn409WhenEmailAlreadyExists() {
         // Try to register same customer email again
-        Map<String, Object> response = handler.handle(
+        APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(FIRST_NAME, LAST_NAME, TEST_EMAIL_CUSTOMER, VALID_PASSWORD),
-                context
+                context, null
         );
 
-        assertEquals(409, response.get("statusCode"));
+        assertEquals(409, response.getStatusCode());
     }
 
     // ===== DATA PERSISTENCE =====
