@@ -95,7 +95,8 @@ public class SignInHandler {
         } catch (Exception e) {
             response.put("body", "{\"message\": \"Internal serialization error\"}");
         }
-        response.put("headers", Map.of("Content-Type", "application/json"));
+        response.put("headers", Map.of("Content-Type", "application/json",
+                "Access-Control-Allow-Origin", "*"));
         return response;
     }
 }
