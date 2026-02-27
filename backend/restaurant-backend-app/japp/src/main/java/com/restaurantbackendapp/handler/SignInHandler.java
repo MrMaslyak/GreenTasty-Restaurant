@@ -1,29 +1,52 @@
 package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.model.request.SignInRequest;
 import com.restaurantbackendapp.model.response.SignInResponse;
 import com.restaurantbackendapp.model.validator.SignInValidator;
+import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 
-import java.util.HashMap;
+import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
+
 import java.util.List;
 import java.util.Map;
 
-public class SignInHandler {
+public class SignInHandler implements RouteHandler {
     private static final CognitoIdentityProviderClient COGNITO_CLIENT = CognitoIdentityProviderClient.create();
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private static final String CLIENT_ID = System.getenv("COGNITO_CLIENT_ID");
     private static final String USER_POOL_ID = System.getenv("COGNITO_USER_POOL_ID");
 
-    public SignInHandler() {}
+    // Initial header setup for CORS
+    private final Map<String, String> HEADERS = Map.of(
+            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
+            "Access-Control-Allow-Origin", "*",
+            "Access-Control-Allow-Methods", "*",
+            "Accept-Version", "*"
+    );
 
-    public Map<String, Object> handle(Map<String, Object> request, Context context) {
+    public SignInHandler() {
+    }
+
+    @Override
+    public String method() {
+        return "POST";
+    }
+
+    @Override
+    public String path() {
+        return "/auth/sign-in";
+    }
+
+    @Override
+    public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
         try {
-            String bodyString = (String) request.get("body");
-            SignInRequest signInRequest = OBJECT_MAPPER.readValue(bodyString, SignInRequest.class);
+            SignInRequest signInRequest = OBJECT_MAPPER.readValue(request.getBody(), SignInRequest.class);
 
             SignInValidator.validate(signInRequest);
 
@@ -64,17 +87,15 @@ public class SignInHandler {
                     role
             );
 
-            return createResponse(200, responseBody);
-
-        }
-        catch (IllegalArgumentException e) {
+            return createSimpleResponse(200, responseBody, OBJECT_MAPPER, HEADERS);
+        } catch (IllegalArgumentException e) {
             // Validator returns descriptive error messages by design
-            return createResponse(400, Map.of("message", e.getMessage()));
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), OBJECT_MAPPER, HEADERS);
         } catch (NotAuthorizedException | UserNotFoundException e) {
-            return createResponse(422, Map.of("message", "Invalid email or password"));
+            return createSimpleResponse(422, Map.of("message", "Invalid email or password"), OBJECT_MAPPER, HEADERS);
         } catch (Exception e) {
             context.getLogger().log("Sign-in error: " + e.getMessage());
-            return createResponse(500, Map.of("message", "Server-side sign in error"));
+            return createSimpleResponse(500, Map.of("message", "Server-side sign in error"), OBJECT_MAPPER, HEADERS);
         }
     }
 
@@ -87,15 +108,4 @@ public class SignInHandler {
                         .orElse("");
     }
 
-    private Map<String, Object> createResponse(int statusCode, Object body) {
-        Map<String, Object> response = new HashMap<>();
-        response.put("statusCode", statusCode);
-        try {
-            response.put("body", OBJECT_MAPPER.writeValueAsString(body));
-        } catch (Exception e) {
-            response.put("body", "{\"message\": \"Internal serialization error\"}");
-        }
-        response.put("headers", Map.of("Content-Type", "application/json"));
-        return response;
-    }
 }

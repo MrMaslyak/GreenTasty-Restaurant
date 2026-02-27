@@ -2,70 +2,69 @@ package com.restaurantbackendapp;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
-import com.restaurantbackendapp.handler.SignUpHandler;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.router.Router;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
-import com.restaurantbackendapp.handler.SignInHandler;
 import com.syndicate.deployment.annotations.lambda.LambdaHandler;
 import com.syndicate.deployment.model.DeploymentRuntime;
 import com.syndicate.deployment.model.RetentionSetting;
 
-import java.util.HashMap;
 import java.util.Map;
 
+import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
+
 @LambdaHandler(
-    lambdaName = "api-handler",
-	roleName = "api-handler-role",
-	isPublishVersion = true,
+        lambdaName = "api-handler",
+        roleName = "api-handler-role",
+        isPublishVersion = true,
         runtime = DeploymentRuntime.JAVA17,
-	aliasName = "${lambdas_alias_name}",
-	logsExpiration = RetentionSetting.SYNDICATE_ALIASES_SPECIFIED
+        aliasName = "${lambdas_alias_name}",
+        logsExpiration = RetentionSetting.SYNDICATE_ALIASES_SPECIFIED
 )
 @EnvironmentVariables(value = {
         @EnvironmentVariable(key = "COGNITO_USER_POOL_ID", value = "eu-north-1_sKwUaDgX0"),
         @EnvironmentVariable(key = "COGNITO_CLIENT_ID", value = "6dq3nubjddrj6qlupnvitm9cue"),
         @EnvironmentVariable(key = "TABLE_PREFIX", value = "dev")
 })
-public class ApiHandler implements RequestHandler<Map<String, Object>, Map<String, Object>> {
+public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, APIGatewayProxyResponseEvent> {
 
-    private final SignUpHandler signUpHandler = new SignUpHandler();
-    private final SignInHandler signInHandler = new SignInHandler();
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final Router router = Routes.initRouter();
+    // Initial header setup for CORS
+    private final Map<String, String> headers = Map.of(
+            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
+            "Access-Control-Allow-Origin", "*",
+            "Access-Control-Allow-Methods", "*",
+            "Accept-Version", "*"
+    );
 
-
-    public Map<String, Object> handleRequest(Map<String, Object> request, Context context) {
+    /**
+     * Main application entrypoint. Routes requests based on HTTP method and path.
+     */
+    @Override
+    public APIGatewayProxyResponseEvent handleRequest(APIGatewayProxyRequestEvent request, Context context) {
         context.getLogger().log("FULL REQUEST: " + request.toString());
-        String path = (String) request.get("path");
-        String method = (String) request.get("httpMethod");
+        String path = request.getPath();
+        String method = request.getHttpMethod();
 
-        context.getLogger().log("Request: " + method + " " + path);
         context.getLogger().log("Request: " + method + " " + path);
         try {
-            // ─── Auth routes ───────────────────────────────
-            if ("/auth/sign-up".equals(path) && "POST".equals(method)) {
-               return signUpHandler.handle(request, context);
-            } else if ("/auth/sign-in".equals(path) && "POST".equals(method)) {
-                return signInHandler.handle(request, context);
+            var resolvedRoute = router.resolve(method, path);
+
+            if (resolvedRoute == null) {
+                String errorMsg = "Route not found: " + method + " " + path;
+                return createSimpleResponse(404, Map.of("message", errorMsg), objectMapper, headers);
             }
 
-            // ─── 404 если роут не найден ───────────────────
-            return response(404, "Route not found: " + method + " " + path);
-
+            // Forward request to a handler
+            var handler = resolvedRoute.handler();
+            return handler.handle(request, context, resolvedRoute.pathParams());
         } catch (Exception e) {
             context.getLogger().log("Error: " + e.getMessage());
-            return response(500, "Internal server error");
+            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, headers);
         }
-    }
-
-    private Map<String, Object> response(int statusCode, String message) {
-        String bodyJson = "{\"message\": \"" + message + "\"}";
-
-        Map<String, Object> result = new HashMap<>();
-        result.put("statusCode", statusCode);
-        result.put("body", bodyJson);
-        result.put("headers", Map.of(
-                "Content-Type", "application/json",
-                "Access-Control-Allow-Origin", "*"
-        ));
-        return result;
     }
 }

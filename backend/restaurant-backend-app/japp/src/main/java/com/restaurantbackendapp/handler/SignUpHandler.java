@@ -2,10 +2,13 @@ package com.restaurantbackendapp.handler;
 
 
 import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.request.SignUpRequest;
 import com.restaurantbackendapp.model.validator.SignUpValidator;
+import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -14,12 +17,13 @@ import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
+import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
 
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-public class SignUpHandler {
+public class SignUpHandler implements RouteHandler {
 
     private final ObjectMapper objectMapper;
     private final CognitoIdentityProviderClient cognito;
@@ -27,6 +31,14 @@ public class SignUpHandler {
     private final String USER_POOL_ID;
     private final String CLIENT_ID;
     private final String TABLE_PREFIX;
+
+    // Initial header setup for CORS
+    private final Map<String, String> HEADERS = Map.of(
+            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
+            "Access-Control-Allow-Origin", "*",
+            "Access-Control-Allow-Methods", "*",
+            "Accept-Version", "*"
+    );
 
     // Production constructor
     public SignUpHandler() {
@@ -53,12 +65,22 @@ public class SignUpHandler {
         this.TABLE_PREFIX = tablePrefix;
     }
 
-    public Map<String, Object> handle(Map<String, Object> request, Context context) {
+    @Override
+    public String method() {
+        return "POST";
+    }
+
+    @Override
+    public String path() {
+        return "/auth/sign-up";
+    }
+
+    @Override
+    public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
         try {
             // Parse body
             context.getLogger().log("FULL REQUEST: " + request.toString());
-            String bodyStr = (String) request.get("body");
-            SignUpRequest body = objectMapper.readValue(bodyStr, SignUpRequest.class);
+            SignUpRequest body = objectMapper.readValue(request.getBody(), SignUpRequest.class);
             context.getLogger().log("Parsed email: " + body.email);
 
 
@@ -66,8 +88,7 @@ public class SignUpHandler {
             SignUpValidator.validate(body);
 
             //Check user exist
-            if (isExist(body.email))
-            {
+            if (isExist(body.email)) {
                 throw UsernameExistsException.builder().message("Email address already exists").build();
             }
 
@@ -117,7 +138,7 @@ public class SignUpHandler {
             cognito.adminConfirmSignUp(confirmRequest);
 
             //Check staff email
-            Map <String, AttributeValue> attributeValue = new HashMap<>();
+            Map<String, AttributeValue> attributeValue = new HashMap<>();
             attributeValue.put(":email", AttributeValue.builder().s(body.email).build());
 
             ScanRequest scanRequestWaiters = ScanRequest.builder()
@@ -130,11 +151,11 @@ public class SignUpHandler {
 
             String userRole;
             //Adding role in user-group-pole
-            if(staffResponse.count() > 0){
+            if (staffResponse.count() > 0) {
                 Map<String, AttributeValue> item = staffResponse.items().get(0);
                 String role = item.get("role").s();
 
-                String groupName = role.equals("ADMIN")? "ADMIN" : "WAITER";
+                String groupName = role.equals("ADMIN") ? "ADMIN" : "WAITER";
                 userRole = groupName;
                 AdminAddUserToGroupRequest groupRequest = AdminAddUserToGroupRequest.builder()
                         .userPoolId(USER_POOL_ID)
@@ -143,8 +164,7 @@ public class SignUpHandler {
                         .build();
                 cognito.adminAddUserToGroup(groupRequest);
 
-            }
-            else {
+            } else {
                 userRole = "CUSTOMER";
                 AdminAddUserToGroupRequest groupRequest = AdminAddUserToGroupRequest.builder()
                         .userPoolId(USER_POOL_ID)
@@ -168,41 +188,27 @@ public class SignUpHandler {
                             .build()
             );
 
-            return response(201, "User registered successfully");
+            return createSimpleResponse(201, Map.of("message", "User registered successfully"), objectMapper, HEADERS);
 
         } catch (IllegalArgumentException e) {
             context.getLogger().log("ERROR: " + e.getMessage());
             System.out.println(e.getMessage());
-            return response(400, e.getMessage());
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (UsernameExistsException e) {
             context.getLogger().log("ERROR: " + e.getMessage());
             System.out.println(e.getMessage());
-            return response(409, e.getMessage());
+            return createSimpleResponse(409, Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
             System.out.println(e.getMessage());
-            return response(500, "Internal server error");
+            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HEADERS);
         }
     }
 
-
-    private Map<String, Object> response(int statusCode, String message) {
-        String bodyJson = "{\"message\": \"" + message + "\"}";
-
-        Map<String, Object> result = new HashMap<>();
-        result.put("statusCode", statusCode);
-        result.put("body", bodyJson);
-        result.put("headers", Map.of(
-                "Content-Type", "application/json",
-                "Access-Control-Allow-Origin", "*"
-        ));
-        return result;
-    }
-
-    private boolean isExist(String email){
+    private boolean isExist(String email) {
         String tableName = TABLE_PREFIX + "-Users";
         System.out.println("Looking for table: " + tableName);
-        Map <String, AttributeValue> attributeValue = new HashMap<>();
+        Map<String, AttributeValue> attributeValue = new HashMap<>();
         attributeValue.put(":email", AttributeValue.builder().s(email).build());
 
         ScanRequest scanRequestGeneral = ScanRequest.builder()
