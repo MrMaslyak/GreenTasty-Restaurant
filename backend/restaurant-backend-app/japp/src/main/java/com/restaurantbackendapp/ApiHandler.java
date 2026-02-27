@@ -49,9 +49,9 @@ public class ApiHandler implements RequestHandler<Map<String, Object>, Map<Strin
             } else if ("/auth/sign-in".equals(path) && "POST".equals(method)) {
                 return signInHandler.handle(request, context);
             } else if ("/auth/sign-out".equals(path) && "POST".equals(method)) {
-                return refreshHandler.handle(request, context);
-            } else if ("/auth/refresh".equals(path) && "POST".equals(method)) {
                 return signOutHandler.handle(request, context);
+            } else if ("/auth/refresh".equals(path) && "POST".equals(method)) {
+                return refreshHandler.handle(request, context);
             }
 
             // ─── 404 если роут не найден ───────────────────
