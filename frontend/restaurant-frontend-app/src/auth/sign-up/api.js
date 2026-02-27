@@ -22,7 +22,7 @@ export const useSignUp = (setError) => {
     mutationFn: signUpFetcher,
     onSuccess: (data) => {
       showAlert('Your account has been created successfully.\nPlease sign in with your details.');
-      navigate('/sign-in');
+      navigate('/auth/sign-in');
     },
     onError: (error) => {
       const errorMessage = error.response?.data?.message || 'Registration failed';
