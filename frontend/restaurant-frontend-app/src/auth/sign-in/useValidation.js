@@ -6,6 +6,7 @@ export const UseValidation = () => {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors, dirtyFields, isValid },
   } = useForm({
     resolver: zodResolver(signInSchema),
@@ -22,5 +23,6 @@ export const UseValidation = () => {
     errors,
     dirtyFields,
     isValid,
+    setError,
   };
 };
