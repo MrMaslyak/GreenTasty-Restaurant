@@ -35,6 +35,7 @@ public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, A
     private final Router router = Routes.initRouter();
     // Initial header setup for CORS
     private final Map<String, String> headers = Map.of(
+            "Content-Type", "application/json",
             "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
             "Access-Control-Allow-Origin", "*",
             "Access-Control-Allow-Methods", "*",

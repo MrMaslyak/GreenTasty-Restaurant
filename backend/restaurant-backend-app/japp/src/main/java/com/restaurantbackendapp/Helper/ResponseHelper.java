@@ -12,7 +12,7 @@ public class ResponseHelper {
      * @param statusCode HTTP status code to use
      * @param body Object to return as body JSON
      * @param objectMapper ObjectMapper to use
-     * @param headers Headers to include. Content-Type is set to application/json unless specified otherwise
+     * @param headers Headers to include.
      * @return Generated APIGatewayProxyResponseEvent
      */
     public static APIGatewayProxyResponseEvent createSimpleResponse(
@@ -21,7 +21,6 @@ public class ResponseHelper {
             ObjectMapper objectMapper,
             Map<String, String> headers
     ) {
-        headers.putIfAbsent("Content-Type", "application/json");
         String bodyString;
         try {
             bodyString = objectMapper.writeValueAsString(body);

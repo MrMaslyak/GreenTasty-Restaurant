@@ -11,10 +11,10 @@ import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 
-import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
-
 import java.util.List;
 import java.util.Map;
+
+import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
 
 public class SignInHandler implements RouteHandler {
     private static final CognitoIdentityProviderClient COGNITO_CLIENT = CognitoIdentityProviderClient.create();
@@ -24,6 +24,7 @@ public class SignInHandler implements RouteHandler {
 
     // Initial header setup for CORS
     private final Map<String, String> HEADERS = Map.of(
+            "Content-Type", "application/json",
             "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
             "Access-Control-Allow-Origin", "*",
             "Access-Control-Allow-Methods", "*",

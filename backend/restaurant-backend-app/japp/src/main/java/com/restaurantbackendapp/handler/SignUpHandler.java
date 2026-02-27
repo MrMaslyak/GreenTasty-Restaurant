@@ -17,11 +17,11 @@ import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
-import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
-
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+
+import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
 
 public class SignUpHandler implements RouteHandler {
 
@@ -34,6 +34,7 @@ public class SignUpHandler implements RouteHandler {
 
     // Initial header setup for CORS
     private final Map<String, String> HEADERS = Map.of(
+            "Content-Type", "application/json",
             "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
             "Access-Control-Allow-Origin", "*",
             "Access-Control-Allow-Methods", "*",
