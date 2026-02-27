@@ -21,16 +21,39 @@ import java.util.Map;
 
 public class SignUpHandler {
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
-    private final String USER_POOL_ID = System.getenv("COGNITO_USER_POOL_ID");
-    private final String CLIENT_ID = System.getenv("COGNITO_CLIENT_ID");
-    private final String TABLE_PREFIX = System.getenv("TABLE_PREFIX") != null
-            ? System.getenv("TABLE_PREFIX") : "dev";
+    private final ObjectMapper objectMapper;
+    private final CognitoIdentityProviderClient cognito;
+    private final DynamoDbClient dynamoDB;
+    private final String USER_POOL_ID;
+    private final String CLIENT_ID;
+    private final String TABLE_PREFIX;
+
+    // Production constructor
+    public SignUpHandler() {
+        this.objectMapper = new ObjectMapper();
+        this.cognito = CognitoIdentityProviderClient.create();
+        this.dynamoDB = DynamoDbClient.create();
+        this.USER_POOL_ID = System.getenv("COGNITO_USER_POOL_ID");
+        this.CLIENT_ID = System.getenv("COGNITO_CLIENT_ID");
+        this.TABLE_PREFIX = System.getenv("TABLE_PREFIX") != null
+                ? System.getenv("TABLE_PREFIX") : "dev";
+    }
+
+    // Test constructor
+    public SignUpHandler(CognitoIdentityProviderClient cognito,
+                         DynamoDbClient dynamoDB,
+                         String userPoolId,
+                         String clientId,
+                         String tablePrefix) {
+        this.objectMapper = new ObjectMapper();
+        this.cognito = cognito;
+        this.dynamoDB = dynamoDB;
+        this.USER_POOL_ID = userPoolId;
+        this.CLIENT_ID = clientId;
+        this.TABLE_PREFIX = tablePrefix;
+    }
 
     public Map<String, Object> handle(Map<String, Object> request, Context context) {
-        CognitoIdentityProviderClient cognito = CognitoIdentityProviderClient.create();
-        DynamoDbClient dynamoDB = DynamoDbClient.create();
-
         try {
             // Parse body
             context.getLogger().log("FULL REQUEST: " + request.toString());
@@ -43,9 +66,9 @@ public class SignUpHandler {
             SignUpValidator.validate(body);
 
             //Check user exist
-            if (isExist(body.email, dynamoDB))
+            if (isExist(body.email))
             {
-                return response(409, "Email address already exists");
+                throw UsernameExistsException.builder().message("Email address already exists").build();
             }
 
             // Register in Cognito
@@ -149,13 +172,16 @@ public class SignUpHandler {
 
         } catch (IllegalArgumentException e) {
             context.getLogger().log("ERROR: " + e.getMessage());
+            System.out.println(e.getMessage());
             return response(400, e.getMessage());
+        } catch (UsernameExistsException e) {
+            context.getLogger().log("ERROR: " + e.getMessage());
+            System.out.println(e.getMessage());
+            return response(409, e.getMessage());
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
+            System.out.println(e.getMessage());
             return response(500, "Internal server error");
-        } finally {
-            cognito.close();
-            dynamoDB.close();
         }
     }
 
@@ -173,7 +199,9 @@ public class SignUpHandler {
         return result;
     }
 
-    private boolean isExist(String email, DynamoDbClient dynamoDB){
+    private boolean isExist(String email){
+        String tableName = TABLE_PREFIX + "-Users";
+        System.out.println("Looking for table: " + tableName);
         Map <String, AttributeValue> attributeValue = new HashMap<>();
         attributeValue.put(":email", AttributeValue.builder().s(email).build());
 
