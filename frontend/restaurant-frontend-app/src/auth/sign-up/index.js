@@ -90,6 +90,7 @@ const SignUp = () => {
           className={`${!isValid ? 'bg-neutral-400' : 'bg-green-200'} w-full py-2 px-4 h-[56px] text-neutral-0 rounded-lg text-button font-bold cursor-pointer`}
           type='submit'
           form='register-inputs'
+          disabled={isPending}
         >
           {isPending ? 'Creating Account...' : 'Create an Account'}
         </button>

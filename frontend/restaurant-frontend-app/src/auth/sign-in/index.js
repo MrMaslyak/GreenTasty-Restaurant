@@ -1,16 +1,19 @@
 import InputTemplate from '../input-template';
 import {UseValidation} from './useValidation';
-import {apiCall} from "./api";
+import { useSignIn } from "./api";
 import { Link } from 'react-router-dom';
 
 const SignIn = () => {
   const {
     register,
     handleSubmit,
+    setError,
     errors,
     dirtyFields,
     isValid,
   } = UseValidation();
+
+  const { mutate: submitSignIn, isPending } = useSignIn(setError);
 
   return (
     <div className="flex flex-col w-[496px] gap-16 leading-8">
@@ -26,7 +29,7 @@ const SignIn = () => {
       </div>
 
       {/* Form */}
-      <form className="flex flex-col gap-6 w-full" id='login-inputs' onSubmit={handleSubmit(apiCall)}>
+      <form className="flex flex-col gap-6 w-full" id='login-inputs' onSubmit={handleSubmit(submitSignIn)}>
         <InputTemplate
           label='Email'
           type='email'
@@ -56,16 +59,17 @@ const SignIn = () => {
 
       </form>
 
-      {/* Sign up redirect */}
       <div className="flex flex-col gap-4">
         <button
-          className={`${!isValid ? 'bg-neutral-400' : 'bg-green-200'} w-full py-2 px-4 h-[56px] text-neutral-0 rounded-lg text-button font-bold cursor-pointer`}
+          className={`${!isValid || isPending ? 'bg-neutral-400' : 'bg-green-200'} w-full py-2 px-4 h-[56px] text-neutral-0 rounded-lg text-button font-bold cursor-pointer`}
           type='submit'
           form='login-inputs'
+          disabled={isPending}
         >
-          Sign In
+          {isPending ? 'Signing In...' : 'Sign In'}
         </button>
 
+        {/* Sign up redirect */}
         <p className="text-caption text-neutral-900">
           Don't have an account?
           <Link to='/sign-up' className="text-blue-400 font-bold cursor-pointer underline ml-1">
