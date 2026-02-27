@@ -66,11 +66,12 @@ public class SignInHandler {
 
             return createResponse(200, responseBody);
 
-        } catch (IllegalArgumentException e) {
+        }
+        catch (IllegalArgumentException e) {
             // Validator returns descriptive error messages by design
             return createResponse(400, Map.of("message", e.getMessage()));
         } catch (NotAuthorizedException | UserNotFoundException e) {
-            return createResponse(401, Map.of("message", "Invalid email or password"));
+            return createResponse(422, Map.of("message", "Invalid email or password"));
         } catch (Exception e) {
             context.getLogger().log("Sign-in error: " + e.getMessage());
             return createResponse(500, Map.of("message", "Server-side sign in error"));
