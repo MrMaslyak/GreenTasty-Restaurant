@@ -26,7 +26,6 @@ public class SignUpHandler {
     private final String CLIENT_ID = System.getenv("COGNITO_CLIENT_ID");
     private final String TABLE_PREFIX = System.getenv("TABLE_PREFIX") != null
             ? System.getenv("TABLE_PREFIX") : "dev";
-    private final SignUpValidator validator = new SignUpValidator();
 
     public Map<String, Object> handle(Map<String, Object> request, Context context) {
         CognitoIdentityProviderClient cognito = CognitoIdentityProviderClient.create();
@@ -41,7 +40,7 @@ public class SignUpHandler {
 
 
             // Validate input
-            validator.validate(body);
+            SignUpValidator.validate(body);
 
             //Check user exist
             if (isExist(body.email, dynamoDB))

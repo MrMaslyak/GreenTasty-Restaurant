@@ -3,9 +3,9 @@ package com.restaurantbackendapp.model.validator;
 import com.restaurantbackendapp.model.request.SignUpRequest;
 import com.restaurantbackendapp.util.ValidationUtils;
 
-public class SignUpValidator {
+public  class SignUpValidator {
 
-    public void validate(SignUpRequest request) {
+    public static void validate(SignUpRequest request) {
         ValidationUtils.requireNonBlank(request.firstName, "First name");
         ValidationUtils.requireNonBlank(request.lastName, "Last name");
         ValidationUtils.requireNonBlank(request.email, "Email");

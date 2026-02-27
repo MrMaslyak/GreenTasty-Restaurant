@@ -22,7 +22,9 @@
             "cognito-idp:ListUsersInGroup",
             "cognito-idp:AdminListGroupsForUser",
             "cognito-idp:AdminUpdateUserAttributes",
-            "cognito-idp:AdminConfirmSignUp"
+            "cognito-idp:AdminConfirmSignUp",
+            "cognito-idp:GlobalSignOut",
+            "cognito-idp:RevokeToken"
           ],
           "Effect": "Allow",
           "Resource": "*"
@@ -42,7 +44,6 @@
     "resource_type": "iam_role",
     "tags": {}
   },
-
   "Users": {
     "resource_type": "dynamodb_table",
     "hash_key_name": "userId",
@@ -59,7 +60,6 @@
     ],
     "tags": {}
   },
-
   "Locations": {
     "resource_type": "dynamodb_table",
     "hash_key_name": "locationId",
@@ -69,7 +69,6 @@
     "write_capacity": 1,
     "tags": {}
   },
-
   "Tables": {
     "resource_type": "dynamodb_table",
     "hash_key_name": "tableId",
@@ -112,7 +111,6 @@
     ],
     "tags": {}
   },
-
   "Orders": {
     "resource_type": "dynamodb_table",
     "hash_key_name": "orderId",
@@ -129,8 +127,6 @@
     ],
     "tags": {}
   },
-
-
   "MenuItems": {
     "resource_type": "dynamodb_table",
     "hash_key_name": "dishId",
@@ -140,7 +136,6 @@
     "write_capacity": 1,
     "tags": {}
   },
-
   "Feedback": {
     "resource_type": "dynamodb_table",
     "hash_key_name": "feedbackId",
@@ -180,7 +175,9 @@
       "require_lowercase": true,
       "require_numbers": true
     },
-    "username_attributes": ["email"],
+    "username_attributes": [
+      "email"
+    ],
     "user_pool_clients": [
       {
         "client_name": "restaurant-app",
@@ -223,6 +220,16 @@
     "resource_type": "api_gateway",
     "deploy_stage": "dev",
     "minimum_compression_size": 0,
+    "authorizers": {
+      "tm5-user-pool-authorizer": {
+        "type": "COGNITO_USER_POOLS",
+        "identity_source": "method.request.header.Authorization",
+        "user_pools": [
+          "tm5-user-pool"
+        ],
+        "ttl": 300
+      }
+    },
     "resources": {
       "/auth/sign-up": {
         "enable_cors": true,
@@ -243,6 +250,23 @@
         "enable_cors": true,
         "POST": {
           "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/auth/sign-out": {
+        "enable_cors": true,
+        "POST": {
+          "authorization_type": "COGNITO_USER_POOLS",
+          "authorization_scopes": [],
+          "authorizer_name": "tm5-user-pool-authorizer",
           "integration_type": "lambda",
           "lambda_name": "api-handler",
           "api_key_required": false,
