@@ -1,0 +1,45 @@
+{
+  "team-5-frontend-bucket": {
+    "resource_type": "s3_bucket",
+    "location": "eu-north-1",
+    "public_access_block": {
+      "block_public_acls": false,
+      "ignore_public_acls": true,
+      "block_public_policy": false,
+      "restrict_public_buckets": true
+    },
+    "website_hosting": {
+      "enabled": true,
+      "index_document": "index.html",
+      "error_document": "index.html"
+    },
+    "policy": {
+      "Version": "2012-10-17",
+      "Id": "Team-5-S3Policy",
+      "Statement": [
+        {
+          "Sid": "IPAllow",
+          "Effect": "Allow",
+          "Principal": "*",
+          "Action": [
+            "s3:GetObject",
+            "s3:ListBucket",
+            "s3:PutObject",
+            "s3:DeleteObject"
+          ],
+          "Resource": [
+            "arn:aws:s3:::team-5-frontend-bucket",
+            "arn:aws:s3:::team-5-frontend-bucket/*"
+          ],
+          "Condition": {
+            "IpAddress": {
+              "aws:SourceIp": [
+                "85.223.209.18/32"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}
