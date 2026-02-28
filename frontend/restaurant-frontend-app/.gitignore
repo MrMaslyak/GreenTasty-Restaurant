@@ -23,3 +23,55 @@ yarn-debug.log*
 yarn-error.log*
 
 *.env
+
+# Python
+# ---------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.venv/
+
+# Distribution / packaging
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# JetBrains IDE (PyCharm, IntelliJ IDEA)
+# ---------------------------------------------------------
+.idea/
+# .idea/workspace.xml
+# .idea/usage.statistics.xml
+# .idea/tasks.xml
+# .idea/shelf/
+*.iml
+
+# Environment variables (Sensitive data)
+# ---------------------------------------------------------
+.env
+.venv
+
+# Operating System
+# ------------
+Thumbs.db
+
+.syndicate-config-dev/*
+/.syndicate-config-dev/
