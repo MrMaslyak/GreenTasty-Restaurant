@@ -132,7 +132,12 @@ public class SignUpHandler {
             //Adding role in user-group-pole
             if(staffResponse.count() > 0){
                 Map<String, AttributeValue> item = staffResponse.items().get(0);
-                String role = item.get("role").s();
+
+                String roleValue = item.get("role") != null ? item.get("role").s() : null;
+
+                String role = (roleValue == null || roleValue.isBlank())
+                        ? "CUSTOMER"
+                        : roleValue;
 
                 String groupName = role.equals("ADMIN")? "ADMIN" : "WAITER";
                 userRole = groupName;
