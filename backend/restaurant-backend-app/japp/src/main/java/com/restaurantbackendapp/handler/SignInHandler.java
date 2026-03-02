@@ -92,8 +92,11 @@ public class SignInHandler implements RouteHandler {
         } catch (IllegalArgumentException e) {
             // Validator returns descriptive error messages by design
             return createSimpleResponse(400, Map.of("message", e.getMessage()), OBJECT_MAPPER, HEADERS);
-        } catch (NotAuthorizedException | UserNotFoundException e) {
-            return createSimpleResponse(422, Map.of("message", "Invalid email or password"), OBJECT_MAPPER, HEADERS);
+        } catch (UserNotFoundException e) {
+            return createSimpleResponse(404, Map.of("message", "User not found"), OBJECT_MAPPER, HEADERS);
+        } catch (NotAuthorizedException e) {
+            return createSimpleResponse(422, Map.of("message", "User not authorized"), OBJECT_MAPPER, HEADERS);
+
         } catch (Exception e) {
             context.getLogger().log("Sign-in error: " + e.getMessage());
             return createSimpleResponse(500, Map.of("message", "Server-side sign in error"), OBJECT_MAPPER, HEADERS);
