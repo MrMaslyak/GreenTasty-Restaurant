@@ -158,7 +158,7 @@ public class SignUpHandler implements RouteHandler {
                 String roleValue = item.get("role") != null ? item.get("role").s() : null;
 
                 String role = (roleValue == null || roleValue.isBlank())
-                        ? "CUSTOMER"
+                        ? "WAITER"
                         : roleValue;
 
                 String groupName = role.equals("ADMIN") ? "ADMIN" : "WAITER";
