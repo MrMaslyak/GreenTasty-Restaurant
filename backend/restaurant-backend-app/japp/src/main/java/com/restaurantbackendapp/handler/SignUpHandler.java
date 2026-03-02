@@ -17,6 +17,7 @@ import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
+import javax.inject.Inject;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -42,6 +43,7 @@ public class SignUpHandler implements RouteHandler {
     );
 
     // Production constructor
+    @Inject
     public SignUpHandler() {
         this.objectMapper = new ObjectMapper();
         this.cognito = CognitoIdentityProviderClient.create();

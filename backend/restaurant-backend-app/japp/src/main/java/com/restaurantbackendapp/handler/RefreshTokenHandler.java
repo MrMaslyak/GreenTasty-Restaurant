@@ -11,6 +11,7 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.AuthFlowTyp
 import software.amazon.awssdk.services.cognitoidentityprovider.model.InitiateAuthRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.NotAuthorizedException;
 
+import javax.inject.Inject;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -29,6 +30,7 @@ public class RefreshTokenHandler implements RouteHandler {
             "Accept-Version", "*"
     );
 
+    @Inject
     public RefreshTokenHandler() {
     }
 

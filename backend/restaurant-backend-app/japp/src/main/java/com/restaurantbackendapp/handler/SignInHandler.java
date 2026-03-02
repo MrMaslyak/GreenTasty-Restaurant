@@ -11,6 +11,7 @@ import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 
+import javax.inject.Inject;
 import java.util.List;
 import java.util.Map;
 
@@ -31,6 +32,7 @@ public class SignInHandler implements RouteHandler {
             "Accept-Version", "*"
     );
 
+    @Inject
     public SignInHandler() {
     }
 

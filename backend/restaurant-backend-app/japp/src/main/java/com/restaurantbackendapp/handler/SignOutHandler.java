@@ -10,6 +10,7 @@ import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityPr
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminUserGlobalSignOutRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.NotAuthorizedException;
 
+import javax.inject.Inject;
 import java.util.Base64;
 import java.util.Map;
 
@@ -28,6 +29,10 @@ public class SignOutHandler implements RouteHandler {
             "Access-Control-Allow-Methods", "*",
             "Accept-Version", "*"
     );
+
+    @Inject
+        public SignOutHandler() {
+    }
 
     @Override
     public String method() {
