@@ -1,6 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
 import { apiClient } from "../../api/client";
-import { useNavigate } from 'react-router-dom';
 import { handleSignOut } from "./signOutHandler";
 
 const signOutFetcher = async () => {
@@ -8,13 +7,10 @@ const signOutFetcher = async () => {
 };
 
 export const useSignOut = () => {
-  const navigate = useNavigate();
-
   return useMutation({
     mutationFn: signOutFetcher,
     onSuccess: () => {
       handleSignOut();
-      navigate('/auth/sign-in');
     },
     onError: (error) => {
       if (error.response?.status === 401) {
