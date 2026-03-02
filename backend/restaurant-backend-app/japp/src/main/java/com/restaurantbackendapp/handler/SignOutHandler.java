@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminUserGlobalSignOutRequest;
@@ -74,6 +75,8 @@ public class SignOutHandler implements RouteHandler {
 
         } catch (NotAuthorizedException e) {
             return createSimpleResponse(401, Map.of("message", "Invalid or expired token"), OBJECT_MAPPER, HEADERS);
+        } catch (InvalidTokenException e) {
+            return createSimpleResponse(401, Map.of("message", e.getMessage()), OBJECT_MAPPER, HEADERS);
         } catch (Exception e) {
             context.getLogger().log("Sign-out error: " + e.getMessage());
             return createSimpleResponse(500, Map.of("message", "Internal server error"), OBJECT_MAPPER, HEADERS);
@@ -83,20 +86,21 @@ public class SignOutHandler implements RouteHandler {
     private String extractUsernameFromJwt(String token) {
         // JWT = header.payload.signature — decode payload
         String[] parts = token.split("\\.");
-        if (parts.length < 2) throw new IllegalArgumentException("Invalid JWT");
-
-        String payload = new String(Base64.getUrlDecoder().decode(parts[1]));
+        if (parts.length < 2) throw new InvalidTokenException("Invalid JWT format");
 
         // Take "sub"
         try {
+            String payload = new String(Base64.getUrlDecoder().decode(parts[1]));
             Map<String, Object> claims = OBJECT_MAPPER.readValue(payload, Map.class);
 
-            Object username = claims.getOrDefault("cognito:username", claims.get("sub"));
-            if (username == null) throw new IllegalArgumentException("No username in token");
+            Object username = claims.getOrDefault("cognito:username", claims.get("username"));
+            if (username == null) throw new InvalidTokenException("No username claim in token");
 
             return username.toString();
+        } catch (InvalidTokenException e) {
+            throw e;
         } catch (Exception e) {
-            throw new RuntimeException("Failed to parse JWT payload", e);
+            throw new InvalidTokenException("Failed to parse JWT payload", e);
         }
     }
 }
