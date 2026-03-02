@@ -28,10 +28,7 @@ import static org.mockito.Mockito.when;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class SignOutHandlerIntegrationTest {
 
-    // AWS Config
-    private static final String REGION = "eu-north-1";
-    private static final String USER_POOL_ID = "eu-north-1_sKwUaDgX0";
-    private static final String CLIENT_ID = "6dq3nubjddrj6qlupnvitm9cue";
+    private static String clientId;
 
     // Test data — already created users
     private static final String TEST_EMAIL_CUSTOMER = "example@grestaurant.com";
@@ -56,15 +53,17 @@ class SignOutHandlerIntegrationTest {
             String accessKey = dotenv.get("AWS_ACCESS_KEY_ID", System.getenv("AWS_ACCESS_KEY_ID"));
             String secretKey = dotenv.get("AWS_SECRET_ACCESS_KEY", System.getenv("AWS_SECRET_ACCESS_KEY"));
             String sessionToken = dotenv.get("AWS_SESSION_TOKEN", System.getenv("AWS_SESSION_TOKEN"));
-
-            System.out.println("AWS_ACCESS_KEY_ID: " + accessKey);
+            // AWS Config
+            String region = dotenv.get("AWS_REGION", "eu-north-1");
+            String userPoolId = dotenv.get("COGNITO_USER_POOL_ID");
+            clientId = dotenv.get("COGNITO_CLIENT_ID");
 
             AwsSessionCredentials basicCredentials = AwsSessionCredentials.create(
                     accessKey, secretKey, sessionToken
             );
 
             StsClient sts = StsClient.builder()
-                    .region(Region.of(REGION))
+                    .region(Region.of(region))
                     .credentialsProvider(StaticCredentialsProvider.create(basicCredentials))
                     .build();
 
@@ -82,8 +81,8 @@ class SignOutHandlerIntegrationTest {
             roleEnv.put("AWS_ACCESS_KEY_ID", roleCredentials.accessKeyId());
             roleEnv.put("AWS_SECRET_ACCESS_KEY", roleCredentials.secretAccessKey());
             roleEnv.put("AWS_SESSION_TOKEN", roleCredentials.sessionToken());
-            roleEnv.put("AWS_REGION", REGION);
-            roleEnv.put("COGNITO_USER_POOL_ID", USER_POOL_ID);
+            roleEnv.put("AWS_REGION", region);
+            roleEnv.put("COGNITO_USER_POOL_ID", userPoolId);
 
             Class<?> processEnvClass = Class.forName("java.lang.ProcessEnvironment");
 
@@ -98,7 +97,7 @@ class SignOutHandlerIntegrationTest {
             } catch (NoSuchFieldException ignored) {}
 
 
-            System.setProperty("aws.region", REGION);
+            System.setProperty("aws.region", region);
 
             StaticCredentialsProvider credentialsProvider = StaticCredentialsProvider.create(
                     AwsSessionCredentials.create(
@@ -110,7 +109,7 @@ class SignOutHandlerIntegrationTest {
 
             // Build a separate Cognito client for test setup (sign-in to get tokens)
             cognito = CognitoIdentityProviderClient.builder()
-                    .region(Region.of(REGION))
+                    .region(Region.of(region))
                     .credentialsProvider(credentialsProvider)
                     .build();
 
@@ -118,7 +117,7 @@ class SignOutHandlerIntegrationTest {
             InitiateAuthResponse authResponse = cognito.initiateAuth(
                     InitiateAuthRequest.builder()
                             .authFlow(AuthFlowType.USER_PASSWORD_AUTH)
-                            .clientId(CLIENT_ID)
+                            .clientId(clientId)
                             .authParameters(Map.of(
                                     "USERNAME", TEST_EMAIL_CUSTOMER,
                                     "PASSWORD", VALID_PASSWORD
@@ -132,7 +131,7 @@ class SignOutHandlerIntegrationTest {
             handler = new SignOutHandler();
             Field userPoolIdField = SignOutHandler.class.getDeclaredField("USER_POOL_ID");
             userPoolIdField.setAccessible(true);
-            userPoolIdField.set(null, USER_POOL_ID);
+            userPoolIdField.set(null, userPoolId);
 
             Field cognitoField = SignOutHandler.class.getDeclaredField("COGNITO");
             cognitoField.setAccessible(true);
@@ -188,7 +187,7 @@ class SignOutHandlerIntegrationTest {
         InitiateAuthResponse authResponse = cognito.initiateAuth(
                 InitiateAuthRequest.builder()
                         .authFlow(AuthFlowType.USER_PASSWORD_AUTH)
-                        .clientId(CLIENT_ID)
+                        .clientId(clientId)
                         .authParameters(Map.of(
                                 "USERNAME", TEST_EMAIL_CUSTOMER,
                                 "PASSWORD", VALID_PASSWORD
@@ -215,7 +214,7 @@ class SignOutHandlerIntegrationTest {
         InitiateAuthResponse authResponse = cognito.initiateAuth(
                 InitiateAuthRequest.builder()
                         .authFlow(AuthFlowType.USER_PASSWORD_AUTH)
-                        .clientId(CLIENT_ID)
+                        .clientId(clientId)
                         .authParameters(Map.of(
                                 "USERNAME", TEST_EMAIL_CUSTOMER,
                                 "PASSWORD", VALID_PASSWORD
