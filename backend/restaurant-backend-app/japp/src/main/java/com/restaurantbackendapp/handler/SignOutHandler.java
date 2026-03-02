@@ -17,9 +17,9 @@ import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleRespons
 
 public class SignOutHandler implements RouteHandler {
 
-    private static final CognitoIdentityProviderClient COGNITO =
+    private static CognitoIdentityProviderClient COGNITO =
             CognitoIdentityProviderClient.create();
-    private static final String USER_POOL_ID = System.getenv("COGNITO_USER_POOL_ID");
+    private static String USER_POOL_ID = System.getenv("COGNITO_USER_POOL_ID");
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private final Map<String, String> HEADERS = Map.of(
             "Content-Type", "application/json",
