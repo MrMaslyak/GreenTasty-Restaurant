@@ -1,9 +1,10 @@
-package com.restaurantbackendapp.handler;
+package com.restaurantbackendapp.handler.Integration;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.restaurantbackendapp.handler.SignUpHandler;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
@@ -33,10 +34,9 @@ import static org.mockito.Mockito.when;
 class SignUpHandlerIntegrationTest {
 
     // AWS Config
-    private static final String REGION = "eu-north-1";
-    private static final String USER_POOL_ID = "eu-north-1_sKwUaDgX0";
-    private static final String CLIENT_ID = "6dq3nubjddrj6qlupnvitm9cue";
-    private static final String TABLE_PREFIX = "dev";
+    private static String userPoolId;
+    private static String clientId;
+    private static String tablePrefix;
 
     // Test data
     private static final String TEST_EMAIL_CUSTOMER = "customer1@test.com";
@@ -63,15 +63,17 @@ class SignUpHandlerIntegrationTest {
             String accessKey = dotenv.get("AWS_ACCESS_KEY_ID", System.getenv("AWS_ACCESS_KEY_ID"));
             String secretKey = dotenv.get("AWS_SECRET_ACCESS_KEY", System.getenv("AWS_SECRET_ACCESS_KEY"));
             String sessionToken = dotenv.get("AWS_SESSION_TOKEN", System.getenv("AWS_SESSION_TOKEN"));
-
-            System.out.println("AWS_ACCESS_KEY_ID: " + accessKey);
+            String region = dotenv.get("AWS_REGION", "eu-north-1");
+            userPoolId = dotenv.get("COGNITO_USER_POOL_ID");
+            clientId = dotenv.get("COGNITO_CLIENT_ID");
+            tablePrefix = dotenv.get("TABLE_PREFIX");
 
             AwsSessionCredentials basicCredentials = AwsSessionCredentials.create(
                     accessKey, secretKey, sessionToken
             );
 
             StsClient sts = StsClient.builder()
-                    .region(Region.of(REGION))
+                    .region(Region.of(region))
                     .credentialsProvider(StaticCredentialsProvider.create(basicCredentials))
                     .build();
 
@@ -93,16 +95,16 @@ class SignUpHandlerIntegrationTest {
             );
 
             cognito = CognitoIdentityProviderClient.builder()
-                    .region(Region.of(REGION))
+                    .region(Region.of(region))
                     .credentialsProvider(credentialsProvider)
                     .build();
 
             dynamoDB = DynamoDbClient.builder()
-                    .region(Region.of(REGION))
+                    .region(Region.of(region))
                     .credentialsProvider(credentialsProvider)
                     .build();
 
-            handler = new SignUpHandler(cognito, dynamoDB, USER_POOL_ID, CLIENT_ID, TABLE_PREFIX);
+            handler = new SignUpHandler(cognito, dynamoDB, userPoolId, clientId, tablePrefix);
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);
             when(context.getLogger()).thenReturn(logger);
@@ -250,7 +252,7 @@ class SignUpHandlerIntegrationTest {
 
         ScanResponse response = dynamoDB.scan(
                 ScanRequest.builder()
-                        .tableName(TABLE_PREFIX + "-Users")
+                        .tableName(tablePrefix + "-Users")
                         .filterExpression("email = :email")
                         .expressionAttributeValues(expressionValues)
                         .build()
@@ -263,7 +265,7 @@ class SignUpHandlerIntegrationTest {
         // First get the user's Cognito username (UUID) by email
         ListUsersResponse usersResponse = cognito.listUsers(
                 ListUsersRequest.builder()
-                        .userPoolId(USER_POOL_ID)
+                        .userPoolId(userPoolId)
                         .filter("email = \"" + email + "\"")
                         .build()
         );
@@ -279,7 +281,7 @@ class SignUpHandlerIntegrationTest {
         // Now check if this username is in the group
         ListUsersInGroupResponse groupResponse = cognito.listUsersInGroup(
                 ListUsersInGroupRequest.builder()
-                        .userPoolId(USER_POOL_ID)
+                        .userPoolId(userPoolId)
                         .groupName(groupName)
                         .build()
         );
@@ -292,7 +294,7 @@ class SignUpHandlerIntegrationTest {
         try {
             cognito.adminDeleteUser(
                     AdminDeleteUserRequest.builder()
-                            .userPoolId(USER_POOL_ID)
+                            .userPoolId(userPoolId)
                             .username(email)
                             .build()
             );
@@ -305,7 +307,7 @@ class SignUpHandlerIntegrationTest {
         try {
             dynamoDB.deleteItem(
                     DeleteItemRequest.builder()
-                            .tableName(TABLE_PREFIX + "-Users")
+                            .tableName(tablePrefix + "-Users")
                             .key(Map.of("userId", AttributeValue.builder().s(email).build()))
                             .build()
             );
