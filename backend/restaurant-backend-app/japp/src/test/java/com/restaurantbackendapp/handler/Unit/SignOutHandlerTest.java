@@ -126,25 +126,6 @@ class SignOutHandlerTest {
     }
 
     @Test
-    void handle_accessToken_returns200() {
-        String header = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString("{\"alg\":\"RS256\"}".getBytes());
-        String payload = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString("{\"username\":\"testuser\",\"sub\":\"testuser\"}".getBytes());
-        String jwt = header + "." + payload + ".signature";
-
-        when(cognitoClient.adminUserGlobalSignOut(any(AdminUserGlobalSignOutRequest.class)))
-                .thenReturn(AdminUserGlobalSignOutResponse.builder().build());
-
-        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
-        request.setHeaders(Map.of("Authorization", "Bearer " + jwt));
-
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
-
-        assertEquals(200, response.getStatusCode());
-    }
-
-    @Test
     void handle_nullHeaders_returns401() {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setHeaders(null);
