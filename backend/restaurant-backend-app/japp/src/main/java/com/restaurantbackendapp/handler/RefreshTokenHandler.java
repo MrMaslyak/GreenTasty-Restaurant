@@ -72,7 +72,7 @@ public class RefreshTokenHandler implements RouteHandler {
         } catch (NotAuthorizedException e) {
             // if the token has expired or is invalid
             context.getLogger().log("Unauthorized refresh attempt: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Invalid or expired refresh token"), OBJECT_MAPPER, HEADERS);
+            return createSimpleResponse(401, Map.of("message", "Refresh token is expired or invalid"), OBJECT_MAPPER, HEADERS);
 
         } catch (Exception e) {
             context.getLogger().log("Error refreshing token: " + e.getMessage());
