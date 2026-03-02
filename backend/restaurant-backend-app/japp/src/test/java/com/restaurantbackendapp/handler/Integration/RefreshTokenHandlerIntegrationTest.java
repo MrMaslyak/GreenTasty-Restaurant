@@ -29,11 +29,6 @@ import static org.mockito.Mockito.when;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class RefreshTokenHandlerIntegrationTest {
 
-    // AWS Config
-    private static final String REGION = "eu-north-1";
-    private static final String USER_POOL_ID = "eu-north-1_sKwUaDgX0";
-    private static final String CLIENT_ID = "6dq3nubjddrj6qlupnvitm9cue";
-
     // Test data
     private static final String TEST_EMAIL_CUSTOMER = "example@grestaurant.com";
     private static final String VALID_PASSWORD = "Test123!";
@@ -46,9 +41,9 @@ public class RefreshTokenHandlerIntegrationTest {
 
     private static void setEnvFromDotenv(Dotenv dotenv) throws Exception {
         Map<String, String> toSet = new HashMap<>();
-        toSet.put("AWS_REGION", dotenv.get("AWS_REGION", REGION));
-        toSet.put("COGNITO_CLIENT_ID", dotenv.get("COGNITO_CLIENT_ID", CLIENT_ID));
-        toSet.put("COGNITO_USER_POOL_ID", dotenv.get("COGNITO_USER_POOL_ID", USER_POOL_ID));
+        toSet.put("AWS_REGION", dotenv.get("AWS_REGION", "eu-north-1"));
+        toSet.put("COGNITO_CLIENT_ID", dotenv.get("COGNITO_CLIENT_ID", dotenv.get("COGNITO_CLIENT_ID")));
+        toSet.put("COGNITO_USER_POOL_ID", dotenv.get("COGNITO_USER_POOL_ID", dotenv.get("COGNITO_USER_POOL_ID")));
 
         Class<?> processEnvClass = Class.forName("java.lang.ProcessEnvironment");
 
@@ -73,7 +68,7 @@ public class RefreshTokenHandlerIntegrationTest {
                     .load();
 
             setEnvFromDotenv(dotenv);
-            System.setProperty("aws.region", REGION);
+            System.setProperty("aws.region", "eu-north-1");
 
             String accessKey = dotenv.get("AWS_ACCESS_KEY_ID", System.getenv("AWS_ACCESS_KEY_ID"));
             String secretKey = dotenv.get("AWS_SECRET_ACCESS_KEY", System.getenv("AWS_SECRET_ACCESS_KEY"));
@@ -86,7 +81,7 @@ public class RefreshTokenHandlerIntegrationTest {
             );
 
             StsClient sts = StsClient.builder()
-                    .region(Region.of(REGION))
+                    .region(Region.of("eu-north-1"))
                     .credentialsProvider(StaticCredentialsProvider.create(basicCredentials))
                     .build();
 
@@ -118,7 +113,7 @@ public class RefreshTokenHandlerIntegrationTest {
             LambdaLogger logger = mock(LambdaLogger.class);
             when(context.getLogger()).thenReturn(logger);
 
-            //Створення валідного токену
+            //Creating a valid token
             signInHandler = new SignInHandler();
             handler = new RefreshTokenHandler();
 
@@ -165,8 +160,8 @@ public class RefreshTokenHandlerIntegrationTest {
         System.out.println("Response: " + response.getBody());
         assertEquals(200, response.getStatusCode());
 
-        assertFalse(extractField(response, "accessToken").isEmpty(), "accessToken має бути присутній");
-        assertFalse(extractField(response, "idToken").isEmpty(), "idToken має бути присутній");
+        assertFalse(extractField(response, "accessToken").isEmpty(), "accessToken must be present");
+        assertFalse(extractField(response, "idToken").isEmpty(), "idToken must be present");
     }
 
     // ===== RESPONSE STRUCTURE =====
