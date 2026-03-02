@@ -72,7 +72,7 @@ const SignIn = () => {
         {/* Sign up redirect */}
         <p className="text-caption text-neutral-900">
           Don't have an account?
-          <Link to='/sign-up' className="text-blue-400 font-bold cursor-pointer underline ml-1">
+          <Link to='/auth/sign-up' className="text-blue-400 font-bold cursor-pointer underline ml-1">
               Create an Account
           </Link>
         </p>

@@ -96,7 +96,7 @@ const SignUp = () => {
         </button>
         <p className="text-caption text-neutral-900">
           Already have an account? {/* TODO Add <Link> */}
-          <Link to='/sign-in' className="text-blue-400 font-bold cursor-pointer underline">Login</Link> instead
+          <Link to='/auth/sign-in' className="text-blue-400 font-bold cursor-pointer underline">Login</Link> instead
         </p>
       </div>
 
