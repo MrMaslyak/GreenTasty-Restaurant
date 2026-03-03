@@ -4,6 +4,8 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.di.annotation.CognitoClientId;
+import com.restaurantbackendapp.di.annotation.UserPoolId;
 import com.restaurantbackendapp.model.request.SignInRequest;
 import com.restaurantbackendapp.model.response.SignInResponse;
 import com.restaurantbackendapp.model.validator.SignInValidator;
@@ -12,7 +14,6 @@ import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityPr
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 
 import javax.inject.Inject;
-import javax.inject.Named;
 import java.util.List;
 import java.util.Map;
 
@@ -35,8 +36,8 @@ public class SignInHandler implements RouteHandler {
 
     @Inject
     public SignInHandler(
-            @Named("cognitoClientId") String cognitoClientId,
-            @Named("userPoolId") String userPoolId,
+            @CognitoClientId String cognitoClientId,
+            @UserPoolId String userPoolId,
             ObjectMapper objectMapper,
             CognitoIdentityProviderClient cognitoClient
     ) {

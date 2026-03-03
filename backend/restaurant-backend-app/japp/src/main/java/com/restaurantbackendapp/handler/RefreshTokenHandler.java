@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.di.annotation.CognitoClientId;
 import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AuthFlowType;
@@ -12,7 +13,6 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.InitiateAut
 import software.amazon.awssdk.services.cognitoidentityprovider.model.NotAuthorizedException;
 
 import javax.inject.Inject;
-import javax.inject.Named;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -33,7 +33,7 @@ public class RefreshTokenHandler implements RouteHandler {
 
     @Inject
     public RefreshTokenHandler(
-            @Named("cognitoClientId") String cognitoClientId,
+            @CognitoClientId String cognitoClientId,
             ObjectMapper objectMapper,
             CognitoIdentityProviderClient cognitoClient
     ) {

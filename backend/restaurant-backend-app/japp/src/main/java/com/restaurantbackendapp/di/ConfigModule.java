@@ -1,26 +1,27 @@
 package com.restaurantbackendapp.di;
 
+import com.restaurantbackendapp.di.annotation.CognitoClientId;
+import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.di.annotation.UserPoolId;
 import dagger.Module;
 import dagger.Provides;
-
-import javax.inject.Named;
 
 @Module
 public class ConfigModule {
     @Provides
-    @Named("cognitoClientId")
+    @CognitoClientId
     String provideCognitoClientId() {
         return System.getenv("COGNITO_CLIENT_ID");
     }
 
     @Provides
-    @Named("userPoolId")
+    @UserPoolId
     String provideCognitoUserPoolId() {
         return System.getenv("COGNITO_USER_POOL_ID");
     }
 
     @Provides
-    @Named("tablePrefix")
+    @TablePrefix
     String provideTablePrefix() {
         var envPrefix = System.getenv("TABLE_PREFIX");
         return envPrefix != null ? envPrefix : "dev";

@@ -5,6 +5,9 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.di.annotation.CognitoClientId;
+import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.di.annotation.UserPoolId;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.request.SignUpRequest;
 import com.restaurantbackendapp.model.validator.SignUpValidator;
@@ -18,7 +21,6 @@ import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
 import javax.inject.Inject;
-import javax.inject.Named;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -45,9 +47,9 @@ public class SignUpHandler implements RouteHandler {
 
     @Inject
     public SignUpHandler(
-            @Named("cognitoClientId") String clientId,
-            @Named("userPoolId") String userPoolId,
-            @Named("tablePrefix") String tablePrefix,
+            @CognitoClientId String clientId,
+            @UserPoolId String userPoolId,
+            @TablePrefix String tablePrefix,
             ObjectMapper objectMapper,
             CognitoIdentityProviderClient cognitoClient,
             DynamoDbClient dynamoDB

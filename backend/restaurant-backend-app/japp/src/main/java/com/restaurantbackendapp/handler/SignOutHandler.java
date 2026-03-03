@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.di.annotation.UserPoolId;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
@@ -11,7 +12,6 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminUserGl
 import software.amazon.awssdk.services.cognitoidentityprovider.model.NotAuthorizedException;
 
 import javax.inject.Inject;
-import javax.inject.Named;
 import java.util.Base64;
 import java.util.Map;
 
@@ -32,7 +32,7 @@ public class SignOutHandler implements RouteHandler {
 
     @Inject
     public SignOutHandler(
-            @Named("userPoolId") String userPoolId,
+            @UserPoolId String userPoolId,
             ObjectMapper objectMapper,
             CognitoIdentityProviderClient cognitoClient
     ) {
