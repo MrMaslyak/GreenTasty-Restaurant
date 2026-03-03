@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.SignInHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Disabled;
@@ -13,8 +14,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
-
-import java.lang.reflect.Field;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -43,25 +42,14 @@ public class SignInHandlerTest {
     private SignInHandler handler;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         lenient().when(context.getLogger()).thenReturn(logger);
 
-        handler = new SignInHandler();
+        String testCognitoClientId = "test-client-id";
+        String testUserPoolId = "test-pool-id";
+        ObjectMapper objectMapper = new ObjectMapper();
 
-        // Підміняємо статичні final поля через Unsafe (Java 17+)
-        injectStaticField("COGNITO_CLIENT", cognito);
-        injectStaticField("CLIENT_ID", "test-client-id");
-        injectStaticField("USER_POOL_ID", "test-pool-id");
-    }
-
-    private void injectStaticField(String fieldName, Object value) throws Exception {
-        Field field = SignInHandler.class.getDeclaredField(fieldName);
-        field.setAccessible(true);
-
-        Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) unsafeField.get(null);
-        unsafe.putObject(unsafe.staticFieldBase(field), unsafe.staticFieldOffset(field), value);
+        handler = new SignInHandler(testCognitoClientId, testUserPoolId, objectMapper, cognito);
     }
 
     private APIGatewayProxyRequestEvent buildRequest(String email, String password) {
