@@ -167,7 +167,7 @@
       }
     ]
   },
-  "tm5-user-pool": {
+  "${tm5-user-pool}": {
     "resource_type": "cognito_idp",
     "password_policy": {
       "minimum_length": 8,
@@ -226,7 +226,7 @@
         "type": "COGNITO_USER_POOLS",
         "identity_source": "method.request.header.Authorization",
         "user_pools": [
-          "tm5-user-pool"
+          "${tm5-user-pool}"
         ],
         "ttl": 300
       }
