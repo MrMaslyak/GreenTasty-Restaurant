@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.SignOutHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,18 +57,9 @@ class SignOutHandlerTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        handler = new SignOutHandler();
-        injectStaticField("COGNITO", cognitoClient);
-    }
-
-    private void injectStaticField(String fieldName, Object value) throws Exception {
-        Field field = SignOutHandler.class.getDeclaredField(fieldName);
-        field.setAccessible(true);
-
-        Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) unsafeField.get(null);
-        unsafe.putObject(unsafe.staticFieldBase(field), unsafe.staticFieldOffset(field), value);
+        String testPoolId = "cognito-pool-id-1";
+        ObjectMapper objectMapper = new ObjectMapper();
+        handler = new SignOutHandler(testPoolId, objectMapper, cognitoClient);
     }
 
     @Test
