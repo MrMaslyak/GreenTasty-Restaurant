@@ -32,7 +32,7 @@ import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleRespons
 public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, APIGatewayProxyResponseEvent> {
 
     private final LambdaComponent lambdaComponent = DaggerLambdaComponent.create();
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = lambdaComponent.objectMapper();
     private final Router router = lambdaComponent.routes().initRouter();
     // Initial header setup for CORS
     private final Map<String, String> headers = Map.of(
