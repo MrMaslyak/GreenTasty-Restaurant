@@ -9,13 +9,18 @@ import com.restaurantbackendapp.router.Router;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
 import com.syndicate.deployment.annotations.lambda.LambdaHandler;
+import com.syndicate.deployment.annotations.resources.DependsOn;
 import com.syndicate.deployment.model.DeploymentRuntime;
+import com.syndicate.deployment.model.ResourceType;
 import com.syndicate.deployment.model.RetentionSetting;
 
 import java.util.Map;
 
 import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
+import static com.syndicate.deployment.model.environment.ValueTransformer.USER_POOL_NAME_TO_CLIENT_ID;
+import static com.syndicate.deployment.model.environment.ValueTransformer.USER_POOL_NAME_TO_USER_POOL_ID;
 
+@DependsOn(resourceType = ResourceType.COGNITO_USER_POOL, name = "${tm5-user-pool}")
 @LambdaHandler(
         lambdaName = "api-handler",
         roleName = "api-handler-role",
@@ -25,8 +30,9 @@ import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleRespons
         logsExpiration = RetentionSetting.SYNDICATE_ALIASES_SPECIFIED
 )
 @EnvironmentVariables(value = {
-        @EnvironmentVariable(key = "COGNITO_USER_POOL_ID", value = "eu-north-1_sKwUaDgX0"),
-        @EnvironmentVariable(key = "COGNITO_CLIENT_ID", value = "6dq3nubjddrj6qlupnvitm9cue"),
+        @EnvironmentVariable(key = "REGION", value = "${region}"),
+        @EnvironmentVariable(key = "COGNITO_USER_POOL_ID", value = "${tm5-user-pool}", valueTransformer = USER_POOL_NAME_TO_USER_POOL_ID),
+        @EnvironmentVariable(key = "COGNITO_CLIENT_ID", value = "${tm5-user-pool}", valueTransformer = USER_POOL_NAME_TO_CLIENT_ID),
         @EnvironmentVariable(key = "TABLE_PREFIX", value = "dev")
 })
 public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, APIGatewayProxyResponseEvent> {
