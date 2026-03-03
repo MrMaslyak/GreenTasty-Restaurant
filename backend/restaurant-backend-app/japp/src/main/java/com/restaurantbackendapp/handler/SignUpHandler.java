@@ -18,6 +18,7 @@ import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
 import javax.inject.Inject;
+import javax.inject.Named;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -42,26 +43,17 @@ public class SignUpHandler implements RouteHandler {
             "Accept-Version", "*"
     );
 
-    // Production constructor
     @Inject
-    public SignUpHandler() {
-        this.objectMapper = new ObjectMapper();
-        this.cognito = CognitoIdentityProviderClient.create();
-        this.dynamoDB = DynamoDbClient.create();
-        this.USER_POOL_ID = System.getenv("COGNITO_USER_POOL_ID");
-        this.CLIENT_ID = System.getenv("COGNITO_CLIENT_ID");
-        this.TABLE_PREFIX = System.getenv("TABLE_PREFIX") != null
-                ? System.getenv("TABLE_PREFIX") : "dev";
-    }
-
-    // Test constructor
-    public SignUpHandler(CognitoIdentityProviderClient cognito,
-                         DynamoDbClient dynamoDB,
-                         String userPoolId,
-                         String clientId,
-                         String tablePrefix) {
-        this.objectMapper = new ObjectMapper();
-        this.cognito = cognito;
+    public SignUpHandler(
+            @Named("cognitoClientId") String clientId,
+            @Named("userPoolId") String userPoolId,
+            @Named("tablePrefix") String tablePrefix,
+            ObjectMapper objectMapper,
+            CognitoIdentityProviderClient cognitoClient,
+            DynamoDbClient dynamoDB
+    ) {
+        this.objectMapper = objectMapper;
+        this.cognito = cognitoClient;
         this.dynamoDB = dynamoDB;
         this.USER_POOL_ID = userPoolId;
         this.CLIENT_ID = clientId;

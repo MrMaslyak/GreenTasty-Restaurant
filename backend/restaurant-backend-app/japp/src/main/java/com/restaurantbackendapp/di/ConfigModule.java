@@ -18,4 +18,11 @@ public class ConfigModule {
     String provideCognitoUserPoolId() {
         return System.getenv("COGNITO_USER_POOL_ID");
     }
+
+    @Provides
+    @Named("tablePrefix")
+    String provideTablePrefix() {
+        var envPrefix = System.getenv("TABLE_PREFIX");
+        return envPrefix != null ? envPrefix : "dev";
+    }
 }

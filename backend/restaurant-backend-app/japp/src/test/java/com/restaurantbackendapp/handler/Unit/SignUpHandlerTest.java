@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.SignUpHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,13 @@ public class SignUpHandlerTest {
     @BeforeEach
     void setUp() {
         when(context.getLogger()).thenReturn(logger);
-        handler = new SignUpHandler(cognito, dynamoDB, "test-pool-id", "test-client-id", "dev");
+
+        String testClientId = "test-client-id";
+        String testPoolId = "test-pool-id";
+        String testTablePrefix = "dev";
+        ObjectMapper objectMapper = new ObjectMapper();
+
+        handler = new SignUpHandler(testClientId, testPoolId, testTablePrefix, objectMapper, cognito, dynamoDB);
     }
 
     private APIGatewayProxyRequestEvent buildRequest(String firstName, String lastName,
