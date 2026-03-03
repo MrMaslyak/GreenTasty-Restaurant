@@ -4,12 +4,14 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.di.annotation.UserPoolId;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminUserGlobalSignOutRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.NotAuthorizedException;
 
+import javax.inject.Inject;
 import java.util.Base64;
 import java.util.Map;
 
@@ -17,10 +19,9 @@ import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleRespons
 
 public class SignOutHandler implements RouteHandler {
 
-    private static CognitoIdentityProviderClient COGNITO =
-            CognitoIdentityProviderClient.create();
-    private static String USER_POOL_ID = System.getenv("COGNITO_USER_POOL_ID");
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    private final CognitoIdentityProviderClient cognitoClient;
+    private final String userPoolId;
+    private final ObjectMapper objectMapper;
     private final Map<String, String> HEADERS = Map.of(
             "Content-Type", "application/json",
             "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
@@ -28,6 +29,17 @@ public class SignOutHandler implements RouteHandler {
             "Access-Control-Allow-Methods", "*",
             "Accept-Version", "*"
     );
+
+    @Inject
+    public SignOutHandler(
+            @UserPoolId String userPoolId,
+            ObjectMapper objectMapper,
+            CognitoIdentityProviderClient cognitoClient
+    ) {
+        this.userPoolId = userPoolId;
+        this.objectMapper = objectMapper;
+        this.cognitoClient = cognitoClient;
+    }
 
     @Override
     public String method() {
@@ -53,7 +65,7 @@ public class SignOutHandler implements RouteHandler {
                             .orElse(null);
 
             if (authHeader == null || authHeader.isBlank()) {
-                return createSimpleResponse(401, Map.of("message", "Authorization header is required"), OBJECT_MAPPER, HEADERS);
+                return createSimpleResponse(401, Map.of("message", "Authorization header is required"), objectMapper, HEADERS);
             }
 
             String idToken = authHeader.startsWith("Bearer ")
@@ -64,22 +76,22 @@ public class SignOutHandler implements RouteHandler {
             String username = extractUsernameFromJwt(idToken);
 
             // adminUserGlobalSignOut
-            COGNITO.adminUserGlobalSignOut(
+            cognitoClient.adminUserGlobalSignOut(
                     AdminUserGlobalSignOutRequest.builder()
-                            .userPoolId(USER_POOL_ID)
+                            .userPoolId(userPoolId)
                             .username(username)
                             .build()
             );
 
-            return createSimpleResponse(200, Map.of("message", "Successfully logged out"), OBJECT_MAPPER, HEADERS);
+            return createSimpleResponse(200, Map.of("message", "Successfully logged out"), objectMapper, HEADERS);
 
         } catch (NotAuthorizedException e) {
-            return createSimpleResponse(401, Map.of("message", "Invalid or expired token"), OBJECT_MAPPER, HEADERS);
+            return createSimpleResponse(401, Map.of("message", "Invalid or expired token"), objectMapper, HEADERS);
         } catch (InvalidTokenException e) {
-            return createSimpleResponse(401, Map.of("message", e.getMessage()), OBJECT_MAPPER, HEADERS);
+            return createSimpleResponse(401, Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (Exception e) {
             context.getLogger().log("Sign-out error: " + e.getMessage());
-            return createSimpleResponse(500, Map.of("message", "Internal server error"), OBJECT_MAPPER, HEADERS);
+            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HEADERS);
         }
     }
 
@@ -91,7 +103,7 @@ public class SignOutHandler implements RouteHandler {
         // Take "sub"
         try {
             String payload = new String(Base64.getUrlDecoder().decode(parts[1]));
-            Map<String, Object> claims = OBJECT_MAPPER.readValue(payload, Map.class);
+            Map<String, Object> claims = objectMapper.readValue(payload, Map.class);
 
             Object username = claims.getOrDefault("cognito:username", claims.get("username"));
             if (username == null) throw new InvalidTokenException("No username claim in token");

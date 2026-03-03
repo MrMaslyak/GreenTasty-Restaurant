@@ -1,26 +1,33 @@
 package com.restaurantbackendapp;
 
-import com.restaurantbackendapp.handler.RefreshTokenHandler;
-import com.restaurantbackendapp.handler.SignInHandler;
-import com.restaurantbackendapp.handler.SignOutHandler;
-import com.restaurantbackendapp.handler.SignUpHandler;
+import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.router.Router;
 
+import javax.inject.Inject;
+import java.util.Set;
+
 /**
- * Registry of all application routes. Add RouteHandlers here to use them.
+ * Registry of all application routes. To add new RouteHandlers, use RouteHandlerModule.
+ * @see com.restaurantbackendapp.di.RouteHandlersModule
  */
 public class Routes {
+    final Set<RouteHandler> routes;
+
+    @Inject
+    public Routes(Set<RouteHandler> routes) {
+        this.routes = routes;
+    }
+
     /**
      * Constructs and returns Router.
      *
      * @return A Router object with predefined handlers.
      */
-    public static Router initRouter() {
+    public Router initRouter() {
         final Router router = new Router();
-        router.register(new SignInHandler());
-        router.register(new SignUpHandler());
-        router.register(new RefreshTokenHandler());
-        router.register(new SignOutHandler());
+        for (var handler : routes) {
+            router.register(handler);
+        }
         return router;
     }
 }

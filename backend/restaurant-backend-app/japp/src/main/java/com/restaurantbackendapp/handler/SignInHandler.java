@@ -4,6 +4,8 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.di.annotation.CognitoClientId;
+import com.restaurantbackendapp.di.annotation.UserPoolId;
 import com.restaurantbackendapp.model.request.SignInRequest;
 import com.restaurantbackendapp.model.response.SignInResponse;
 import com.restaurantbackendapp.model.validator.SignInValidator;
@@ -11,16 +13,17 @@ import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 
+import javax.inject.Inject;
 import java.util.List;
 import java.util.Map;
 
 import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
 
 public class SignInHandler implements RouteHandler {
-    private static final CognitoIdentityProviderClient COGNITO_CLIENT = CognitoIdentityProviderClient.create();
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-    private static final String CLIENT_ID = System.getenv("COGNITO_CLIENT_ID");
-    private static final String USER_POOL_ID = System.getenv("COGNITO_USER_POOL_ID");
+    private final CognitoIdentityProviderClient cognitoClient;
+    private final ObjectMapper objectMapper;
+    private final String CLIENT_ID;
+    private final String USER_POOL_ID;
 
     // Initial header setup for CORS
     private final Map<String, String> HEADERS = Map.of(
@@ -31,7 +34,17 @@ public class SignInHandler implements RouteHandler {
             "Accept-Version", "*"
     );
 
-    public SignInHandler() {
+    @Inject
+    public SignInHandler(
+            @CognitoClientId String cognitoClientId,
+            @UserPoolId String userPoolId,
+            ObjectMapper objectMapper,
+            CognitoIdentityProviderClient cognitoClient
+    ) {
+        this.CLIENT_ID = cognitoClientId;
+        this.USER_POOL_ID = userPoolId;
+        this.objectMapper = objectMapper;
+        this.cognitoClient = cognitoClient;
     }
 
     @Override
@@ -47,11 +60,11 @@ public class SignInHandler implements RouteHandler {
     @Override
     public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
         try {
-            SignInRequest signInRequest = OBJECT_MAPPER.readValue(request.getBody(), SignInRequest.class);
+            SignInRequest signInRequest = objectMapper.readValue(request.getBody(), SignInRequest.class);
 
             SignInValidator.validate(signInRequest);
 
-            var authResponse = COGNITO_CLIENT.initiateAuth(InitiateAuthRequest.builder()
+            var authResponse = cognitoClient.initiateAuth(InitiateAuthRequest.builder()
                     .authFlow(AuthFlowType.USER_PASSWORD_AUTH)
                     .clientId(CLIENT_ID)
                     .authParameters(Map.of(
@@ -62,7 +75,7 @@ public class SignInHandler implements RouteHandler {
 
             var authResult = authResponse.authenticationResult();
 
-            var userResponse = COGNITO_CLIENT.adminGetUser(AdminGetUserRequest.builder()
+            var userResponse = cognitoClient.adminGetUser(AdminGetUserRequest.builder()
                     .userPoolId(USER_POOL_ID)
                     .username(signInRequest.getEmail())
                     .build());
@@ -70,7 +83,7 @@ public class SignInHandler implements RouteHandler {
             String firstName = getAttributeValue(userResponse.userAttributes(), "given_name");
             String lastName = getAttributeValue(userResponse.userAttributes(), "family_name");
 
-            var groupsResponse = COGNITO_CLIENT.adminListGroupsForUser(AdminListGroupsForUserRequest.builder()
+            var groupsResponse = cognitoClient.adminListGroupsForUser(AdminListGroupsForUserRequest.builder()
                     .userPoolId(USER_POOL_ID)
                     .username(signInRequest.getEmail())
                     .build());
@@ -88,18 +101,18 @@ public class SignInHandler implements RouteHandler {
                     role
             );
 
-            return createSimpleResponse(200, responseBody, OBJECT_MAPPER, HEADERS);
+            return createSimpleResponse(200, responseBody, objectMapper, HEADERS);
         } catch (IllegalArgumentException e) {
             // Validator returns descriptive error messages by design
-            return createSimpleResponse(400, Map.of("message", e.getMessage()), OBJECT_MAPPER, HEADERS);
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (UserNotFoundException e) {
-            return createSimpleResponse(404, Map.of("message", "User not found"), OBJECT_MAPPER, HEADERS);
+            return createSimpleResponse(404, Map.of("message", "User not found"), objectMapper, HEADERS);
         } catch (NotAuthorizedException e) {
-            return createSimpleResponse(422, Map.of("message", "User not authorized"), OBJECT_MAPPER, HEADERS);
+            return createSimpleResponse(422, Map.of("message", "User not authorized"), objectMapper, HEADERS);
 
         } catch (Exception e) {
             context.getLogger().log("Sign-in error: " + e.getMessage());
-            return createSimpleResponse(500, Map.of("message", "Server-side sign in error"), OBJECT_MAPPER, HEADERS);
+            return createSimpleResponse(500, Map.of("message", "Server-side sign in error"), objectMapper, HEADERS);
         }
     }
 
