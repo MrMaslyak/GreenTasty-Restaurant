@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.RefreshTokenHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -13,12 +14,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 
-import java.lang.reflect.Field;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class RefreshTokenHandlerTest {
@@ -41,23 +39,13 @@ public class RefreshTokenHandlerTest {
     private RefreshTokenHandler handler;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         lenient().when(context.getLogger()).thenReturn(logger);
 
-        handler = new RefreshTokenHandler();
+        String testClientId = "cognito-client-id-1";
+        ObjectMapper objectMapper = new ObjectMapper();
 
-        injectStaticField("COGNITO_CLIENT", cognito);
-        injectStaticField("CLIENT_ID", "test-client-id");
-    }
-
-    private void injectStaticField(String fieldName, Object value) throws Exception {
-        Field field = RefreshTokenHandler.class.getDeclaredField(fieldName);
-        field.setAccessible(true);
-
-        Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        sun.misc.Unsafe unsafe = (sun.misc.Unsafe) unsafeField.get(null);
-        unsafe.putObject(unsafe.staticFieldBase(field), unsafe.staticFieldOffset(field), value);
+        handler = new RefreshTokenHandler(testClientId, objectMapper, cognito);
     }
 
     private APIGatewayProxyRequestEvent buildRequest(String refreshToken) {

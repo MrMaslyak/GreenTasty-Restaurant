@@ -12,6 +12,7 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.InitiateAut
 import software.amazon.awssdk.services.cognitoidentityprovider.model.NotAuthorizedException;
 
 import javax.inject.Inject;
+import javax.inject.Named;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -19,9 +20,9 @@ import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleRespons
 
 public class RefreshTokenHandler implements RouteHandler {
 
-    private static final CognitoIdentityProviderClient COGNITO_CLIENT = CognitoIdentityProviderClient.create();
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-    private static final String CLIENT_ID = System.getenv("COGNITO_CLIENT_ID");
+    private final CognitoIdentityProviderClient cognitoClient;
+    private final ObjectMapper objectMapper;
+    private final String clientId;
     private final Map<String, String> HEADERS = Map.of(
             "Content-Type", "application/json",
             "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
@@ -31,7 +32,14 @@ public class RefreshTokenHandler implements RouteHandler {
     );
 
     @Inject
-    public RefreshTokenHandler() {
+    public RefreshTokenHandler(
+            @Named("cognitoClientId") String cognitoClientId,
+            ObjectMapper objectMapper,
+            CognitoIdentityProviderClient cognitoClient
+    ) {
+        this.clientId = cognitoClientId;
+        this.objectMapper = objectMapper;
+        this.cognitoClient = cognitoClient;
     }
 
     @Override
@@ -47,17 +55,17 @@ public class RefreshTokenHandler implements RouteHandler {
     @Override
     public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
         try {
-            Map<String, String> body = OBJECT_MAPPER.readValue(request.getBody(), new TypeReference<>() {
+            Map<String, String> body = objectMapper.readValue(request.getBody(), new TypeReference<>() {
             });
             String refreshToken = body.get("refreshToken");
 
             if (refreshToken == null || refreshToken.trim().isEmpty()) {
-                return createSimpleResponse(400, Map.of("message", "Refresh token is required"), OBJECT_MAPPER, HEADERS);
+                return createSimpleResponse(400, Map.of("message", "Refresh token is required"), objectMapper, HEADERS);
             }
 
-            var authResponse = COGNITO_CLIENT.initiateAuth(InitiateAuthRequest.builder()
+            var authResponse = cognitoClient.initiateAuth(InitiateAuthRequest.builder()
                     .authFlow(AuthFlowType.REFRESH_TOKEN_AUTH)
-                    .clientId(CLIENT_ID)
+                    .clientId(clientId)
                     .authParameters(Map.of(
                             "REFRESH_TOKEN", refreshToken
                     ))
@@ -69,17 +77,17 @@ public class RefreshTokenHandler implements RouteHandler {
             responseBody.put("accessToken", authResult.accessToken());
             responseBody.put("idToken", authResult.idToken());
 
-            return createSimpleResponse(200, responseBody, OBJECT_MAPPER, HEADERS);
+            return createSimpleResponse(200, responseBody, objectMapper, HEADERS);
 
-        }catch (IllegalArgumentException e){
-            return createSimpleResponse(400, Map.of("message", e.getMessage()), OBJECT_MAPPER, HEADERS);
+        } catch (IllegalArgumentException e) {
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (NotAuthorizedException e) {
             // if the token has expired or is invalid
             context.getLogger().log("Unauthorized refresh attempt: " + e.getMessage());
-            return createSimpleResponse(401, Map.of("message", "Refresh token is expired or invalid"), OBJECT_MAPPER, HEADERS);
-        }catch (Exception e) {
+            return createSimpleResponse(401, Map.of("message", "Refresh token is expired or invalid"), objectMapper, HEADERS);
+        } catch (Exception e) {
             context.getLogger().log("Error refreshing token: " + e.getMessage());
-            return createSimpleResponse(500, Map.of("message", "Internal server error"), OBJECT_MAPPER, HEADERS);
+            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HEADERS);
         }
     }
 
