@@ -1,21 +1,26 @@
 import { useMutation } from '@tanstack/react-query';
 import { apiClient } from "../../api/client";
 import { handleSignOut } from "./signOutHandler";
+import {useAuth} from "../context";
 
 const signOutFetcher = async () => {
   await apiClient.post('/auth/sign-out');
 };
 
 export const useSignOut = () => {
+  const { logout } = useAuth();
+
   return useMutation({
     mutationFn: signOutFetcher,
     onSuccess: () => {
+      logout();
       handleSignOut();
     },
     onError: (error) => {
       if (error.response?.status === 401) {
-        const signOutErrorMessage = 'You are not logged in to use this route.';
-        console.error('API Error:', signOutErrorMessage);
+        console.warn('Token is invalid. Signing out locally. ');
+        logout();
+        handleSignOut();
       } else {
         const signOutErrorMessage = 'Something went wrong during signing out. Try again.';
         console.error('API Error:', signOutErrorMessage);
