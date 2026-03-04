@@ -51,5 +51,11 @@ register_user() {
 # ==========================================
 
 register_user "John" "Smith" "john@example.com" "Test123!"
+register_user "Jane" "Doe" "jane@example.com" "Test123!"
 register_user "John" "Smith" "waiter@example.com" "Test123!"
 register_user "John" "Smith" "admin@example.com" "Test123!"
+register_user "Waiter1" "Test" "waiter1@example.com" "Test123!"
+register_user "Waiter2" "Test" "waiter2@example.com" "Test123!"
+register_user "Waiter3" "Test" "waiter3@example.com" "Test123!"
+register_user "Customer1" "Test" "customer1@example.com" "Test123!"
+register_user "Customer2" "Test" "customer2@example.com" "Test123!"
