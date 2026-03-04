@@ -6,7 +6,7 @@ const MainLayout = () => {
   return (
     <>
       <Header />
-      <main className="pt-[72px]">
+      <main className="py-[72px]">
         <Outlet />
       </main>
     </>
