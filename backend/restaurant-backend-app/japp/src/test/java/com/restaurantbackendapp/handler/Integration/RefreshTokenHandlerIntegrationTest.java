@@ -5,22 +5,18 @@ import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.handler.RefreshTokenHandler;
 import com.restaurantbackendapp.handler.SignInHandler;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
-import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.sts.StsClient;
-import software.amazon.awssdk.services.sts.model.AssumeRoleRequest;
-import software.amazon.awssdk.services.sts.model.AssumeRoleResponse;
-import software.amazon.awssdk.services.sts.model.Credentials;
+import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 
-import java.lang.reflect.Field;
-import java.util.HashMap;
 import java.util.Map;
 
+import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -29,6 +25,7 @@ import static org.mockito.Mockito.when;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class RefreshTokenHandlerIntegrationTest {
 
+    private static final Region DEFAULT_REGION = Region.EU_NORTH_1;
     // Test data
     private static final String TEST_EMAIL_CUSTOMER = "example@grestaurant.com";
     private static final String VALID_PASSWORD = "Test123!";
@@ -36,27 +33,7 @@ public class RefreshTokenHandlerIntegrationTest {
     private static String validRefreshToken;
 
     private static RefreshTokenHandler handler;
-    private static SignInHandler signInHandler;
     private static Context context;
-
-    private static void setEnvFromDotenv(Dotenv dotenv) throws Exception {
-        Map<String, String> toSet = new HashMap<>();
-        toSet.put("AWS_REGION", dotenv.get("AWS_REGION", "eu-north-1"));
-        toSet.put("COGNITO_CLIENT_ID", dotenv.get("COGNITO_CLIENT_ID", dotenv.get("COGNITO_CLIENT_ID")));
-        toSet.put("COGNITO_USER_POOL_ID", dotenv.get("COGNITO_USER_POOL_ID", dotenv.get("COGNITO_USER_POOL_ID")));
-
-        Class<?> processEnvClass = Class.forName("java.lang.ProcessEnvironment");
-
-        Field theEnvironmentField = processEnvClass.getDeclaredField("theEnvironment");
-        theEnvironmentField.setAccessible(true);
-        Map<String, String> env = (Map<String, String>) theEnvironmentField.get(null);
-        env.putAll(toSet);
-
-        Field theCaseInsensitiveEnvironmentField = processEnvClass.getDeclaredField("theCaseInsensitiveEnvironment");
-        theCaseInsensitiveEnvironmentField.setAccessible(true);
-        Map<String, String> ciEnv = (Map<String, String>) theCaseInsensitiveEnvironmentField.get(null);
-        ciEnv.putAll(toSet);
-    }
 
     @BeforeAll
     static void setUp() {
@@ -67,56 +44,25 @@ public class RefreshTokenHandlerIntegrationTest {
                     .ignoreIfMissing()
                     .load();
 
-            setEnvFromDotenv(dotenv);
-            System.setProperty("aws.region", "eu-north-1");
+            String cognitoClientId = getFromDotenvOrEnv(dotenv, "COGNITO_CLIENT_ID");
+            String cognitoUserPoolId = getFromDotenvOrEnv(dotenv, "COGNITO_USER_POOL_ID");
 
-            String accessKey = dotenv.get("AWS_ACCESS_KEY_ID", System.getenv("AWS_ACCESS_KEY_ID"));
-            String secretKey = dotenv.get("AWS_SECRET_ACCESS_KEY", System.getenv("AWS_SECRET_ACCESS_KEY"));
-            String sessionToken = dotenv.get("AWS_SESSION_TOKEN", System.getenv("AWS_SESSION_TOKEN"));
+            AwsCredentialsProvider credentialsProvider = AwsTestCredentialsProvider.create(dotenv);
 
-            System.out.println("AWS_ACCESS_KEY_ID: " + accessKey);
-
-            AwsSessionCredentials basicCredentials = AwsSessionCredentials.create(
-                    accessKey, secretKey, sessionToken
-            );
-
-            StsClient sts = StsClient.builder()
-                    .region(Region.of("eu-north-1"))
-                    .credentialsProvider(StaticCredentialsProvider.create(basicCredentials))
+            CognitoIdentityProviderClient client = CognitoIdentityProviderClient.builder()
+                    .region(DEFAULT_REGION)
+                    .credentialsProvider(credentialsProvider)
                     .build();
-
-            AssumeRoleResponse assumeRoleResponse = sts.assumeRole(
-                    AssumeRoleRequest.builder()
-                            .roleArn("arn:aws:iam::864899830479:role/org/DeveloperAccessRoleTeam5")
-                            .roleSessionName("integration-test-session")
-                            .build()
-            );
-
-            Credentials roleCredentials = assumeRoleResponse.credentials();
-
-            Map<String, String> roleEnv = new HashMap<>();
-            roleEnv.put("AWS_ACCESS_KEY_ID", roleCredentials.accessKeyId());
-            roleEnv.put("AWS_SECRET_ACCESS_KEY", roleCredentials.secretAccessKey());
-            roleEnv.put("AWS_SESSION_TOKEN", roleCredentials.sessionToken());
-
-            Class<?> processEnvClass = Class.forName("java.lang.ProcessEnvironment");
-
-            Field theEnvironmentField = processEnvClass.getDeclaredField("theEnvironment");
-            theEnvironmentField.setAccessible(true);
-            ((Map<String, String>) theEnvironmentField.get(null)).putAll(roleEnv);
-
-            Field theCaseInsensitiveField = processEnvClass.getDeclaredField("theCaseInsensitiveEnvironment");
-            theCaseInsensitiveField.setAccessible(true);
-            ((Map<String, String>) theCaseInsensitiveField.get(null)).putAll(roleEnv);
 
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);
             when(context.getLogger()).thenReturn(logger);
 
-            //Creating a valid token
-            signInHandler = new SignInHandler();
-            handler = new RefreshTokenHandler();
+            ObjectMapper objectMapper = new ObjectMapper();
+            handler = new RefreshTokenHandler(cognitoClientId, objectMapper, client);
 
+            //Creating a valid token
+            SignInHandler signInHandler = new SignInHandler(cognitoClientId, cognitoUserPoolId, objectMapper, client);
             APIGatewayProxyResponseEvent signInResponse = signInHandler.handle(
                     buildSignInRequest(TEST_EMAIL_CUSTOMER, VALID_PASSWORD), context, null);
 
