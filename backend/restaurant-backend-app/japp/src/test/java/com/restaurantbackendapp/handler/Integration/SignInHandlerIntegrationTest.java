@@ -57,7 +57,6 @@ public class SignInHandlerIntegrationTest {
             String cognitoClientId = getFromDotenvOrEnv(dotenv, "COGNITO_CLIENT_ID");
             String cognitoUserPoolId = getFromDotenvOrEnv(dotenv, "COGNITO_USER_POOL_ID");
 
-            //TODO: check if this interface works
             AwsCredentialsProvider credentialsProvider = AwsTestCredentialsProvider.create(dotenv);
 
             Region region = getRegionFromEnvOrDefault(dotenv);

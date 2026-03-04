@@ -21,6 +21,7 @@ public class AwsTestCredentialsProvider {
         String accessKey = getFromDotenvOrEnv(dotenv, "AWS_ACCESS_KEY_ID");
         String secretKey = getFromDotenvOrEnv(dotenv, "AWS_SECRET_ACCESS_KEY");
         String sessionToken = getFromDotenvOrEnv(dotenv, "AWS_SESSION_TOKEN");
+        String roleArn = getFromDotenvOrEnv(dotenv, "ROLE_ARN");
 
         AwsSessionCredentials basicCredentials = AwsSessionCredentials.create(
                 accessKey, secretKey, sessionToken
@@ -35,8 +36,7 @@ public class AwsTestCredentialsProvider {
 
             assumeRoleResponse = sts.assumeRole(
                     AssumeRoleRequest.builder()
-                            //FIXME: get role arn from environment
-                            .roleArn("arn:aws:iam::864899830479:role/org/DeveloperAccessRoleTeam5")
+                            .roleArn(roleArn)
                             .roleSessionName("integration-test-session")
                             .build()
             );
