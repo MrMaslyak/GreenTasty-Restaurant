@@ -22,6 +22,8 @@ import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import java.util.HashMap;
 import java.util.Map;
 
+import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
+import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -29,8 +31,6 @@ import static org.mockito.Mockito.when;
 @Disabled("Disabled due to ongoing architectural changes.")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class SignUpHandlerIntegrationTest {
-    private static final Region DEFAULT_REGION = Region.EU_NORTH_1;
-
     // AWS Config
     private static String userPoolId;
     private static String tablePrefix;
@@ -57,19 +57,20 @@ class SignUpHandlerIntegrationTest {
                     .ignoreIfMissing()
                     .load();
 
-            userPoolId = dotenv.get("COGNITO_USER_POOL_ID");
-            String clientId = dotenv.get("COGNITO_CLIENT_ID");
-            tablePrefix = dotenv.get("TABLE_PREFIX");
+            userPoolId = getFromDotenvOrEnv(dotenv, "COGNITO_USER_POOL_ID");
+            String clientId = getFromDotenvOrEnv(dotenv, "COGNITO_CLIENT_ID");
+            tablePrefix = getFromDotenvOrEnv(dotenv, "TABLE_PREFIX");
 
             AwsCredentialsProvider credentialsProvider = AwsTestCredentialsProvider.create(dotenv);
 
+            Region region = getRegionFromEnvOrDefault(dotenv);
             cognito = CognitoIdentityProviderClient.builder()
-                    .region(DEFAULT_REGION)
+                    .region(region)
                     .credentialsProvider(credentialsProvider)
                     .build();
 
             dynamoDB = DynamoDbClient.builder()
-                    .region(DEFAULT_REGION)
+                    .region(region)
                     .credentialsProvider(credentialsProvider)
                     .build();
 

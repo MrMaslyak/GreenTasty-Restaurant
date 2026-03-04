@@ -16,7 +16,9 @@ import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityPr
 
 import java.util.Map;
 
+import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
 import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
+import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnvOrDefault;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -24,8 +26,6 @@ import static org.mockito.Mockito.when;
 @Disabled("Disabled due to ongoing architectural changes.")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class RefreshTokenHandlerIntegrationTest {
-
-    private static final Region DEFAULT_REGION = Region.EU_NORTH_1;
     // Test data
     private static final String TEST_EMAIL_CUSTOMER = "example@grestaurant.com";
     private static final String VALID_PASSWORD = "Test123!";
@@ -49,8 +49,9 @@ public class RefreshTokenHandlerIntegrationTest {
 
             AwsCredentialsProvider credentialsProvider = AwsTestCredentialsProvider.create(dotenv);
 
+            Region region = getRegionFromEnvOrDefault(dotenv);
             CognitoIdentityProviderClient client = CognitoIdentityProviderClient.builder()
-                    .region(DEFAULT_REGION)
+                    .region(region)
                     .credentialsProvider(credentialsProvider)
                     .build();
 

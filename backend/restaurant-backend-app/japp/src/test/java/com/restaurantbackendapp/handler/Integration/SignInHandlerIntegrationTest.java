@@ -20,6 +20,7 @@ import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import java.util.HashMap;
 import java.util.Map;
 
+import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
 import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -30,7 +31,6 @@ import static org.mockito.Mockito.when;
 public class SignInHandlerIntegrationTest {
 
     // AWS Config
-    private static final Region DEFAULT_REGION = Region.EU_NORTH_1;
     private static final String TABLE_PREFIX = "dev";
 
     // Test data — already created
@@ -59,13 +59,14 @@ public class SignInHandlerIntegrationTest {
             //TODO: check if this interface works
             AwsCredentialsProvider credentialsProvider = AwsTestCredentialsProvider.create(dotenv);
 
+            Region region = getRegionFromEnvOrDefault(dotenv);
             dynamoDB = DynamoDbClient.builder()
-                    .region(DEFAULT_REGION)
+                    .region(region)
                     .credentialsProvider(credentialsProvider)
                     .build();
 
             CognitoIdentityProviderClient cognitoClient = CognitoIdentityProviderClient.builder()
-                    .region(DEFAULT_REGION)
+                    .region(region)
                     .credentialsProvider(credentialsProvider)
                     .build();
 

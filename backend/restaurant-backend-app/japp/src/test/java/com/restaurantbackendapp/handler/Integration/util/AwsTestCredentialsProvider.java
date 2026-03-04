@@ -11,6 +11,7 @@ import software.amazon.awssdk.services.sts.model.AssumeRoleResponse;
 import software.amazon.awssdk.services.sts.model.Credentials;
 
 import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
+import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnvOrDefault;
 
 public class AwsTestCredentialsProvider {
     private AwsTestCredentialsProvider() {
@@ -52,10 +53,9 @@ public class AwsTestCredentialsProvider {
         );
     }
 
-    private static Region getRegionFromEnvOrDefault(Dotenv dotenv) {
-        //Should be defined in ApiHandler @EnvironmentVariables annotation
-        String regionString = getFromDotenvOrEnv(dotenv, "REGION");
-        // Return default region if env var is not set
-        return regionString.isEmpty() ? Region.EU_NORTH_1 : Region.of(regionString);
+    public static Region getRegionFromEnvOrDefault(Dotenv dotenv) {
+        // Key "REGION" should be defined in ApiHandler @EnvironmentVariables annotation
+        String regionString = getFromDotenvOrEnvOrDefault(dotenv, "REGION", Region.EU_NORTH_1.toString());
+        return Region.of(regionString);
     }
 }

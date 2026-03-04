@@ -19,6 +19,7 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.InitiateAut
 import java.util.HashMap;
 import java.util.Map;
 
+import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
 import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
@@ -28,7 +29,6 @@ import static org.mockito.Mockito.when;
 class SignOutHandlerIntegrationTest {
 
     private static String cognitoClientId;
-    private static final Region DEFAULT_REGION = Region.EU_NORTH_1;
 
     // Test data — already created users
     private static final String TEST_EMAIL_CUSTOMER = "example@grestaurant.com";
@@ -54,9 +54,10 @@ class SignOutHandlerIntegrationTest {
             String cognitoUserPoolId = getFromDotenvOrEnv(dotenv, "COGNITO_USER_POOL_ID");
 
             AwsCredentialsProvider credentialsProvider = AwsTestCredentialsProvider.create(dotenv);
+            Region region = getRegionFromEnvOrDefault(dotenv);
             // Build a separate Cognito client for test setup (sign-in to get tokens)
             cognito = CognitoIdentityProviderClient.builder()
-                    .region(DEFAULT_REGION)
+                    .region(region)
                     .credentialsProvider(credentialsProvider)
                     .build();
 
