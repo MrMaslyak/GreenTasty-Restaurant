@@ -9,15 +9,19 @@
         }
     },
     "servers": [
-        {
-            "url": "https://ctss89bggl.execute-api.eu-north-1.amazonaws.com/{basePath}",
-            "description": "Dev API Gateway",
-            "variables": {
-                "basePath": {
-                    "default": "dev"
-                }
-            }
+      {
+        "url": "https://{apiId}.execute-api.eu-north-1.amazonaws.com/{basePath}",
+        "description": "Dev API Gateway",
+        "variables": {
+          "apiId": {
+            "default": "tglbqp9me3",
+            "description": "Insert your current API Gateway ID here if it has changed."
+          },
+          "basePath": {
+            "default": "dev"
+          }
         }
+      }
     ],
 	"tags": [
     {
