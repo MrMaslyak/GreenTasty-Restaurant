@@ -6,12 +6,11 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.mapper.DishResponseMapper;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.response.DishResponse;
 import com.restaurantbackendapp.router.RouteHandler;
-import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
@@ -79,7 +78,7 @@ public class GetSpecialityDishesHandler implements RouteHandler {
 
             List<DishResponse> dishes = new ArrayList<>();
             for (var item : scanResponse.items()) {
-                DishResponse dish = mapToDishResponse(item);
+                DishResponse dish = DishResponseMapper.fromAttributeValue(item);
                 dishes.add(dish);
             }
 
@@ -93,8 +92,9 @@ public class GetSpecialityDishesHandler implements RouteHandler {
 
     /**
      * Checks whether a Location with locationId exists or not and logs any errors.
+     *
      * @param locationId ID of the Location to search for
-     * @param logger Logger instance to use
+     * @param logger     Logger instance to use
      * @return True if the Location exists, false if it does not or if an error occurred while searching for the Location in DB
      */
     private boolean locationExists(String locationId, LambdaLogger logger) {
@@ -113,15 +113,5 @@ public class GetSpecialityDishesHandler implements RouteHandler {
             logger.log("ERROR getting location: " + e.getClass().getName() + " - " + e.getMessage());
             return false;
         }
-    }
-
-    private static DishResponse mapToDishResponse(Map<String, AttributeValue> item) {
-        String id = DynamoDbAttributeHelper.getStringOrEmpty(item, "dishId");
-        String name = DynamoDbAttributeHelper.getStringOrEmpty(item, "name");
-        Double price = DynamoDbAttributeHelper.getDoubleOrNull(item, "price");
-        Integer weight = DynamoDbAttributeHelper.getIntegerOrNull(item, "weight");
-        String imageUrl = DynamoDbAttributeHelper.getStringOrEmpty(item, "imageUrl");
-
-        return new DishResponse(id, name, price, weight, imageUrl);
     }
 }
