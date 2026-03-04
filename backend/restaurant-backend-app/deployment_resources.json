@@ -149,6 +149,11 @@
         "name": "reservationId-index",
         "index_key_name": "reservationId",
         "index_key_type": "S"
+      },
+      {
+        "name": "locationId-index",
+        "index_key_name": "locationId",
+        "index_key_type": "S"
       }
     ],
     "tags": {}
@@ -341,6 +346,87 @@
         "enable_cors": true,
         "GET": {
           "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/bookings/tables": {
+        "enable_cors": true,
+        "GET": {
+          "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+
+      "/bookings/client": {
+        "enable_cors": true,
+        "POST": {
+          "authorization_type": "COGNITO_USER_POOLS",
+          "authorization_scopes": [],
+          "authorizer_name": "tm5-user-pool-authorizer",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/reservations": {
+        "enable_cors": true,
+        "GET": {
+          "authorization_type": "COGNITO_USER_POOLS",
+          "authorization_scopes": [],
+          "authorizer_name": "tm5-user-pool-authorizer",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/reservations/{id}": {
+        "enable_cors": true,
+        "DELETE": {
+          "authorization_type": "COGNITO_USER_POOLS",
+          "authorization_scopes": [],
+          "authorizer_name": "tm5-user-pool-authorizer",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        },
+        "PATCH": {
+          "authorization_type": "COGNITO_USER_POOLS",
+          "authorization_scopes": [],
+          "authorizer_name": "tm5-user-pool-authorizer",
           "integration_type": "lambda",
           "lambda_name": "api-handler",
           "api_key_required": false,
