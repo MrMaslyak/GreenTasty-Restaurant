@@ -198,23 +198,6 @@
           "refresh_token": "days"
         }
       }
-    ],
-    "user_pool_groups": [
-      {
-        "group_name": "admin",
-        "description": "Group of people who have full access to the app.",
-        "precedence": 1
-      },
-      {
-        "group_name": "waiter",
-        "description": "Group of people who provide service in the restaurant and manage reservations.",
-        "precedence": 2
-      },
-      {
-        "group_name": "customer",
-        "description": "Group of people who can make orders, search the menu, choose a restaurant, make a reservation, give a feedback.",
-        "precedence": 3
-      }
     ]
   },
   "restaurant-api": {
