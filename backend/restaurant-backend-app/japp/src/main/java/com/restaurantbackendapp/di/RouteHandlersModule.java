@@ -1,9 +1,6 @@
 package com.restaurantbackendapp.di;
 
-import com.restaurantbackendapp.handler.RefreshTokenHandler;
-import com.restaurantbackendapp.handler.SignInHandler;
-import com.restaurantbackendapp.handler.SignOutHandler;
-import com.restaurantbackendapp.handler.SignUpHandler;
+import com.restaurantbackendapp.handler.*;
 import com.restaurantbackendapp.router.RouteHandler;
 import dagger.Binds;
 import dagger.Module;
@@ -26,4 +23,8 @@ public interface RouteHandlersModule {
     @Binds
     @IntoSet
     RouteHandler bindRefreshTokenHandler(RefreshTokenHandler handler);
+
+    @Binds
+    @IntoSet
+    RouteHandler bindGetLocationsHandler(GetLocationsHandler handler);
 }
