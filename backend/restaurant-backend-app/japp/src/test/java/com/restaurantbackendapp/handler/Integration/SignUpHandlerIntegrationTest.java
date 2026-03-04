@@ -4,11 +4,12 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.handler.SignUpHandler;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
-import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
@@ -17,25 +18,20 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
-import software.amazon.awssdk.services.sts.StsClient;
-import software.amazon.awssdk.services.sts.model.AssumeRoleRequest;
-import software.amazon.awssdk.services.sts.model.AssumeRoleResponse;
-import software.amazon.awssdk.services.sts.model.Credentials;
 
 import java.util.HashMap;
 import java.util.Map;
 
+import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
+import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-@Disabled("Disabled due to ongoing architectural changes.")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class SignUpHandlerIntegrationTest {
-
     // AWS Config
     private static String userPoolId;
-    private static String clientId;
     private static String tablePrefix;
 
     // Test data
@@ -60,51 +56,26 @@ class SignUpHandlerIntegrationTest {
                     .ignoreIfMissing()
                     .load();
 
-            String accessKey = dotenv.get("AWS_ACCESS_KEY_ID", System.getenv("AWS_ACCESS_KEY_ID"));
-            String secretKey = dotenv.get("AWS_SECRET_ACCESS_KEY", System.getenv("AWS_SECRET_ACCESS_KEY"));
-            String sessionToken = dotenv.get("AWS_SESSION_TOKEN", System.getenv("AWS_SESSION_TOKEN"));
-            String region = dotenv.get("AWS_REGION", "eu-north-1");
-            userPoolId = dotenv.get("COGNITO_USER_POOL_ID");
-            clientId = dotenv.get("COGNITO_CLIENT_ID");
-            tablePrefix = dotenv.get("TABLE_PREFIX");
+            userPoolId = getFromDotenvOrEnv(dotenv, "COGNITO_USER_POOL_ID");
+            String clientId = getFromDotenvOrEnv(dotenv, "COGNITO_CLIENT_ID");
+            tablePrefix = getFromDotenvOrEnv(dotenv, "TABLE_PREFIX");
 
-            AwsSessionCredentials basicCredentials = AwsSessionCredentials.create(
-                    accessKey, secretKey, sessionToken
-            );
+            AwsCredentialsProvider credentialsProvider = AwsTestCredentialsProvider.create(dotenv);
 
-            StsClient sts = StsClient.builder()
-                    .region(Region.of(region))
-                    .credentialsProvider(StaticCredentialsProvider.create(basicCredentials))
-                    .build();
-
-            AssumeRoleResponse assumeRoleResponse = sts.assumeRole(
-                    AssumeRoleRequest.builder()
-                            .roleArn("arn:aws:iam::864899830479:role/org/DeveloperAccessRoleTeam5")
-                            .roleSessionName("integration-test-session")
-                            .build()
-            );
-
-            Credentials roleCredentials = assumeRoleResponse.credentials();
-
-            StaticCredentialsProvider credentialsProvider = StaticCredentialsProvider.create(
-                    AwsSessionCredentials.create(
-                            roleCredentials.accessKeyId(),
-                            roleCredentials.secretAccessKey(),
-                            roleCredentials.sessionToken()
-                    )
-            );
-
+            Region region = getRegionFromEnvOrDefault(dotenv);
             cognito = CognitoIdentityProviderClient.builder()
-                    .region(Region.of(region))
+                    .region(region)
                     .credentialsProvider(credentialsProvider)
                     .build();
 
             dynamoDB = DynamoDbClient.builder()
-                    .region(Region.of(region))
+                    .region(region)
                     .credentialsProvider(credentialsProvider)
                     .build();
 
-            handler = new SignUpHandler(cognito, dynamoDB, userPoolId, clientId, tablePrefix);
+            ObjectMapper objectMapper = new ObjectMapper();
+            handler = new SignUpHandler(clientId, userPoolId, tablePrefix, objectMapper, cognito, dynamoDB);
+
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);
             when(context.getLogger()).thenReturn(logger);

@@ -5,38 +5,32 @@ import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.handler.SignInHandler;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
-import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
-import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
-import software.amazon.awssdk.services.sts.StsClient;
-import software.amazon.awssdk.services.sts.model.AssumeRoleRequest;
-import software.amazon.awssdk.services.sts.model.AssumeRoleResponse;
-import software.amazon.awssdk.services.sts.model.Credentials;
 
-import java.lang.reflect.Field;
 import java.util.HashMap;
 import java.util.Map;
 
+import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
+import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-@Disabled("Disabled due to ongoing architectural changes.")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class SignInHandlerIntegrationTest {
 
     // AWS Config
-    private static final String REGION = "eu-north-1";
-    private static final String USER_POOL_ID = "eu-north-1_sKwUaDgX0";
-    private static final String CLIENT_ID = "6dq3nubjddrj6qlupnvitm9cue";
-    private static final String TABLE_PREFIX = "dev";
+    private static String tablePrefix;
 
     // Test data — already created
     private static final String TEST_EMAIL_CUSTOMER = "example@grestaurant.com";
@@ -45,28 +39,10 @@ public class SignInHandlerIntegrationTest {
     private static final String VALID_PASSWORD = "Test123!";
     private static final String WRONG_PASSWORD = "WrongPass999!";
     private static final String TEST_EMPTY = "";
+    private static CognitoIdentityProviderClient cognitoClient;
     private static DynamoDbClient dynamoDB;
     private static SignInHandler handler;
     private static Context context;
-
-    private static void setEnvFromDotenv(Dotenv dotenv) throws Exception {
-        Map<String, String> toSet = new HashMap<>();
-        toSet.put("AWS_REGION", dotenv.get("AWS_REGION", REGION));
-        toSet.put("COGNITO_CLIENT_ID", dotenv.get("COGNITO_CLIENT_ID", CLIENT_ID));
-        toSet.put("COGNITO_USER_POOL_ID", dotenv.get("COGNITO_USER_POOL_ID", USER_POOL_ID));
-
-        Class<?> processEnvClass = Class.forName("java.lang.ProcessEnvironment");
-
-        Field theEnvironmentField = processEnvClass.getDeclaredField("theEnvironment");
-        theEnvironmentField.setAccessible(true);
-        Map<String, String> env = (Map<String, String>) theEnvironmentField.get(null);
-        env.putAll(toSet);
-
-        Field theCaseInsensitiveEnvironmentField = processEnvClass.getDeclaredField("theCaseInsensitiveEnvironment");
-        theCaseInsensitiveEnvironmentField.setAccessible(true);
-        Map<String, String> ciEnv = (Map<String, String>) theCaseInsensitiveEnvironmentField.get(null);
-        ciEnv.putAll(toSet);
-    }
 
     @BeforeAll
     static void setUp() {
@@ -77,62 +53,26 @@ public class SignInHandlerIntegrationTest {
                     .ignoreIfMissing()
                     .load();
 
-            setEnvFromDotenv(dotenv);
-            System.setProperty("aws.region", REGION);
+            String cognitoClientId = getFromDotenvOrEnv(dotenv, "COGNITO_CLIENT_ID");
+            String cognitoUserPoolId = getFromDotenvOrEnv(dotenv, "COGNITO_USER_POOL_ID");
+            tablePrefix = getFromDotenvOrEnv(dotenv, "TABLE_PREFIX");
 
-            String accessKey = dotenv.get("AWS_ACCESS_KEY_ID", System.getenv("AWS_ACCESS_KEY_ID"));
-            String secretKey = dotenv.get("AWS_SECRET_ACCESS_KEY", System.getenv("AWS_SECRET_ACCESS_KEY"));
-            String sessionToken = dotenv.get("AWS_SESSION_TOKEN", System.getenv("AWS_SESSION_TOKEN"));
+            AwsCredentialsProvider credentialsProvider = AwsTestCredentialsProvider.create(dotenv);
 
-            System.out.println("AWS_ACCESS_KEY_ID: " + accessKey);
-
-            AwsSessionCredentials basicCredentials = AwsSessionCredentials.create(
-                    accessKey, secretKey, sessionToken
-            );
-
-            StsClient sts = StsClient.builder()
-                    .region(Region.of(REGION))
-                    .credentialsProvider(StaticCredentialsProvider.create(basicCredentials))
-                    .build();
-
-            AssumeRoleResponse assumeRoleResponse = sts.assumeRole(
-                    AssumeRoleRequest.builder()
-                            .roleArn("arn:aws:iam::864899830479:role/org/DeveloperAccessRoleTeam5")
-                            .roleSessionName("integration-test-session")
-                            .build()
-            );
-
-            Credentials roleCredentials = assumeRoleResponse.credentials();
-
-            StaticCredentialsProvider credentialsProvider = StaticCredentialsProvider.create(
-                    AwsSessionCredentials.create(
-                            roleCredentials.accessKeyId(),
-                            roleCredentials.secretAccessKey(),
-                            roleCredentials.sessionToken()
-                    )
-            );
-
-            Map<String, String> roleEnv = new HashMap<>();
-            roleEnv.put("AWS_ACCESS_KEY_ID", roleCredentials.accessKeyId());
-            roleEnv.put("AWS_SECRET_ACCESS_KEY", roleCredentials.secretAccessKey());
-            roleEnv.put("AWS_SESSION_TOKEN", roleCredentials.sessionToken());
-
-            Class<?> processEnvClass = Class.forName("java.lang.ProcessEnvironment");
-
-            Field theEnvironmentField = processEnvClass.getDeclaredField("theEnvironment");
-            theEnvironmentField.setAccessible(true);
-            ((Map<String, String>) theEnvironmentField.get(null)).putAll(roleEnv);
-
-            Field theCaseInsensitiveField = processEnvClass.getDeclaredField("theCaseInsensitiveEnvironment");
-            theCaseInsensitiveField.setAccessible(true);
-            ((Map<String, String>) theCaseInsensitiveField.get(null)).putAll(roleEnv);
-
+            Region region = getRegionFromEnvOrDefault(dotenv);
             dynamoDB = DynamoDbClient.builder()
-                    .region(Region.of(REGION))
+                    .region(region)
                     .credentialsProvider(credentialsProvider)
                     .build();
 
-            handler = new SignInHandler();
+            cognitoClient = CognitoIdentityProviderClient.builder()
+                    .region(region)
+                    .credentialsProvider(credentialsProvider)
+                    .build();
+
+            ObjectMapper objectMapper = new ObjectMapper();
+            handler = new SignInHandler(cognitoClientId, cognitoUserPoolId, objectMapper, cognitoClient);
+
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);
             when(context.getLogger()).thenReturn(logger);
@@ -146,16 +86,19 @@ public class SignInHandlerIntegrationTest {
         }
     }
 
+    @AfterAll
+    static void tearDown() {
+        if (cognitoClient != null)
+            cognitoClient.close();
+        if (dynamoDB != null)
+            dynamoDB.close();
+    }
+
     private APIGatewayProxyRequestEvent buildRequest(String email, String password) {
         var body = String.format("{\"email\":\"%s\",\"password\":\"%s\"}", email, password);
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent().withBody(body);
         System.out.println("Request body: " + request.getBody());
         return request;
-    }
-
-    private String extractField(APIGatewayProxyRequestEvent response, String field) throws Exception {
-        String body = response.getBody();
-        return new ObjectMapper().readTree(body).path(field).asText(null);
     }
 
     private String extractField(APIGatewayProxyResponseEvent response, String field) throws Exception {
@@ -319,7 +262,7 @@ public class SignInHandlerIntegrationTest {
 
         ScanResponse response = dynamoDB.scan(
                 ScanRequest.builder()
-                        .tableName(TABLE_PREFIX + "-Users")
+                        .tableName(tablePrefix + "-Users")
                         .filterExpression("email = :email")
                         .expressionAttributeValues(expressionValues)
                         .build()
