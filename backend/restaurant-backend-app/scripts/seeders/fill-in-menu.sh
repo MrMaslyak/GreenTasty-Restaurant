@@ -14,7 +14,7 @@ add_menu_item() {
     local INGREDIENTS=$7
     local ORDER_COUNT=$8  # добавили параметр
 
-    local CREATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    local CREATED_AT=$(python3 -c "from datetime import datetime, timezone; print(datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
 
     echo "  -> Adding $NAME ($CATEGORY)..."
 

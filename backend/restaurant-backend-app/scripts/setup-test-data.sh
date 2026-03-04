@@ -65,6 +65,27 @@ else
     echo "  ! Error: ./fill-in-tables.sh not found or not executable."
 fi
 
+echo "--- Populating Feedbacks ---"
+if [ -x "./seeders/fill-in-feedbacks.sh" ]; then
+    ./seeders/fill-in-feedbacks.sh
+else
+    echo "  ! Error: ./fill-in-feedbacks.sh not found or not executable."
+fi
+
+echo "--- Populating Reservations ---"
+if [ -x "./seeders/fill-in-reservations.sh" ]; then
+    ./seeders/fill-in-reservations.sh
+else
+    echo "  ! Error: ./fill-in-reservations.sh not found or not executable."
+fi
+
+echo "--- Populating Orders ---"
+if [ -x "./seeders/fill-in-orders.sh" ]; then
+    ./seeders/fill-in-orders.sh
+else
+    echo "  ! Error: ./fill-in-orders.sh not found or not executable."
+fi
+
 echo "--- Registering Users ---"
 if [ -x "./seeders/register-users.sh" ]; then
     ./seeders/register-users.sh

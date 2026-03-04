@@ -38,8 +38,14 @@ add_table() {
 
 # Format: add_table <tableId> <locationId> <tableNumber> <capacity> <waiterId>
 
-# Table 1 for Location 1 (assigned to waiter 1)
+# Tables for Location 1 (assigned to waiter 1)
 add_table "tbl-001" "loc-001" "1" "4" "waiter1@restaurant.com"
+add_table "tbl-003" "loc-001" "2" "2" "waiter1@restaurant.com"
 
-# Table 1 for Location 2 (assigned to waiter 2)
+# Tables for Location 2 (assigned to waiter 2)
 add_table "tbl-002" "loc-002" "1" "2" "waiter2@restaurant.com"
+add_table "tbl-004" "loc-002" "2" "3" "waiter2@restaurant.com"
+
+# Tables for Location 3 (assigned to waiter 3)
+add_table "tbl-005" "loc-003" "1" "5" "waiter3@restaurant.com"
+add_table "tbl-006" "loc-003" "2" "2" "waiter3@restaurant.com"

@@ -13,7 +13,7 @@ add_staff_member() {
     local ADDED_BY=$4
 
     # Generate current UTC timestamp equivalent to Java's Instant.now().toString()
-    local CREATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    local CREATED_AT=$(python3 -c "from datetime import datetime, timezone; print(datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
 
     echo "  -> Adding $EMAIL ($ROLE at $LOCATION_ID)..."
 
@@ -41,6 +41,7 @@ add_staff_member() {
 # Format: add_staff_member <email> <role> <locationId> <addedBy>
 add_staff_member "waiter1@restaurant.com" "WAITER" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 add_staff_member "waiter2@restaurant.com" "WAITER" "loc-002" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+add_staff_member "waiter3@restaurant.com" "WAITER" "loc-003" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 add_staff_member "admin1@restaurant.com" "ADMIN" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 add_staff_member "waiter@example.com" "WAITER" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 add_staff_member "admin@example.com" "ADMIN" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
