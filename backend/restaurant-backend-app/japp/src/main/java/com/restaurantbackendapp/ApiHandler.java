@@ -39,7 +39,7 @@ public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, A
 
     private final LambdaComponent lambdaComponent = DaggerLambdaComponent.create();
     private final ObjectMapper objectMapper = lambdaComponent.objectMapper();
-    private final Router router = lambdaComponent.routes().initRouter();
+    private final Router router = lambdaComponent.router();
     // Initial header setup for CORS
     private final Map<String, String> headers = Map.of(
             "Content-Type", "application/json",

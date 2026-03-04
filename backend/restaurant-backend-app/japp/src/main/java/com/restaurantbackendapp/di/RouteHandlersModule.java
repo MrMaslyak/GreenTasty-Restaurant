@@ -6,6 +6,10 @@ import dagger.Binds;
 import dagger.Module;
 import dagger.multibindings.IntoSet;
 
+/**
+ * Dagger module that creates a {@code Set<RouteHandler>} of all RouteHandler implementations.
+ * Register newly created RouteHandlers here to use them in Router.
+ */
 @Module
 public interface RouteHandlersModule {
     @Binds
