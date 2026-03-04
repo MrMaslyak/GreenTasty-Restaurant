@@ -42,6 +42,8 @@ public class SignUpHandlerTest {
 
     private SignUpHandler handler;
 
+    private static final String TEST_EMAIL_CUSTOMER = "doNotTakeThisEmailForCustomer@example.com";
+
     @BeforeEach
     void setUp() {
         when(context.getLogger()).thenReturn(logger);
@@ -77,7 +79,7 @@ public class SignUpHandlerTest {
                 .thenReturn(SignUpResponse.builder().build());
 
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "Smith", "john@example.com", "Test123!@#"),
+                buildRequest("John", "Smith", TEST_EMAIL_CUSTOMER, "Test123!"),
                 context, null
         );
 
@@ -89,7 +91,7 @@ public class SignUpHandlerTest {
     @Test
     void shouldReturn400WhenFirstNameIsEmpty() {
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("", "Smith", "john@example.com", "Test123!@#"),
+                buildRequest("", "Smith", TEST_EMAIL_CUSTOMER, "Test123!"),
                 context, null
         );
         assertEquals(400, response.getStatusCode());
@@ -98,7 +100,7 @@ public class SignUpHandlerTest {
     @Test
     void shouldReturn400WhenLastNameIsEmpty() {
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "", "john@example.com", "Test123!@#"),
+                buildRequest("John", "", TEST_EMAIL_CUSTOMER, "Test123!"),
                 context, null
         );
         assertEquals(400, response.getStatusCode());
@@ -107,7 +109,7 @@ public class SignUpHandlerTest {
     @Test
     void shouldReturn400WhenEmailIsEmpty() {
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "Smith", "", "Test123!@#"),
+                buildRequest("John", "Smith", "", "Test123!"),
                 context, null
         );
         assertEquals(400, response.getStatusCode());
@@ -116,7 +118,7 @@ public class SignUpHandlerTest {
     @Test
     void shouldReturn400WhenEmailIsInvalid() {
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "Smith", "invalid-email", "Test123!@#"),
+                buildRequest("John", "Smith", "invalid-email", "Test123!"),
                 context, null
         );
         assertEquals(400, response.getStatusCode());
@@ -125,7 +127,7 @@ public class SignUpHandlerTest {
     @Test
     void shouldReturn400WhenPasswordIsEmpty() {
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "Smith", "john@example.com", ""),
+                buildRequest("John", "Smith", TEST_EMAIL_CUSTOMER, ""),
                 context, null
         );
         assertEquals(400, response.getStatusCode());
@@ -134,7 +136,7 @@ public class SignUpHandlerTest {
     @Test
     void shouldReturn400WhenPasswordTooShort() {
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "Smith", "john@example.com", "T1!a"),
+                buildRequest("John", "Smith", TEST_EMAIL_CUSTOMER, "T1!a"),
                 context, null
         );
         assertEquals(400, response.getStatusCode());
@@ -143,7 +145,7 @@ public class SignUpHandlerTest {
     @Test
     void shouldReturn400WhenPasswordNoUppercase() {
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "Smith", "john@example.com", "test123!@#"),
+                buildRequest("John", "Smith", TEST_EMAIL_CUSTOMER, "test123!@#"),
                 context, null
         );
         assertEquals(400, response.getStatusCode());
@@ -152,7 +154,7 @@ public class SignUpHandlerTest {
     @Test
     void shouldReturn400WhenPasswordNoLowercase() {
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "Smith", "john@example.com", "TEST123!@#"),
+                buildRequest("John", "Smith", TEST_EMAIL_CUSTOMER, "TEST123!@#"),
                 context, null
         );
         assertEquals(400, response.getStatusCode());
@@ -161,7 +163,7 @@ public class SignUpHandlerTest {
     @Test
     void shouldReturn400WhenPasswordNoDigit() {
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "Smith", "john@example.com", "TestABC!@#"),
+                buildRequest("John", "Smith", TEST_EMAIL_CUSTOMER, "TestABC!@#"),
                 context, null
         );
         assertEquals(400, response.getStatusCode());
@@ -170,7 +172,7 @@ public class SignUpHandlerTest {
     @Test
     void shouldReturn400WhenPasswordNoSpecialChar() {
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "Smith", "john@example.com", "TestABC123"),
+                buildRequest("John", "Smith", TEST_EMAIL_CUSTOMER, "TestABC123"),
                 context, null
         );
         assertEquals(400, response.getStatusCode());
@@ -184,7 +186,7 @@ public class SignUpHandlerTest {
                 .thenReturn(ScanResponse.builder().count(1).build());
 
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "Smith", "john@example.com", "Test123!@#"),
+                buildRequest("John", "Smith", TEST_EMAIL_CUSTOMER, "Test123!@#"),
                 context, null
         );
         assertEquals(409, response.getStatusCode());
@@ -199,7 +201,7 @@ public class SignUpHandlerTest {
                 .thenThrow(UsernameExistsException.builder().message("Email address already exists").build());
 
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "Smith", "john@example.com", "Test123!@#"),
+                buildRequest("John", "Smith", TEST_EMAIL_CUSTOMER, "Test123!"),
                 context, null
         );
         assertEquals(409, response.getStatusCode());
@@ -213,7 +215,7 @@ public class SignUpHandlerTest {
                 .thenThrow(new RuntimeException("DynamoDB connection failed"));
 
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("John", "Smith", "john@example.com", "Test123!@#"),
+                buildRequest("John", "Smith", TEST_EMAIL_CUSTOMER, "Test123!"),
                 context, null
         );
         assertEquals(500, response.getStatusCode());

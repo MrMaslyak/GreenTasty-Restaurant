@@ -33,9 +33,9 @@ public class SignInHandlerIntegrationTest {
     private static String tablePrefix;
 
     // Test data — already created
-    private static final String TEST_EMAIL_CUSTOMER = "example@grestaurant.com";
-    private static final String TEST_EMAIL_WAITER = "waiterExample@restaurant.com";
-    private static final String TEST_EMAIL_ADMIN = "adminExample@restaurant.com";
+    private static final String TEST_EMAIL_CUSTOMER = "john@example.com";
+    private static final String TEST_EMAIL_WAITER = "waiter@example.com";
+    private static final String TEST_EMAIL_ADMIN = "admin@example.com";
     private static final String VALID_PASSWORD = "Test123!";
     private static final String WRONG_PASSWORD = "WrongPass999!";
     private static final String TEST_EMPTY = "";

@@ -25,7 +25,7 @@ import static org.mockito.Mockito.when;
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class RefreshTokenHandlerIntegrationTest {
     // Test data
-    private static final String TEST_EMAIL_CUSTOMER = "example@grestaurant.com";
+    private static final String TEST_EMAIL_CUSTOMER = "john@example.com";
     private static final String VALID_PASSWORD = "Test123!";
 
     private static String validRefreshToken;

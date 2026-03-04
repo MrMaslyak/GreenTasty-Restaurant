@@ -35,10 +35,10 @@ class SignUpHandlerIntegrationTest {
     private static String tablePrefix;
 
     // Test data
-    private static final String TEST_EMAIL_CUSTOMER = "customer1@test.com";
-    private static final String TEST_EMAIL_WAITER = "waiter1@test.com";
-    private static final String TEST_EMAIL_ADMIN = "admin1@test.com";
-    private static final String VALID_PASSWORD = "Test123!@#";
+    private static final String TEST_EMAIL_CUSTOMER = "doNotTakeThisEmailForCustomer@example.com";
+    private static final String TEST_EMAIL_WAITER = "doNotTakeThisEmailForWaiter@example.com";
+    private static final String TEST_EMAIL_ADMIN = "doNotTakeThisEmailForAdmin@example.com";
+    private static final String VALID_PASSWORD = "Test123!";
     private static final String FIRST_NAME = "Integration";
     private static final String LAST_NAME = "Test";
 

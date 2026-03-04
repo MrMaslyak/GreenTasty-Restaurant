@@ -65,4 +65,11 @@ else
     echo "  ! Error: ./fill-in-tables.sh not found or not executable."
 fi
 
+echo "--- Registering Users ---"
+if [ -x "./seeders/register-users.sh" ]; then
+    ./seeders/register-users.sh
+else
+    echo "  ! Error: ./register-users.sh not found or not executable."
+fi
+
 echo "Database population complete!"

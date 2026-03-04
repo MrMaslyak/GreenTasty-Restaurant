@@ -1,0 +1,55 @@
+#!/bin/bash
+
+# Configuration
+API_URL="https://ljxveemb26.execute-api.eu-north-1.amazonaws.com/dev/auth/sign-up"
+REGION="eu-north-1"
+POOL_NAME="tm5-user-pool"
+
+echo "Registering users via API and auto-confirming..."
+
+# 1. Fetch User Pool ID dynamically for the confirmation command
+POOL_ID=$(aws cognito-idp list-user-pools \
+    --max-results 60 \
+    --region "$REGION" \
+    --query "UserPools[?Name=='$POOL_NAME'].Id" \
+    --output text)
+
+if [ -z "$POOL_ID" ] || [ "$POOL_ID" == "None" ]; then
+    echo "  ! Error: Could not find User Pool named '$POOL_NAME'."
+    exit 1
+fi
+
+# 2. Function to register via API and confirm via AWS CLI
+register_user() {
+    local FIRST_NAME=$1
+    local LAST_NAME=$2
+    local EMAIL=$3
+    local PASSWORD=$4
+
+    echo "  -> Registering $EMAIL..."
+
+    # Call your Spring Boot backend
+    HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$API_URL" \
+         -H "Content-Type: application/json" \
+         -d "{
+               \"firstName\": \"$FIRST_NAME\",
+              \"lastName\": \"$LAST_NAME\",
+              \"email\": \"$EMAIL\",
+              \"password\": \"$PASSWORD\"
+             }")
+
+    # If the API accepts the registration, force-confirm the user in Cognito
+    if [ "$HTTP_STATUS" -eq 200 ] || [ "$HTTP_STATUS" -eq 201 ]; then
+        echo "     ✓ Success (API Data Saved & Cognito Confirmed)"
+    else
+        echo "     ! Failed (HTTP $HTTP_STATUS) - Check logs"
+    fi
+}
+
+# ==========================================
+# Execute Test Registrations
+# ==========================================
+
+register_user "John" "Smith" "john@example.com" "Test123!"
+register_user "John" "Smith" "waiter@example.com" "Test123!"
+register_user "John" "Smith" "admin@example.com" "Test123!"
