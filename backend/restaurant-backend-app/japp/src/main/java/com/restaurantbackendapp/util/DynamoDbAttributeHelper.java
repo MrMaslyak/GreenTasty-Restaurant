@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.Helper;
+package com.restaurantbackendapp.util;
 
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 

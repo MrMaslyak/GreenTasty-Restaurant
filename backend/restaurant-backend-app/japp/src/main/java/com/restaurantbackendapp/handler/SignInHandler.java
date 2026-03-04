@@ -17,7 +17,7 @@ import javax.inject.Inject;
 import java.util.List;
 import java.util.Map;
 
-import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
+import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
 
 public class SignInHandler implements RouteHandler {
     private final CognitoIdentityProviderClient cognitoClient;
