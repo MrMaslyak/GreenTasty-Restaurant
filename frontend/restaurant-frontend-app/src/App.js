@@ -8,6 +8,8 @@ import Homepage from "./homepage";
 import GuestRoute from "./auth/guestRoute";
 import { AuthProvider } from "./auth/context";
 import MainLayout from "./mainLayout";
+import LocationPage from "./locationPage";
+import ScrollToTop from "./topScroller";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -23,10 +25,12 @@ function App() {
     <QueryClientProvider client={queryClient}>
        <AuthProvider>
          <BrowserRouter>
+           <ScrollToTop />
 
            <Routes>
              <Route element={<MainLayout />}>
                <Route path='/' element={<Homepage/>}/>
+               <Route path='/locations' element={<LocationPage/>}/>
              </Route>
 
              <Route element={<GuestRoute/>}>
