@@ -25,7 +25,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
-import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
+import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
 
 public class SignUpHandler implements RouteHandler {
 

@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.Helper;
+package com.restaurantbackendapp.util;
 
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;

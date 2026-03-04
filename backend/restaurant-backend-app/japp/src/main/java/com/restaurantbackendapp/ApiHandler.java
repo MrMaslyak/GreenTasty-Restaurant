@@ -16,7 +16,7 @@ import com.syndicate.deployment.model.RetentionSetting;
 
 import java.util.Map;
 
-import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
+import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
 import static com.syndicate.deployment.model.environment.ValueTransformer.USER_POOL_NAME_TO_CLIENT_ID;
 import static com.syndicate.deployment.model.environment.ValueTransformer.USER_POOL_NAME_TO_USER_POOL_ID;
 

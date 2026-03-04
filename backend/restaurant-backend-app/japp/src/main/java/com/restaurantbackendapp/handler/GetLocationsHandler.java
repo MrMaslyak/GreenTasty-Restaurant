@@ -4,7 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.Helper.DynamoDbAttributeHelper;
+import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
@@ -18,7 +18,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import static com.restaurantbackendapp.Helper.ResponseHelper.createSimpleResponse;
+import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
 
 public class GetLocationsHandler implements RouteHandler {
 
