@@ -268,9 +268,8 @@
       "/auth/sign-out": {
         "enable_cors": true,
         "POST": {
-          "authorization_type": "COGNITO_USER_POOLS",
+          "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
-          "authorizer_name": "tm5-user-pool-authorizer",
           "integration_type": "lambda",
           "lambda_name": "api-handler",
           "api_key_required": false,
@@ -376,9 +375,8 @@
       "/bookings/client": {
         "enable_cors": true,
         "POST": {
-          "authorization_type": "COGNITO_USER_POOLS",
+          "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
-          "authorizer_name": "tm5-user-pool-authorizer",
           "integration_type": "lambda",
           "lambda_name": "api-handler",
           "api_key_required": false,
@@ -393,9 +391,8 @@
       "/reservations": {
         "enable_cors": true,
         "GET": {
-          "authorization_type": "COGNITO_USER_POOLS",
+          "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
-          "authorizer_name": "tm5-user-pool-authorizer",
           "integration_type": "lambda",
           "lambda_name": "api-handler",
           "api_key_required": false,
@@ -410,9 +407,8 @@
       "/reservations/{id}": {
         "enable_cors": true,
         "DELETE": {
-          "authorization_type": "COGNITO_USER_POOLS",
+          "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
-          "authorizer_name": "tm5-user-pool-authorizer",
           "integration_type": "lambda",
           "lambda_name": "api-handler",
           "api_key_required": false,
@@ -424,9 +420,8 @@
           "enable_proxy": true
         },
         "PATCH": {
-          "authorization_type": "COGNITO_USER_POOLS",
+          "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
-          "authorizer_name": "tm5-user-pool-authorizer",
           "integration_type": "lambda",
           "lambda_name": "api-handler",
           "api_key_required": false,
