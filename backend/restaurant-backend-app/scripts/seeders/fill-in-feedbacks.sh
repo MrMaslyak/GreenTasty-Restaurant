@@ -8,14 +8,16 @@ echo "Adding feedbacks to $TABLE_NAME..."
 add_feedback() {
     local FEEDBACK_ID=$1
     local RESERVATION_ID=$2
-    local CUSTOMER_ID=$3
-    local TYPE=$4
-    local RATING=$5
-    local COMMENT=$6
-    local IS_ANONYMOUS=$7
-    local IS_MODERATED=$8
+    local LOCATION_ID=$3
+    local FIRST_NAME=$4
+    local LAST_NAME=$5
+    local TYPE=$6
+    local RATING=$7
+    local COMMENT=$8
+    local IS_ANONYMOUS=$9
+    local IS_MODERATED=${10}
 
-    # Generate current UTC timestamp
+    # Generate current UTC timestamp using timezone-aware Python
     local CREATED_AT=$(python3 -c "from datetime import datetime, timezone; print(datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
 
     echo "  -> Adding feedback $FEEDBACK_ID (Rating: $RATING, Type: $TYPE)..."
@@ -24,6 +26,7 @@ add_feedback() {
     local ITEM_JSON="
         \"feedbackId\": {\"S\": \"$FEEDBACK_ID\"},
         \"reservationId\": {\"S\": \"$RESERVATION_ID\"},
+        \"locationId\": {\"S\": \"$LOCATION_ID\"},
         \"type\": {\"S\": \"$TYPE\"},
         \"rating\": {\"N\": \"$RATING\"},
         \"isAnonymous\": {\"BOOL\": $IS_ANONYMOUS},
@@ -32,9 +35,9 @@ add_feedback() {
     "
 
     # 2. Conditionally append optional fields
-    # Only add customerId if the user is NOT anonymous and an ID was provided
-    if [ "$IS_ANONYMOUS" = "false" ] && [ -n "$CUSTOMER_ID" ]; then
-        ITEM_JSON="$ITEM_JSON, \"customerId\": {\"S\": \"$CUSTOMER_ID\"}"
+    # Only add firstName and lastName if the user is NOT anonymous
+    if [ "$IS_ANONYMOUS" = "false" ] && [ -n "$FIRST_NAME" ] && [ -n "$LAST_NAME" ]; then
+        ITEM_JSON="$ITEM_JSON, \"firstName\": {\"S\": \"$FIRST_NAME\"}, \"lastName\": {\"S\": \"$LAST_NAME\"}"
     fi
 
     # Only add comment if it is not an empty string
@@ -58,16 +61,16 @@ add_feedback() {
 # Populate Test Data
 # ==========================================
 
-# Format: add_feedback <feedbackId> <reservationId> <customerId> <type> <rating> <comment> <isAnonymous> <isModerated>
+# Format: add_feedback <feedbackId> <reservationId> <locationId> <firstName> <lastName> <type> <rating> <comment> <isAnonymous> <isModerated>
 
 # 1. Standard verified user feedback (Great service)
-add_feedback "fb-001" "res-101" "john@example.com" "service" "5" "The waiter was fantastic and very attentive!" false true
+add_feedback "fb-001" "res-101" "loc-001" "John" "Doe" "service" "5" "The waiter was fantastic and very attentive!" false true
 
-# 2. Anonymous feedback (No customer ID, no comment, average food)
-add_feedback "fb-002" "res-102" "" "cuisine" "3" "" true true
+# 2. Anonymous feedback (No names, no comment, average food)
+add_feedback "fb-002" "res-102" "loc-001" "" "" "cuisine" "3" "" true true
 
 # 3. Verified user, negative feedback, flagged by AI moderation (Pending review)
-add_feedback "fb-003" "res-103" "jane@example.com" "service" "1" "The waiter was so slow and impolite!" false false
+add_feedback "fb-003" "res-103" "loc-002" "Jane" "Smith" "service" "1" "The waiter was so slow and impolite!" false false
 
 # 4. Anonymous glowing review for food
-add_feedback "fb-004" "res-104" "" "cuisine" "5" "Best lava cake I have ever had!" true true
+add_feedback "fb-004" "res-104" "loc-002" "" "" "cuisine" "5" "Best lava cake I have ever had!" true true
