@@ -14,5 +14,5 @@ export const handleSignOut = () => {
   Cookies.remove('role', cookieOptions);
   Cookies.remove('username', cookieOptions);
 
-  window.location.href = '/auth/sign-in';
+  window.location.href = '/';
 };
