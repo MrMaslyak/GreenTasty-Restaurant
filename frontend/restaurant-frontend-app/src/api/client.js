@@ -28,9 +28,7 @@ const processQueue = (error, token = null) => {
 
 apiClient.interceptors.request.use(
   (config) => {
-    const isSignOut = config.url.includes('/auth/sign-out');
-    const token = Cookies.get(isSignOut ? 'idToken' : 'accessToken');
-
+    const token = Cookies.get('idToken');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
@@ -46,10 +44,7 @@ apiClient.interceptors.response.use(
 
     if (error.response?.status === 401 && !originalRequest._retry) {
 
-      if (
-        originalRequest.url.includes('/auth/refresh') ||
-        originalRequest.url.includes('/auth/sign-out')
-      ) {
+      if (originalRequest.url.includes('/auth/refresh')) {
         return Promise.reject(error);
       }
 
@@ -80,9 +75,9 @@ apiClient.interceptors.response.use(
 
         handleCookie(data);
 
-        originalRequest.headers['Authorization'] = `Bearer ${data.accessToken}`;
+        originalRequest.headers['Authorization'] = `Bearer ${data.idToken}`;
 
-        processQueue(null, data.accessToken);
+        processQueue(null, data.idToken);
 
         return apiClient(originalRequest);
 

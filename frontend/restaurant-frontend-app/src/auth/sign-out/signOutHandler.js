@@ -1,8 +1,10 @@
 import Cookies from 'js-cookie';
 
+const isSecure = window.location.protocol === 'https:';
+
 export const handleSignOut = () => {
   const cookieOptions = {
-    secure: true,
+    secure: isSecure,
     sameSite: 'strict'
   };
 
