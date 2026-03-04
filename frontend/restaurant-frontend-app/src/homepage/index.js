@@ -2,10 +2,11 @@ import bgImage from './background.jpg';
 import dish from './dish.jpg';
 import loc from './loc.jpg';
 import locIcon from './location.svg';
+import {Link} from "react-router-dom";
 
 const Homepage = () => {
   return (
-    <div className="min-h-screen w-full bg-neutral-100 pb-16">
+    <div className="min-h-screen w-full bg-neutral-100">
 
       <div
         className="w-full h-[404px] bg-cover bg-center"
@@ -65,7 +66,7 @@ const Homepage = () => {
 
           <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8'>
             {Array.from({ length: 3 }).map((_, index) => (
-              <div key={index} className='flex flex-col w-full max-w-[432px] justify-self-center'>
+              <Link to='/locations' key={index} className='flex flex-col w-full max-w-[432px] justify-self-center'>
                 <img src={loc} alt="Location Interior" className="w-full h-[140px] rounded-t-[24px] object-cover" />
 
                 <div
@@ -89,7 +90,7 @@ const Homepage = () => {
                   </div>
 
                 </div>
-              </div>
+              </Link>
             ))}
           </div>
         </div>
