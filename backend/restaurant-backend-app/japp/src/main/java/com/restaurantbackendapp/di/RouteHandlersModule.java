@@ -26,5 +26,9 @@ public interface RouteHandlersModule {
 
     @Binds
     @IntoSet
+    RouteHandler bindGetLocationOptionsHandler(GetLocationOptionsHandler handler);
+
+    @Binds
+    @IntoSet
     RouteHandler bindGetLocationsHandler(GetLocationsHandler handler);
 }
