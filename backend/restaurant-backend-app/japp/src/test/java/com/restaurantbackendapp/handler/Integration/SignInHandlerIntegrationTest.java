@@ -26,12 +26,11 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-@Disabled("Disabled due to ongoing architectural changes.")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 public class SignInHandlerIntegrationTest {
 
     // AWS Config
-    private static final String TABLE_PREFIX = "dev";
+    private static String tablePrefix;
 
     // Test data — already created
     private static final String TEST_EMAIL_CUSTOMER = "example@grestaurant.com";
@@ -56,6 +55,7 @@ public class SignInHandlerIntegrationTest {
 
             String cognitoClientId = getFromDotenvOrEnv(dotenv, "COGNITO_CLIENT_ID");
             String cognitoUserPoolId = getFromDotenvOrEnv(dotenv, "COGNITO_USER_POOL_ID");
+            tablePrefix = getFromDotenvOrEnv(dotenv, "TABLE_PREFIX");
 
             AwsCredentialsProvider credentialsProvider = AwsTestCredentialsProvider.create(dotenv);
 
@@ -262,7 +262,7 @@ public class SignInHandlerIntegrationTest {
 
         ScanResponse response = dynamoDB.scan(
                 ScanRequest.builder()
-                        .tableName(TABLE_PREFIX + "-Users")
+                        .tableName(tablePrefix + "-Users")
                         .filterExpression("email = :email")
                         .expressionAttributeValues(expressionValues)
                         .build()
