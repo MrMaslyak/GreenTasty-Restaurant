@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Configuration
-API_URL="https://ljxveemb26.execute-api.eu-north-1.amazonaws.com/dev/auth/sign-up"
+API_URL="https://ynni2lkbea.execute-api.eu-north-1.amazonaws.com/dev/auth/sign-up"
 REGION="eu-north-1"
 POOL_NAME="tm5-user-pool"
 

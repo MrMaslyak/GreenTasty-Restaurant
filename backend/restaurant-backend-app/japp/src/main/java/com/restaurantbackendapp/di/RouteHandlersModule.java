@@ -27,4 +27,8 @@ public interface RouteHandlersModule {
     @Binds
     @IntoSet
     RouteHandler bindGetLocationsHandler(GetLocationsHandler handler);
+
+    @Binds
+    @IntoSet
+    RouteHandler bindGetPopularDishesHandler(GetPopularDishesHandler handler);
 }
