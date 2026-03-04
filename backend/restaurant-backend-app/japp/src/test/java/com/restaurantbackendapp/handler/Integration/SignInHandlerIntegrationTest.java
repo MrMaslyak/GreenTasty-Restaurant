@@ -40,6 +40,7 @@ public class SignInHandlerIntegrationTest {
     private static final String VALID_PASSWORD = "Test123!";
     private static final String WRONG_PASSWORD = "WrongPass999!";
     private static final String TEST_EMPTY = "";
+    private static CognitoIdentityProviderClient cognitoClient;
     private static DynamoDbClient dynamoDB;
     private static SignInHandler handler;
     private static Context context;
@@ -65,7 +66,7 @@ public class SignInHandlerIntegrationTest {
                     .credentialsProvider(credentialsProvider)
                     .build();
 
-            CognitoIdentityProviderClient cognitoClient = CognitoIdentityProviderClient.builder()
+            cognitoClient = CognitoIdentityProviderClient.builder()
                     .region(region)
                     .credentialsProvider(credentialsProvider)
                     .build();
@@ -84,6 +85,14 @@ public class SignInHandlerIntegrationTest {
             e.printStackTrace();
             fail("setUp FAILED: " + e.getMessage());
         }
+    }
+
+    @AfterAll
+    static void tearDown() {
+        if (cognitoClient != null)
+            cognitoClient.close();
+        if (dynamoDB != null)
+            dynamoDB.close();
     }
 
     private APIGatewayProxyRequestEvent buildRequest(String email, String password) {

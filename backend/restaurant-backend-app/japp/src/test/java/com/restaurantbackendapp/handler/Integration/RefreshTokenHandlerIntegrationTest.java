@@ -18,7 +18,6 @@ import java.util.Map;
 
 import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
 import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
-import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnvOrDefault;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -32,6 +31,7 @@ public class RefreshTokenHandlerIntegrationTest {
 
     private static String validRefreshToken;
 
+    private static CognitoIdentityProviderClient cognitoClient;
     private static RefreshTokenHandler handler;
     private static Context context;
 
@@ -50,7 +50,7 @@ public class RefreshTokenHandlerIntegrationTest {
             AwsCredentialsProvider credentialsProvider = AwsTestCredentialsProvider.create(dotenv);
 
             Region region = getRegionFromEnvOrDefault(dotenv);
-            CognitoIdentityProviderClient client = CognitoIdentityProviderClient.builder()
+            cognitoClient = CognitoIdentityProviderClient.builder()
                     .region(region)
                     .credentialsProvider(credentialsProvider)
                     .build();
@@ -60,10 +60,10 @@ public class RefreshTokenHandlerIntegrationTest {
             when(context.getLogger()).thenReturn(logger);
 
             ObjectMapper objectMapper = new ObjectMapper();
-            handler = new RefreshTokenHandler(cognitoClientId, objectMapper, client);
+            handler = new RefreshTokenHandler(cognitoClientId, objectMapper, cognitoClient);
 
             //Creating a valid token
-            SignInHandler signInHandler = new SignInHandler(cognitoClientId, cognitoUserPoolId, objectMapper, client);
+            SignInHandler signInHandler = new SignInHandler(cognitoClientId, cognitoUserPoolId, objectMapper, cognitoClient);
             APIGatewayProxyResponseEvent signInResponse = signInHandler.handle(
                     buildSignInRequest(TEST_EMAIL_CUSTOMER, VALID_PASSWORD), context, null);
 
@@ -78,6 +78,12 @@ public class RefreshTokenHandlerIntegrationTest {
             e.printStackTrace();
             fail("setUp FAILED: " + e.getMessage());
         }
+    }
+
+    @AfterAll
+    static void tearDown() {
+        if (cognitoClient != null)
+            cognitoClient.close();
     }
 
     private static APIGatewayProxyRequestEvent buildSignInRequest(String email, String password) {
