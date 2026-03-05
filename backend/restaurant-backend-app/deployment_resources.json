@@ -84,6 +84,13 @@
         "name": "locationId-index",
         "index_key_name": "locationId",
         "index_key_type": "S"
+      },
+      {
+        "name": "locationId-capacity-index",
+        "index_key_name": "locationId",
+        "index_key_type": "S",
+        "index_sort_key_name": "capacity",
+        "index_sort_key_type": "S"
       }
     ],
     "tags": {}
