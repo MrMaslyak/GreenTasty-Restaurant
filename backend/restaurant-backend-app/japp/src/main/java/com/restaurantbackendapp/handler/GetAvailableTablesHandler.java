@@ -506,5 +506,4 @@ public class GetAvailableTablesHandler implements RouteHandler {
         return 0; // Fallback if parsing fails
     }
 
-
 }

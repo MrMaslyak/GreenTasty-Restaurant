@@ -55,12 +55,4 @@ public interface RouteHandlersModule {
     @Binds
     @IntoSet
     RouteHandler bindGetAvailableTablesHandler(GetAvailableTablesHandler handler);
-
-    @Binds
-    @IntoSet
-    RouteHandler bindGetLocationFeedbacksHandler(GetLocationFeedbacksHandler handler);
-
-    @Binds
-    @IntoSet
-    RouteHandler bindCancelReservationsHandler(CancelReservationHandler handler);
 }
