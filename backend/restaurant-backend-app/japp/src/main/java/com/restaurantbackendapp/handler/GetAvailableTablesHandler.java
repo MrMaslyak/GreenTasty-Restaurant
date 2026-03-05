@@ -103,7 +103,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
                 }
             }
 
-            if (query.date() != null && query.from() != null && query.to() != null) {
+            if (query.date() != null || query.from() != null) {
                 tables = filterByAvailability(tables, query.date(), query.from(), query.to());
             }
 
@@ -255,7 +255,25 @@ public class GetAvailableTablesHandler implements RouteHandler {
                                                      LocalDate date,
                                                      LocalTime timeFrom,
                                                      LocalTime timeTo) {
-        Set<String> bookedTableIds = getBookedTableIds(date, timeFrom, timeTo);
+        // If no date or time is provided, return all tables
+        if (date == null && timeFrom == null && timeTo == null) {
+            return tables;
+        }
+
+        Set<String> bookedTableIds;
+
+        if (date != null && timeFrom == null) {
+            // Filter for entire working day
+            bookedTableIds = getBookedTableIds(date, LocalTime.of(WORK_START_HOUR, 0),
+                    LocalTime.of(WORK_END_HOUR, 0));
+        } else if (date == null && timeFrom != null) {
+            // Filter for today and 1 month in advance
+            bookedTableIds = getBookedTableIdsByTimeRange(timeFrom, timeTo);
+        } else {
+            // Filter for specific date and time
+            bookedTableIds = getBookedTableIds(date, timeFrom, timeTo);
+        }
+
         if (bookedTableIds.isEmpty()) {
             return tables;
         }
@@ -269,22 +287,78 @@ public class GetAvailableTablesHandler implements RouteHandler {
         return available;
     }
 
+    /**
+     * Get booked table IDs for a specific date and timeslot.
+     *
+     * @param date     Date to check
+     * @param timeFrom Start time of the slot
+     * @param timeTo   End time of the slot
+     * @return Set of table IDs that have reservations during this time on specified date
+     */
     private Set<String> getBookedTableIds(LocalDate date, LocalTime timeFrom, LocalTime timeTo) {
+        List<Map<String, AttributeValue>> reservations = scanReservations(date);
+        return filterBookedTables(reservations, date, timeFrom, timeTo, false);
+    }
+
+    /**
+     * Get booked table IDs for a specific time range across today and 1 month in advance.
+     *
+     * @param timeFrom Start time of the slot
+     * @param timeTo   End time of the slot
+     * @return Set of table IDs that have reservations during this time on any date
+     */
+    private Set<String> getBookedTableIdsByTimeRange(LocalTime timeFrom, LocalTime timeTo) {
+        List<Map<String, AttributeValue>> reservations = scanReservations(null);
+        return filterBookedTables(reservations, null, timeFrom, timeTo, true);
+    }
+
+    /**
+     * Scans the reservations table, optionally filtering by date.
+     *
+     * @param date Optional date to filter reservations; if null, all non-cancelled reservations are returned
+     * @return List of reservation items from DynamoDB
+     */
+    private List<Map<String, AttributeValue>> scanReservations(LocalDate date) {
+        Map<String, AttributeValue> expressionValues = new HashMap<>();
+        StringBuilder filterExpression = new StringBuilder();
+
+        // Always filter out cancelled reservations
+        filterExpression.append("#s <> :cancelled");
+        expressionValues.put(":cancelled", DynamoDbMapper.str("Cancelled"));
+
+        if (date != null) {
+            filterExpression.append(" AND begins_with(startTime, :date)");
+            expressionValues.put(":date", DynamoDbMapper.str(date.toString()));
+        }
+
         ScanRequest scanRequest = ScanRequest.builder()
                 .tableName(RESERVATIONS_TABLE_NAME)
-                .filterExpression("begins_with(startTime, :date) AND #s <> :cancelled")
+                .filterExpression(filterExpression.toString())
                 .expressionAttributeNames(Map.of("#s", "status"))
-                .expressionAttributeValues(Map.of(
-                        ":date", DynamoDbMapper.str(date.toString()),
-                        ":cancelled", DynamoDbMapper.str("Cancelled")
-                ))
+                .expressionAttributeValues(expressionValues)
                 .build();
 
-        List<Map<String, AttributeValue>> reservations = dynamoDB.scan(scanRequest).items();
-        Set<String> bookedTableIds = new HashSet<>();
+        return dynamoDB.scan(scanRequest).items();
+    }
 
-        LocalDateTime reqFrom = LocalDateTime.of(date, timeFrom);
-        LocalDateTime reqTo = LocalDateTime.of(date, timeTo);
+    /**
+     * Filters reservations to find tables that are booked during the specified time range.
+     *
+     * @param reservations   List of reservation items from DynamoDB
+     * @param date           Optional date for single-day queries; if null, checks across multiple dates
+     * @param timeFrom       Start time of the requested slot
+     * @param timeTo         End time of the requested slot
+     * @param checkDateRange Whether to validate reservations are within today to one month in advance
+     * @return Set of table IDs that have overlapping reservations
+     */
+    private Set<String> filterBookedTables(List<Map<String, AttributeValue>> reservations,
+                                           LocalDate date,
+                                           LocalTime timeFrom,
+                                           LocalTime timeTo,
+                                           boolean checkDateRange) {
+        Set<String> bookedTableIds = new HashSet<>();
+        LocalDate today = LocalDate.now();
+        LocalDate oneMonthLater = today.plusMonths(1);
 
         for (var res : reservations) {
             String tableId = DynamoDbAttributeHelper.getStringOrEmpty(res, "tableId");
@@ -298,6 +372,19 @@ public class GetAvailableTablesHandler implements RouteHandler {
                 // Parse ISO datetime %Y-%m-%dT%H:%M:%SZ
                 LocalDateTime existFrom = LocalDateTime.parse(startTime.substring(0, 19));
                 LocalDateTime existTo = LocalDateTime.parse(endTime.substring(0, 19));
+
+                // Check date range if needed (for time-only queries)
+                if (checkDateRange) {
+                    LocalDate reservationDate = existFrom.toLocalDate();
+                    if (reservationDate.isBefore(today) || reservationDate.isAfter(oneMonthLater)) {
+                        continue;
+                    }
+                }
+
+                // Calculate requested time range
+                LocalDate targetDate = date != null ? date : existFrom.toLocalDate();
+                LocalDateTime reqFrom = LocalDateTime.of(targetDate, timeFrom);
+                LocalDateTime reqTo = LocalDateTime.of(targetDate, timeTo);
 
                 // Check for overlap
                 if (existFrom.isBefore(reqTo) && existTo.isAfter(reqFrom)) {
