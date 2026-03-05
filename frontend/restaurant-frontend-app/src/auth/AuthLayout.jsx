@@ -1,11 +1,11 @@
 import { Outlet } from 'react-router-dom';
-import FormTemplate from './template';
+import AuthFormTemplate from './AuthFormTemplate';
 
 const AuthLayout = () => {
   return (
-    <FormTemplate>
+    <AuthFormTemplate>
       <Outlet />
-    </FormTemplate>
+    </AuthFormTemplate>
   );
 };
 

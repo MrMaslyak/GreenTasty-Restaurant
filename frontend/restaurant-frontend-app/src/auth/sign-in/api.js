@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { apiClient } from "../../api/client";
 import { useNavigate } from 'react-router-dom';
 import { handleCookie } from "../cookieHandler";
-import {useAuth} from "../context";
+import {useAuth} from "../AuthContext";
 
 const signInFetcher = async (formData) => {
   const { data } = await apiClient.post('/auth/sign-in', formData);

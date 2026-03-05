@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { apiClient } from "../../api/client";
 import { handleSignOut } from "./signOutHandler";
-import {useAuth} from "../context";
+import {useAuth} from "../AuthContext";
 
 const signOutFetcher = async () => {
   await apiClient.post('/auth/sign-out');

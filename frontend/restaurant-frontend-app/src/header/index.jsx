@@ -5,7 +5,7 @@ import bell from './bell.svg';
 import user from './user.svg';
 import ProfileMenu from './profileMenu';
 import {Link} from "react-router-dom";
-import {useAuth} from "../auth/context";
+import {useAuth} from "../auth/AuthContext";
 import Cookies from "js-cookie";
 
 const Header = () => {

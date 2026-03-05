@@ -1,5 +1,5 @@
 import { forwardRef, useState } from 'react';
-import HelperText from './helperText';
+import HelperText from './HelperText';
 import oneEye from './openEye.svg';
 import closedEye from './closedEye.svg';
 

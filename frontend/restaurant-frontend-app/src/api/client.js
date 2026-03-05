@@ -3,7 +3,7 @@ import Cookies from "js-cookie";
 import { handleCookie } from "../auth/cookieHandler";
 import { handleSignOut } from "../auth/sign-out/signOutHandler";
 
-const baseURL = process.env.REACT_APP_API_URL;
+const baseURL = import.meta.env.VITE_API_URL;
 
 export const apiClient = axios.create({
   baseURL,
