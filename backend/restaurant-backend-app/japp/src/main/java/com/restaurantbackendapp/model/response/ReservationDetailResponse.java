@@ -9,6 +9,14 @@ public record ReservationDetailResponse(
         String date,
         String timeSlot,
         Integer guestsNumber,
-        List<OrderInformation> preOrder,
+        Integer preOrder,
         List<FeedbackInformation> feedbacks
-) {}
+) {
+    public String getReservationId() {
+        return reservationId;
+    }
+
+    public List<Object> getFeedbacks() {
+        return Arrays.asList(feedbacks.toArray());
+    }
+}
