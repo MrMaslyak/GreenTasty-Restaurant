@@ -85,6 +85,7 @@ class SignUpHandlerIntegrationTest {
         } catch (Exception e) {
             System.out.println("setUp FAILED: " + e.getClass().getName() + " - " + e.getMessage());
             e.printStackTrace();
+            fail("setUp FAILED: " + e.getMessage());
         }
     }
 
