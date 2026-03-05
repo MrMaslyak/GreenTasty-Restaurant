@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.model.response;
+package com.restaurantbackendapp.model.response.feedback_by_location;
 
 public class FeedbackByLocationResponse {
     private String id;

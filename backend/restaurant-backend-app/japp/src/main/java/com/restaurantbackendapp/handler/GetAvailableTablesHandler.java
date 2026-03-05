@@ -36,6 +36,10 @@ public class GetAvailableTablesHandler implements RouteHandler {
             "Accept-Version", "*"
     );
 
+    // Working hours: 10:00 - 22:00, slots every 90 minutes
+    private static final int WORK_START_HOUR = 10;
+    private static final int WORK_END_HOUR = 22;
+    private static final int SLOT_DURATION_MIN = 90;
 
     @Inject
     public GetAvailableTablesHandler(

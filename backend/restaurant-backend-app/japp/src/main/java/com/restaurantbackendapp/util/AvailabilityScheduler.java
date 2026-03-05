@@ -10,7 +10,7 @@ import static com.restaurantbackendapp.util.RestaurantConstants.*;
  * Instead of forcing customers into fixed slots (e.g., exactly 12:00, 13:30),
  * this builds a maximized schedule anchored around the customer's requested time.
  */
-public class AvailabilitySchedular {
+public class AvailabilityScheduler {
 
     // Simple data carrier for time blocks
     public static class Interval implements Comparable<Interval> {
@@ -50,14 +50,14 @@ public class AvailabilitySchedular {
         // We add artificial reservations at the start and end of the day.
         // This prevents IndexOutOfBounds exceptions when looping and forces the grid to stay within working hours.
         // We shift them by TIME_TO_CLEAN so the algorithm doesn't try to add cleaning time BEFORE opening or AFTER closing.
-        takenSlots.add(0, new Interval(START_OF_WORK - TIME_TO_CLEAN, START_OF_WORK - TIME_TO_CLEAN));
-        takenSlots.add(takenSlots.size(), new Interval(END_OF_WORK + TIME_TO_CLEAN, END_OF_WORK + TIME_TO_CLEAN));
+        takenSlots.add(0, new Interval(START_OF_WORK_MIN - TIME_TO_CLEAN_MIN, START_OF_WORK_MIN - TIME_TO_CLEAN_MIN));
+        takenSlots.add(takenSlots.size(), new Interval(END_OF_WORK_MIN + TIME_TO_CLEAN_MIN, END_OF_WORK_MIN + TIME_TO_CLEAN_MIN));
 
         // 2. OUT-OF-BOUNDS FALLBACK
         // If the user requests a time before opening or too close to closing,
         // default the anchor to the start of the day to show them the full standard schedule.
-        if (reservationTime < START_OF_WORK || reservationTime + TIME_TO_EAT > END_OF_WORK) {
-            reservationTime = START_OF_WORK;
+        if (reservationTime < START_OF_WORK_MIN || reservationTime + TIME_TO_EAT_MIN > END_OF_WORK_MIN) {
+            reservationTime = START_OF_WORK_MIN;
         }
 
         int i = 0; // Pointer for the takenSlots array
@@ -118,16 +118,16 @@ public class AvailabilitySchedular {
     private static List<Interval> getAvailableTimeslotsAfterReservation(int currentTime, List<Interval> takenSlots, int i) {
         List<Interval> availableSlots = new ArrayList<>();
 
-        while (currentTime + TIME_TO_EAT <= END_OF_WORK && i < takenSlots.size()) {
+        while (currentTime + TIME_TO_EAT_MIN <= END_OF_WORK_MIN && i < takenSlots.size()) {
             // Check if a full meal + cleaning fits BEFORE the next taken reservation starts
-            if (currentTime + TIME_TO_EAT + TIME_TO_CLEAN <= takenSlots.get(i).start) {
-                availableSlots.add(new Interval(currentTime, currentTime + TIME_TO_EAT));
+            if (currentTime + TIME_TO_EAT_MIN + TIME_TO_CLEAN_MIN <= takenSlots.get(i).start) {
+                availableSlots.add(new Interval(currentTime, currentTime + TIME_TO_EAT_MIN));
                 // Move clock forward by the meal + cleaning time to check for the next consecutive slot
-                currentTime += TIME_TO_EAT + TIME_TO_CLEAN;
+                currentTime += TIME_TO_EAT_MIN + TIME_TO_CLEAN_MIN;
             } else {
                 // Doesn't fit! A reservation is in the way.
                 // Jump the clock over the reservation and check the next gap.
-                currentTime = takenSlots.get(i).end + TIME_TO_CLEAN;
+                currentTime = takenSlots.get(i).end + TIME_TO_CLEAN_MIN;
                 i++;
             }
         }
@@ -141,14 +141,14 @@ public class AvailabilitySchedular {
     private static List<Interval> getAvailableTimeslotsBeforeReservation(int currentTime, List<Interval> takenSlots, int i) {
         List<Interval> availableSlots = new ArrayList<>();
 
-        while (currentTime - TIME_TO_EAT - TIME_TO_CLEAN >= START_OF_WORK && i >= 0) {
+        while (currentTime - TIME_TO_EAT_MIN - TIME_TO_CLEAN_MIN >= START_OF_WORK_MIN && i >= 0) {
 
             // MATH EXPLANATION: `2 * TIME_TO_CLEAN`
             // We need 15 mins to clean the slot we are placing, AND we must respect the 15 mins
             // of cleaning time required by the taken slot before us.
-            if (currentTime - TIME_TO_EAT - 2 * TIME_TO_CLEAN >= takenSlots.get(i).end) {
+            if (currentTime - TIME_TO_EAT_MIN - 2 * TIME_TO_CLEAN_MIN >= takenSlots.get(i).end) {
                 // It fits! Add it to the list.
-                availableSlots.add(new Interval(currentTime - TIME_TO_EAT - TIME_TO_CLEAN, currentTime - TIME_TO_CLEAN));
+                availableSlots.add(new Interval(currentTime - TIME_TO_EAT_MIN - TIME_TO_CLEAN_MIN, currentTime - TIME_TO_CLEAN_MIN));
 
                 // Shift the anchor backwards to the start of the slot we just created
                 currentTime = availableSlots.get(availableSlots.size() - 1).start;
