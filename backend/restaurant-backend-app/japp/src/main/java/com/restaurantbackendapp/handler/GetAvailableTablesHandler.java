@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.mapper.LocationResponseMapper;
 import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.model.response.TableResponse;
 import com.restaurantbackendapp.router.RouteHandler;
@@ -17,6 +18,7 @@ import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
 import javax.inject.Inject;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -68,37 +70,17 @@ public class GetAvailableTablesHandler implements RouteHandler {
             APIGatewayProxyRequestEvent request,
             Context context,
             Map<String, String> pathParams) {
+        //TODO implement params:
+        //locationId str
+        //date YYYY-mm-dd
+        //time HH:MM
+        //guests int
+
+        //TODO:
+        //1. If date and time not present, return all
+        //2. If present, look at reservations table, return those that are not already booked
         try {
             // Scan all tables
-            ScanResponse scanResponse = dynamoDB.scan(
-                    ScanRequest.builder()
-                            .tableName(TABLE_PREFIX + "-Tables")
-                            .build()
-            );
-
-            List<TableResponse> tables = new ArrayList<>();
-
-            for (var item : scanResponse.items()) {
-                String tableId = DynamoDbAttributeHelper.getStringOrEmpty(item, "tableId");
-                String locationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "locationId");
-                Integer capacity = DynamoDbAttributeHelper.getIntegerOrNull(item, "capacity");
-
-                // Get locationAddress, locationImgUrl  from Locations table
-                String[] locationDetails = getLocationDetails(locationId);
-                String locationAddress = locationDetails[0];
-                String locationImgUrl = locationDetails[1];
-
-
-                tables.add(new TableResponse(
-                        tableId,
-                        locationId,
-                        locationAddress,
-                        locationImgUrl,
-                        capacity,
-                        List.of()
-                ));
-            }
-
             return createSimpleResponse(200, tables, objectMapper, HEADERS);
 
         } catch (Exception e) {
@@ -107,23 +89,63 @@ public class GetAvailableTablesHandler implements RouteHandler {
         }
     }
 
-    private String[] getLocationDetails(String locationId) {
-        if (locationId == null || locationId.isEmpty()) return new String[]{"", ""};
-        try {
-            var result = dynamoDB.getItem(
-                    GetItemRequest.builder()
-                            .tableName(TABLE_PREFIX + "-Locations")
-                            .key(Map.of("locationId",
-                                    AttributeValue.builder().s(locationId).build()))
-                            .build()
-            );
-            if (result.hasItem()) {
-                String address = DynamoDbAttributeHelper.getStringOrEmpty(result.item(), "address");
-                String imageUrl = DynamoDbAttributeHelper.getStringOrEmpty(result.item(), "imageUrl");
-                return new String[]{address, imageUrl};
+    private List<TableResponse> getAllTables() {
+        ScanResponse scanResponse = dynamoDB.scan(
+                ScanRequest.builder()
+                        .tableName(TABLE_PREFIX + "-Tables")
+                        .build()
+        );
+
+        List<TableResponse> tables = new ArrayList<>();
+        // For response caching
+        Map<String, LocationResponse> locations = new HashMap<>();
+
+        for (var item : scanResponse.items()) {
+            String tableId = DynamoDbAttributeHelper.getStringOrEmpty(item, "tableId");
+            String locationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "locationId");
+            Integer capacity = DynamoDbAttributeHelper.getIntegerOrNull(item, "capacity");
+
+            LocationResponse location;
+            // Check cache first, fetch from DB if not present
+            if (locations.containsKey(locationId)) {
+                location = locations.get(locationId);
+            } else {
+                location = getLocationById(locationId);
             }
-        } catch (Exception ignored) {}
-        return new String[]{"", ""};
+
+            String locationAddress = null;
+            String locationImgUrl = null;
+            if (location != null) {
+                locationAddress = location.address();
+                locationImgUrl = location.imageUrl();
+                locations.put(locationId, location);
+            }
+
+            tables.add(new TableResponse(
+                    tableId,
+                    locationId,
+                    locationAddress,
+                    locationImgUrl,
+                    capacity,
+                    List.of()
+            ));
+        }
+
+        return tables;
+    }
+
+    private LocationResponse getLocationById(String locationId) {
+        var result = dynamoDB.getItem(
+                GetItemRequest.builder()
+                        .tableName(TABLE_PREFIX + "-Locations")
+                        .key(Map.of("locationId",
+                                AttributeValue.builder().s(locationId).build()))
+                        .build()
+        );
+        if (result.hasItem()) {
+            return LocationResponseMapper.fromAttributeValue(result.item());
+        }
+        return null;
     }
 
 }

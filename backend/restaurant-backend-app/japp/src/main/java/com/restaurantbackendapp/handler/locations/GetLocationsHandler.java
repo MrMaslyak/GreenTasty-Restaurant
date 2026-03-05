@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.mapper.LocationResponseMapper;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.model.response.LocationResponse;
@@ -67,7 +68,7 @@ public class GetLocationsHandler implements RouteHandler {
 
             List<LocationResponse> locations = new ArrayList<>();
             for (var item : scanResponse.items()) {
-                LocationResponse location = mapToLocationResponse(item);
+                LocationResponse location = LocationResponseMapper.fromAttributeValue(item);
                 locations.add(location);
             }
 
@@ -77,21 +78,6 @@ public class GetLocationsHandler implements RouteHandler {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
             return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HEADERS);
         }
-    }
-
-    private static LocationResponse mapToLocationResponse(Map<String, AttributeValue> item) {
-        String id = DynamoDbAttributeHelper.getStringOrEmpty(item, "locationId");
-        String address = DynamoDbAttributeHelper.getStringOrEmpty(item, "address");
-        String description = DynamoDbAttributeHelper.getStringOrEmpty(item, "description");
-
-        Integer totalCapacity = DynamoDbAttributeHelper.getIntegerOrNull(item, "totalCapacity");
-        Double averageOccupancy = DynamoDbAttributeHelper.getDoubleOrNull(item, "averageOccupancy");
-
-        String imageUrl = DynamoDbAttributeHelper.getStringOrEmpty(item, "imageUrl");
-
-        Double rating = DynamoDbAttributeHelper.getDoubleOrNull(item, "rating");
-
-        return new LocationResponse(id, address, description, totalCapacity, averageOccupancy, imageUrl, rating);
     }
 
 }
