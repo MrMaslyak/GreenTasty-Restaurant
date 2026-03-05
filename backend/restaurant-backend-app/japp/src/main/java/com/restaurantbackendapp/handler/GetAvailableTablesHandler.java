@@ -13,6 +13,7 @@ import com.restaurantbackendapp.model.query.TableAvailabilityQuery;
 import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.model.response.TableResponse;
 import com.restaurantbackendapp.router.RouteHandler;
+import com.restaurantbackendapp.util.AvailabilitySchedular;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
@@ -24,6 +25,7 @@ import java.time.LocalTime;
 import java.util.*;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
+import static com.restaurantbackendapp.util.RestaurantConstants.START_OF_WORK;
 
 public class GetAvailableTablesHandler implements RouteHandler {
 
@@ -103,9 +105,13 @@ public class GetAvailableTablesHandler implements RouteHandler {
                 }
             }
 
+            // Filter by availability based on date/time parameters
             if (query.date() != null || query.from() != null) {
                 tables = filterByAvailability(tables, query.date(), query.from(), query.to());
             }
+
+            // Populate available timeslots for each table
+            tables = populateAvailableTimeslots(tables, query.date());
 
             return createSimpleResponse(200, tables, objectMapper, HEADERS);
 
@@ -397,5 +403,112 @@ public class GetAvailableTablesHandler implements RouteHandler {
         return bookedTableIds;
     }
 
+    /**
+     * Populates available timeslots for each table in the list.
+     *
+     * @param tables List of tables to populate timeslots for
+     * @param date   Optional date to generate slots for; if null, uses today
+     * @return List of tables with populated availableSlots
+     */
+    private List<TableResponse> populateAvailableTimeslots(List<TableResponse> tables, LocalDate date) {
+        String dateStr = (date != null) ? date.toString() : LocalDate.now().toString();
+
+        List<TableResponse> tablesWithSlots = new ArrayList<>(tables.size());
+        for (TableResponse table : tables) {
+            List<String> availableSlots = getAvailableTimeslots(table.tableId(), dateStr);
+
+            tablesWithSlots.add(new TableResponse(
+                    table.tableId(),
+                    table.locationId(),
+                    table.locationAddress(),
+                    table.locationImgUrl(),
+                    table.capacity(),
+                    availableSlots
+            ));
+        }
+
+        return tablesWithSlots;
+    }
+
+    /**
+     * Generates available timeslots for a specific table on a specific date using the dynamic scheduling algorithm.
+     *
+     * @param tableId Table ID to generate slots for
+     * @param date    Date to generate slots for (ISO format: YYYY-MM-DD)
+     * @return List of formatted timeslots (e.g., "10:00-11:30", "12:45-14:15")
+     */
+    private List<String> getAvailableTimeslots(String tableId, String date) {
+        if (date == null || date.isEmpty()) {
+            date = LocalDate.now().toString();
+        }
+
+        try {
+            // 1. Query DynamoDB for reservations on this table for the given date
+            QueryRequest queryRequest = QueryRequest.builder()
+                    .tableName(RESERVATIONS_TABLE_NAME)
+                    .indexName("tableId-index") // Make sure this GSI exists in your AWS config!
+                    .keyConditionExpression("tableId = :tid")
+                    // Filter for the requested date AND ignore cancelled reservations
+                    .filterExpression("begins_with(startTime, :date) AND #status <> :cancelled")
+                    .expressionAttributeNames(Map.of("#status", "status"))
+                    .expressionAttributeValues(Map.of(
+                            ":tid", AttributeValue.builder().s(tableId).build(),
+                            ":date", AttributeValue.builder().s(date).build(),
+                            ":cancelled", AttributeValue.builder().s("Cancelled").build()
+                    ))
+                    .build();
+
+            QueryResponse response = dynamoDB.query(queryRequest);
+
+            // 2. Convert DynamoDB results into Scheduler's Interval objects
+            List<AvailabilitySchedular.Interval> takenSlots = new ArrayList<>();
+
+            for (var item : response.items()) {
+                String startIso = DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime");
+                String endIso = DynamoDbAttributeHelper.getStringOrEmpty(item, "endTime");
+
+                takenSlots.add(new AvailabilitySchedular.Interval(
+                        parseIsoToMinutes(startIso),
+                        parseIsoToMinutes(endIso)
+                ));
+            }
+
+            // 3. Sort chronologically (Crucial for the algorithm!)
+            takenSlots.sort(null);
+
+            // 4. Set the default requested time to 10:00 AM (600 minutes)
+            int defaultRequestedTime = START_OF_WORK;
+
+            // 5. Run the algorithm to get the fully snapped dynamic grid
+            var availableIntervals = AvailabilitySchedular
+                    .getDynamicAvailableSlots(defaultRequestedTime, takenSlots);
+
+            // 6. Convert back to simple Strings for the JSON response
+            List<String> formattedSlots = new ArrayList<>();
+            for (var interval : availableIntervals) {
+                formattedSlots.add(interval.toString());
+            }
+
+            return formattedSlots;
+
+        } catch (Exception e) {
+            System.err.println("Failed to fetch timeslots for table " + tableId + ": " + e.getMessage());
+            return List.of();
+        }
+    }
+
+    /**
+     * Helper to extract exact minutes since midnight from an ISO string
+     * e.g., "2026-03-05T14:30:00Z" -> 870
+     */
+    private int parseIsoToMinutes(String isoString) {
+        int tIndex = isoString.indexOf('T');
+        if (tIndex != -1 && isoString.length() >= tIndex + 6) {
+            int hours = Integer.parseInt(isoString.substring(tIndex + 1, tIndex + 3));
+            int mins = Integer.parseInt(isoString.substring(tIndex + 4, tIndex + 6));
+            return hours * 60 + mins;
+        }
+        return 0; // Fallback if parsing fails
+    }
 
 }

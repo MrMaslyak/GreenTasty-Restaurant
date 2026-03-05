@@ -57,12 +57,15 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
+        // Mock timeslot generation - no reservations for either table
+        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of()).build());
 
         APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
 
         assertEquals(200, response.getStatusCode());
         assertTrue(response.getBody().contains("table-1"));
         assertTrue(response.getBody().contains("table-2"));
+        assertTrue(response.getBody().contains("availableSlots"));
     }
 
     @Test
@@ -78,6 +81,8 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
+        // Mock timeslot generation
+        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of()).build());
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
 
@@ -100,10 +105,13 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
-        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of(
-                createTableItem("table-1", "loc-1", 4),
-                createTableItem("table-2", "loc-1", 6)
-        )).build());
+        // First query: get tables by location, second+ queries: timeslot generation
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(List.of(
+                        createTableItem("table-1", "loc-1", 4),
+                        createTableItem("table-2", "loc-1", 6)
+                )).build())
+                .thenReturn(QueryResponse.builder().items(List.of()).build());
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
                 createReservationItem("table-2", "2026-01-01T12:30:00Z", "2026-01-01T13:15:00Z", "Active")
         )).build());
@@ -127,9 +135,11 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
-        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of(
-                createTableItem("table-1", "loc-1", 4)
-        )).build());
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(List.of(
+                        createTableItem("table-1", "loc-1", 4)
+                )).build())
+                .thenReturn(QueryResponse.builder().items(List.of()).build());
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
                 createReservationItem("table-1", "2026-01-01T14:00:00Z", "2026-01-01T15:00:00Z", "Active")
         )).build());
@@ -152,9 +162,11 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
-        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of(
-                createTableItem("table-1", "loc-1", 4)
-        )).build());
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(List.of(
+                        createTableItem("table-1", "loc-1", 4)
+                )).build())
+                .thenReturn(QueryResponse.builder().items(List.of()).build());
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
                 createReservationItem("table-1", "invalid", "2026-01-01T13:00:00Z", "Active")
         )).build());
@@ -179,11 +191,13 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
-        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of(
-                createTableItem("table-1", "loc-1", 4),
-                createTableItem("table-2", "loc-1", 4),
-                createTableItem("table-3", "loc-1", 4)
-        )).build());
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(List.of(
+                        createTableItem("table-1", "loc-1", 4),
+                        createTableItem("table-2", "loc-1", 4),
+                        createTableItem("table-3", "loc-1", 4)
+                )).build())
+                .thenReturn(QueryResponse.builder().items(List.of()).build());
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
                 createReservationItem("table-1", "2026-01-05T14:00:00Z", "2026-01-05T15:30:00Z", "Active")
         )).build());
@@ -210,9 +224,11 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
-        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of(
-                createTableItem("table-1", "loc-1", 4)
-        )).build());
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(List.of(
+                        createTableItem("table-1", "loc-1", 4)
+                )).build())
+                .thenReturn(QueryResponse.builder().items(List.of()).build());
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
                 createReservationItem("table-1", "2026-01-05T10:00:00Z", "2026-01-05T11:30:00Z", "Active")
         )).build());
@@ -234,10 +250,12 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
-        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of(
-                createTableItem("table-1", "loc-1", 4),
-                createTableItem("table-2", "loc-1", 4)
-        )).build());
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(List.of(
+                        createTableItem("table-1", "loc-1", 4),
+                        createTableItem("table-2", "loc-1", 4)
+                )).build())
+                .thenReturn(QueryResponse.builder().items(List.of()).build());
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of()).build());
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
@@ -261,11 +279,13 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
-        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of(
-                createTableItem("table-1", "loc-1", 4),
-                createTableItem("table-2", "loc-1", 4),
-                createTableItem("table-3", "loc-1", 4)
-        )).build());
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(List.of(
+                        createTableItem("table-1", "loc-1", 4),
+                        createTableItem("table-2", "loc-1", 4),
+                        createTableItem("table-3", "loc-1", 4)
+                )).build())
+                .thenReturn(QueryResponse.builder().items(List.of()).build());
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
                 createReservationItem("table-1", "2026-03-10T12:00:00Z", "2026-03-10T13:30:00Z", "Active")
         )).build());
@@ -292,9 +312,11 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
-        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of(
-                createTableItem("table-1", "loc-1", 4)
-        )).build());
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(List.of(
+                        createTableItem("table-1", "loc-1", 4)
+                )).build())
+                .thenReturn(QueryResponse.builder().items(List.of()).build());
         // Reservation is on beyond one month, so table-1 should be available
         LocalDateTime reservationStart = LocalDate.now().plusMonths(2).atStartOfDay().plusHours(10);
         LocalDateTime reservationEnd = reservationStart.plusMinutes(90);
@@ -325,9 +347,11 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
-        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of(
-                createTableItem("table-1", "loc-1", 4)
-        )).build());
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(List.of(
+                        createTableItem("table-1", "loc-1", 4)
+                )).build())
+                .thenReturn(QueryResponse.builder().items(List.of()).build());
         // No overlap
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
                 createReservationItem("table-1", "2026-03-10T14:00:00Z", "2026-03-10T15:30:00Z", "Active")
@@ -365,11 +389,13 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
-        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of(
-                createTableItem("table-1", "loc-1", 5),
-                createTableItem("table-2", "loc-1", 6),
-                createTableItem("table-3", "loc-1", 6)
-        )).build());
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(List.of(
+                        createTableItem("table-1", "loc-1", 5),
+                        createTableItem("table-2", "loc-1", 6),
+                        createTableItem("table-3", "loc-1", 6)
+                )).build())
+                .thenReturn(QueryResponse.builder().items(List.of()).build());
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
                 createReservationItem("table-2", "2026-01-05T14:00:00Z", "2026-01-05T15:30:00Z", "Active")
         )).build());
@@ -393,9 +419,11 @@ public class GetAvailableTablesHandlerTest {
         when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
                 .item(createLocationItem("loc-1", "Main street", "https://img"))
                 .build());
-        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of(
-                createTableItem("table-1", "loc-1", 4)
-        )).build());
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(List.of(
+                        createTableItem("table-1", "loc-1", 4)
+                )).build())
+                .thenReturn(QueryResponse.builder().items(List.of()).build());
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
                 createReservationItem("table-1", "2026-01-05T21:00:00Z", "2026-01-05T22:00:00Z", "Active")
         )).build());
