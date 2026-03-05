@@ -13,6 +13,7 @@
             "dynamodb:UpdateItem",
             "dynamodb:Batch*",
             "dynamodb:DeleteItem",
+            "dynamodb:UpdateItem",
             "dynamodb:Scan",
             "ssm:PutParameter",
             "ssm:GetParameter",
