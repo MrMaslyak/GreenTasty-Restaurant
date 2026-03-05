@@ -1,5 +1,15 @@
 #!/bin/bash
 
+# 1. Dynamically find and source the auth helper script
+# This looks in the parent directory of wherever this script is located
+source "$(dirname "$0")/../auth-helper.sh"
+
+# If the auth helper failed, stop the script immediately
+if [ $? -ne 0 ]; then
+    echo "Aborting database insertion due to authentication failure."
+    exit 1
+fi
+
 # Ensure this exactly matches the table name deployed by Syndicate
 TABLE_NAME="dev-Feedback"
 
@@ -64,13 +74,36 @@ add_feedback() {
 # Format: add_feedback <feedbackId> <reservationId> <locationId> <firstName> <lastName> <type> <rating> <comment> <isAnonymous> <isModerated>
 
 # 1. Standard verified user feedback (Great service)
-add_feedback "fb-001" "res-101" "loc-001" "John" "Doe" "service" "5" "The waiter was fantastic and very attentive!" false true
+add_feedback "fb-001" "res-101" "loc-001" "John" "Doe" "SERVICE_QUALITY" "5" "The waiter was fantastic and very attentive!" false true
 
-# 2. Anonymous feedback (No names, no comment, average food)
-add_feedback "fb-002" "res-102" "loc-001" "" "" "cuisine" "3" "" true true
-
-# 3. Verified user, negative feedback, flagged by AI moderation (Pending review)
-add_feedback "fb-003" "res-103" "loc-002" "Jane" "Smith" "service" "1" "The waiter was so slow and impolite!" false false
-
-# 4. Anonymous glowing review for food
-add_feedback "fb-004" "res-104" "loc-002" "" "" "cuisine" "5" "Best lava cake I have ever had!" true true
+## 2. Anonymous feedback (No names, no comment, average food)
+#add_feedback "fb-002" "res-102" "loc-001" "" "" "CUISINE_EXPERIENCE" "3" "" true true
+#
+## 3. Verified user, good food, slight issue
+#add_feedback "fb-005" "res-105" "loc-001" "Michael" "Brown" "CUISINE_EXPERIENCE" "4" "The steak was good, but slightly undercooked." false true
+#
+## 4. Anonymous feedback, bad service
+#add_feedback "fb-006" "res-106" "loc-001" "" "" "SERVICE_QUALITY" "2" "Waited 30 minutes just to get the menu." true true
+#
+## 5. Verified user, perfect food
+#add_feedback "fb-007" "res-107" "loc-001" "Emily" "Davis" "CUISINE_EXPERIENCE" "5" "Absolutely flawless dishes. The chef is amazing!" false true
+#
+#
+## ==========================================
+## FEEDBACKS FOR LOCATION 2: loc-002
+## ==========================================
+#
+## 6. Verified user, negative feedback, flagged by AI moderation (Pending review)
+#add_feedback "fb-003" "res-103" "loc-002" "Jane" "Smith" "SERVICE_QUALITY" "1" "The waiter was so slow and impolite!" false false
+#
+## 7. Anonymous glowing review for food
+#add_feedback "fb-004" "res-104" "loc-002" "" "" "CUISINE_EXPERIENCE" "5" "Best lava cake I have ever had!" true true
+#
+## 8. Anonymous feedback, perfect service
+#add_feedback "fb-008" "res-108" "loc-002" "" "" "SERVICE_QUALITY" "5" "The host was incredibly welcoming and sweet." true true
+#
+## 9. Verified user, terrible food experience
+#add_feedback "fb-009" "res-109" "loc-002" "David" "Wilson" "CUISINE_EXPERIENCE" "1" "Pasta was salty and cold. Very disappointed." false true
+#
+## 10. Verified user, good service, pending moderation
+#add_feedback "fb-010" "res-110" "loc-002" "Sarah" "Taylor" "SERVICE_QUALITY" "4" "Nice place, very clean tables and fast service." false false

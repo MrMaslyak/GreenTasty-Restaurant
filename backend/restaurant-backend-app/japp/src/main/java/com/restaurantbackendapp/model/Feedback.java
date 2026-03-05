@@ -1,7 +1,5 @@
 package com.restaurantbackendapp.model;
 
-
-
 public class Feedback {
     public String feedbackId;
     public String reservationId;
