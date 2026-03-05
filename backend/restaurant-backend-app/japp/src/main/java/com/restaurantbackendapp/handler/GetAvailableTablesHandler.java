@@ -30,6 +30,9 @@ public class GetAvailableTablesHandler implements RouteHandler {
     private final ObjectMapper objectMapper;
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
+    private final String TABLES_TABLE_NAME;
+    private final String LOCATIONS_TABLE_NAME;
+    private final String RESERVATIONS_TABLE_NAME;
 
     // Initial header setup for CORS
     private final Map<String, String> HEADERS = Map.of(
@@ -54,6 +57,9 @@ public class GetAvailableTablesHandler implements RouteHandler {
         this.objectMapper = objectMapper;
         this.dynamoDB = dynamoDB;
         this.TABLE_PREFIX = tablePrefix;
+        this.TABLES_TABLE_NAME = TABLE_PREFIX + "-Tables";
+        this.LOCATIONS_TABLE_NAME = TABLE_PREFIX + "-Locations";
+        this.RESERVATIONS_TABLE_NAME = TABLE_PREFIX + "-Reservations";
     }
 
     @Override
@@ -155,7 +161,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
     private List<TableResponse> getAllTables(Integer guests) {
         ScanResponse scanResponse = dynamoDB.scan(
                 ScanRequest.builder()
-                        .tableName(TABLE_PREFIX + "-Tables")
+                        .tableName(TABLES_TABLE_NAME)
                         .build()
         );
 
@@ -226,7 +232,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
         }
 
         QueryRequest.Builder requestBuilder = QueryRequest.builder()
-                .tableName(TABLE_PREFIX + "-Tables")
+                .tableName(TABLES_TABLE_NAME)
                 .indexName("locationId-capacity-index");
 
         Map<String, AttributeValue> expressionValues = new HashMap<>();
@@ -271,7 +277,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
     private LocationResponse getLocationById(String locationId) {
         var result = dynamoDB.getItem(
                 GetItemRequest.builder()
-                        .tableName(TABLE_PREFIX + "-Locations")
+                        .tableName(LOCATIONS_TABLE_NAME)
                         .key(Map.of("locationId",
                                 AttributeValue.builder().s(locationId).build()))
                         .build()
@@ -302,7 +308,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
 
     private Set<String> getBookedTableIds(LocalDate date, LocalTime timeFrom, LocalTime timeTo) {
         ScanRequest scanRequest = ScanRequest.builder()
-                .tableName(TABLE_PREFIX + "-Reservations")
+                .tableName(RESERVATIONS_TABLE_NAME)
                 .filterExpression("begins_with(startTime, :date) AND #s <> :cancelled")
                 .expressionAttributeNames(Map.of("#s", "status"))
                 .expressionAttributeValues(Map.of(
