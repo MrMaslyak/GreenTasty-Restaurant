@@ -16,7 +16,6 @@ import org.joda.time.DateTime;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
-import java.util.Base64;
 import java.util.Map;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
@@ -117,7 +116,22 @@ public class CancelReservationHandler implements RouteHandler {
 
             dynamoDB.updateItem(updateItemRequest);
 
-            return createSimpleResponse(200, reservation, objectMapper, HEADERS);
+            Reservation updated = new Reservation(
+                    reservation.reservationId,
+                    reservation.customerId,
+                    reservation.waiterId,
+                    reservation.tableId,
+                    reservation.locationId,
+                    reservation.guestsCount,
+                    reservation.startTime,
+                    reservation.endTime,
+                    "Cancelled",
+                    reservation.isAnonymous,
+                    reservation.createdBy,
+                    reservation.createdAt
+            );
+
+            return createSimpleResponse(200, updated, objectMapper, HEADERS);
         } catch (InvalidTokenException e) {
             return createSimpleResponse(401, Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (Exception e) {
