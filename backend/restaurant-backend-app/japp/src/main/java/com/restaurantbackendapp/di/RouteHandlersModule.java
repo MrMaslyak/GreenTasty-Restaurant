@@ -1,6 +1,14 @@
 package com.restaurantbackendapp.di;
 
 import com.restaurantbackendapp.handler.*;
+import com.restaurantbackendapp.handler.auth.RefreshTokenHandler;
+import com.restaurantbackendapp.handler.auth.SignInHandler;
+import com.restaurantbackendapp.handler.auth.SignOutHandler;
+import com.restaurantbackendapp.handler.auth.SignUpHandler;
+import com.restaurantbackendapp.handler.dishes.GetPopularDishesHandler;
+import com.restaurantbackendapp.handler.dishes.GetSpecialityDishesHandler;
+import com.restaurantbackendapp.handler.locations.GetLocationOptionsHandler;
+import com.restaurantbackendapp.handler.locations.GetLocationsHandler;
 import com.restaurantbackendapp.router.RouteHandler;
 import dagger.Binds;
 import dagger.Module;
@@ -47,4 +55,8 @@ public interface RouteHandlersModule {
     @Binds
     @IntoSet
     RouteHandler bindGetAvailableTablesHandler(GetAvailableTablesHandler handler);
+
+    @Binds
+    @IntoSet
+    RouteHandler bindUpdateReservationHandler(UpdateReservationHandler handler);
 }

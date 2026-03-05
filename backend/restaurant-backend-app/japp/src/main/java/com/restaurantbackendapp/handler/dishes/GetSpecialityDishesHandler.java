@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.handler;
+package com.restaurantbackendapp.handler.dishes;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;

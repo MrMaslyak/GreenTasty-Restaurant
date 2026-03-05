@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.handler;
+package com.restaurantbackendapp.handler.auth;
 
 
 import com.amazonaws.services.lambda.runtime.Context;
