@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import AuthLayout from './auth/layout';
+import AuthLayout from './auth/AuthLayout';
 import SignUp from './auth/sign-up';
 import SignIn from "./auth/sign-in";
 import Homepage from "./homepage";
-import GuestRoute from "./auth/guestRoute";
-import { AuthProvider } from "./auth/context";
-import MainLayout from "./mainLayout";
+import GuestRoute from "./auth/GuestRoute";
+import { AuthProvider } from "./auth/AuthContext";
+import MainLayout from "./MainLayout";
 import LocationPage from "./locationPage";
 import ScrollToTop from "./topScroller";
 

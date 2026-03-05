@@ -4,11 +4,11 @@ import locationImg from '../homepage/location.svg';
 import star from './star.svg';
 import bgImage from '../homepage/loc.jpg';
 import dishImg from "../homepage/dish.jpg";
-import SortDropdown from "./sortDropdown";
+import SortDropdown from "./SortDropdown";
 import paginationArrow from './paginationArrow.svg';
 import customer from './customer.png';
 import {useLocations} from "../homepage/api";
-import {formatDescription} from "./formatDescription";
+import {formatDescription} from "./FormatDescription";
 import {useSpecialityDishes} from "./api";
 
 const LocationPage = () => {

@@ -1,8 +1,8 @@
 import logo from './logo.svg';
 import Alert from "./alert";
-import { AlertProvider } from "./alertContext";
+import { AlertProvider } from "./AlertContext";
 
-const FormTemplate = ({ children }) => {
+const AuthFormTemplate = ({ children }) => {
   return (
     <AlertProvider>
       <div className="flex min-h-screen w-full max-w-[1440px] mx-auto bg-neutral-100">
@@ -25,4 +25,4 @@ const FormTemplate = ({ children }) => {
   );
 };
 
-export default FormTemplate;
+export default AuthFormTemplate;

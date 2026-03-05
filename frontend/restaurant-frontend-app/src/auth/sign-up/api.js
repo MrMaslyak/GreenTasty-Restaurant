@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { apiClient } from "../../api/client";
-import { useAlert } from "../alertContext";
+import { useAlert } from "../AlertContext";
 import { useNavigate } from 'react-router-dom';
 
 const signUpFetcher = async (formData) => {
