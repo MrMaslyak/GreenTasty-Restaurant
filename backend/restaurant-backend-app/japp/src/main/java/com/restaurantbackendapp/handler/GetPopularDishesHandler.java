@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.mapper.DishResponseMapper;
 import com.restaurantbackendapp.model.response.DishResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
@@ -14,7 +15,6 @@ import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
 import javax.inject.Inject;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -79,7 +79,7 @@ public class GetPopularDishesHandler implements RouteHandler {
                         return Integer.compare(cb, ca); // descending
                     })
                     .limit(5)
-                    .map(GetPopularDishesHandler::mapToDishResponse)
+                    .map(DishResponseMapper::fromAttributeValue)
                     .toList();
 
             return createSimpleResponse(200, dishes, objectMapper, HEADERS);
@@ -90,13 +90,4 @@ public class GetPopularDishesHandler implements RouteHandler {
         }
     }
 
-    private static DishResponse mapToDishResponse(Map<String, AttributeValue> item) {
-        String id = DynamoDbAttributeHelper.getStringOrEmpty(item, "dishId");
-        String name = DynamoDbAttributeHelper.getStringOrEmpty(item, "name");
-        Double price = DynamoDbAttributeHelper.getDoubleOrNull(item, "price");
-        Integer weight = DynamoDbAttributeHelper.getIntegerOrNull(item, "weight");
-        String imageUrl = DynamoDbAttributeHelper.getStringOrEmpty(item, "imageUrl");
-
-        return new DishResponse(id, name, price, weight, imageUrl);
-    }
 }
