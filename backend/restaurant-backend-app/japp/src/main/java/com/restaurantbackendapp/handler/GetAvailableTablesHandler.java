@@ -25,7 +25,7 @@ import java.time.LocalTime;
 import java.util.*;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
-import static com.restaurantbackendapp.util.RestaurantConstants.START_OF_WORK;
+import static com.restaurantbackendapp.util.RestaurantConstants.*;
 
 public class GetAvailableTablesHandler implements RouteHandler {
 
@@ -44,11 +44,6 @@ public class GetAvailableTablesHandler implements RouteHandler {
             "Access-Control-Allow-Methods", "*",
             "Accept-Version", "*"
     );
-
-    // Working hours: 10:00 - 22:00, slots every 90 minutes
-    private static final int WORK_START_HOUR = 10;
-    private static final int WORK_END_HOUR = 22;
-    private static final int SLOT_DURATION_MIN = 90;
 
     @Inject
     public GetAvailableTablesHandler(
@@ -87,7 +82,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
 
             TableAvailabilityQuery query;
             try {
-                query = TableAvailabilityQueryParser.parse(queryParams, WORK_START_HOUR, WORK_END_HOUR, SLOT_DURATION_MIN);
+                query = TableAvailabilityQueryParser.parse(queryParams, WORK_START_HOUR, WORK_END_HOUR, TIME_TO_EAT_MIN);
             } catch (IllegalArgumentException e) {
                 return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
             }
@@ -477,7 +472,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
             takenSlots.sort(null);
 
             // 4. Set the default requested time to 10:00 AM (600 minutes)
-            int defaultRequestedTime = START_OF_WORK;
+            int defaultRequestedTime = START_OF_WORK_MIN;
 
             // 5. Run the algorithm to get the fully snapped dynamic grid
             var availableIntervals = AvailabilityScheduler

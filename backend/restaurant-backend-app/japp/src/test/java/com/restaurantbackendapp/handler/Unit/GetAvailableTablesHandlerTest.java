@@ -21,6 +21,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
+import static com.restaurantbackendapp.util.RestaurantConstants.TIME_TO_EAT_MIN;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -319,7 +320,7 @@ public class GetAvailableTablesHandlerTest {
                 .thenReturn(QueryResponse.builder().items(List.of()).build());
         // Reservation is on beyond one month, so table-1 should be available
         LocalDateTime reservationStart = LocalDate.now().plusMonths(2).atStartOfDay().plusHours(10);
-        LocalDateTime reservationEnd = reservationStart.plusMinutes(90);
+        LocalDateTime reservationEnd = reservationStart.plusMinutes(TIME_TO_EAT_MIN);
         String startStr = reservationStart.format(DateTimeFormatter.ISO_LOCAL_DATE);
         String endStr = reservationEnd.format(DateTimeFormatter.ISO_LOCAL_DATE);
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(

@@ -7,8 +7,10 @@ public final class RestaurantConstants {
     }
 
     public static final int MINUTES_IN_HOUR = 60;
-    public static final int START_OF_WORK = 10 * MINUTES_IN_HOUR; // 10:00 (600 mins)
-    public static final int END_OF_WORK = 22 * MINUTES_IN_HOUR;   // 22:00 (1320 mins)
-    public static final int TIME_TO_EAT = 90;
-    public static final int TIME_TO_CLEAN = 15;
+    public static final int WORK_START_HOUR = 10;
+    public static final int WORK_END_HOUR = 22;
+    public static final int START_OF_WORK_MIN = WORK_START_HOUR * MINUTES_IN_HOUR; // 10:00 (600 mins)
+    public static final int END_OF_WORK_MIN = WORK_END_HOUR * MINUTES_IN_HOUR;   // 22:00 (1320 mins)
+    public static final int TIME_TO_EAT_MIN = 90;
+    public static final int TIME_TO_CLEAN_MIN = 15;
 }
