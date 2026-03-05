@@ -23,7 +23,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-@Disabled
 public class RefreshTokenHandlerIntegrationTest {
     // Test data
     private static final String TEST_EMAIL_CUSTOMER = "john@example.com";

@@ -29,7 +29,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-@Disabled
 class SignUpHandlerIntegrationTest {
     // AWS Config
     private static String userPoolId;
