@@ -1,21 +1,34 @@
 import arrow from './arrow.svg';
-import {Link} from "react-router-dom";
-import location from '../homepage/location.svg';
+import {Link, useParams} from "react-router-dom";
+import locationImg from '../homepage/location.svg';
 import star from './star.svg';
 import bgImage from '../homepage/loc.jpg';
-import dish from "../homepage/dish.jpg";
+import dishImg from "../homepage/dish.jpg";
 import SortDropdown from "./sortDropdown";
 import paginationArrow from './paginationArrow.svg';
 import customer from './customer.png';
+import {useLocations} from "../homepage/api";
+import {formatDescription} from "./formatDescription";
+import {useSpecialityDishes} from "./api";
 
 const LocationPage = () => {
+  const { id } = useParams();
+  const {data: locations, isLoading, isError} = useLocations();
+
+  const location = locations?.find(loc => loc.id === id);
+
+  const { data: dishes, isDishesError, isDishesLoading } = useSpecialityDishes(id);
+
+  if (isLoading) return <h2 className='text-h2'>Loading location...</h2>;
+  if (isError || !location) return <h2 className='text-h2'>Location not found.</h2>;
+
   return (
     <div className="w-full bg-neutral-100 px-10 flex flex-col gap-8">
 
       <div className='mt-[10px] w-full max-w-[1360px] mx-auto flex items-center gap-2'>
         <Link to='/' className='text-body text-neutral-600 hover:text-neutral-900'>Main page</Link>
         <img src={arrow} alt="Arrow Icon"/>
-        <span className='text-body-bold'>Location 48 Rustaveli Avenue</span>
+        <span className='text-body-bold'>{location.address}</span>
       </div>
 
       <div className='w-full max-w-[1360px] mx-auto flex items-center gap-20'>
@@ -28,21 +41,17 @@ const LocationPage = () => {
 
             <div className='flex items-center justify-between w-full'>
               <div className='flex items-center gap-2'>
-                <img src={location} alt="Location Icon"/>
-                <span className='text-body-bold '>48 Rustaveli Avenue</span>
+                <img src={locationImg} alt="Location Icon"/>
+                <span className='text-body-bold '>{location.address}</span>
               </div>
 
               <div className='flex items-center gap-1'>
-                <span className='text-body-bold'>4.73</span>
+                <span className='text-body-bold'>{location.rating}</span>
                 <img src={star} alt="Star Icon"/>
               </div>
             </div>
 
-            <div className='flex flex-col w-[339px] gap-3 text-body'>
-              <p>Located on bustling Rustaveli Avenue, this branch offers a perfect mix of city energy and a cozy atmosphere. </p>
-              <p>Known for our fresh, locally sourced dishes, we focus on health and sustainability, featuring Georgian cuisine with a modern twist. The menu includes vegetarian and vegan options, along with exclusive seasonal specials. </p>
-              <p>With its spacious outdoor terrace, this location is ideal for both casual lunches and intimate dinners.</p>
-            </div>
+            {formatDescription(location.description)}
 
           </div>
 
@@ -62,26 +71,31 @@ const LocationPage = () => {
 
           <h2 className='text-h2'>Specialty Dishes</h2>
 
+          {isDishesLoading && <p className='text-body-bold'>Loading popular dishes...</p>}
+          {isDishesError && <p className='text-body-bold'>Error loading dishes.</p>}
+
           <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8'>
-            {Array.from({ length: 4 }).map((_, index) => (
+            {!isDishesLoading && (!dishes || dishes.length === 0) ?
+              (<div className='text-body-bold'>The is no specialty dishes for this locations.</div>)
+              : dishes?.map((dish) => (
               <div
-                key={index}
+                key={dish.id}
                 className='flex flex-col justify-center gap-4 p-6 w-full max-w-[316px] justify-self-center bg-neutral-0 shadow-[0px_0px_10px_4px_rgba(218,218,218,0.7)] rounded-[24px]'
               >
                 <div
                   className="w-[196px] h-[196px] self-center rounded-full overflow-hidden shrink-0 shadow-[0px_0px_10px_4px_rgba(218,218,218,0.7)]">
                   <img
-                    src={dish}
+                    src={dishImg}
                     alt="Fresh Strawberry Mint Salad"
                     className="w-full h-full object-cover scale-[1.07]"
                   />
                 </div>
 
                 <div className='flex flex-col gap-1 w-full'>
-                  <p className='text-body-bold text-neutral-900'>Fresh Strawberry Mint Salad</p>
+                  <p className='text-body-bold text-neutral-900'>{dish.name}</p>
                   <div className='flex justify-between'>
-                    <span className='text-caption text-neutral-900'>17 $</span>
-                    <span className='text-caption text-neutral-900'>430 g</span>
+                    <span className='text-caption text-neutral-900'>{parseInt(dish.price)} $</span>
+                    <span className='text-caption text-neutral-900'>{parseInt(dish.weight)} g</span>
                   </div>
                 </div>
               </div>
