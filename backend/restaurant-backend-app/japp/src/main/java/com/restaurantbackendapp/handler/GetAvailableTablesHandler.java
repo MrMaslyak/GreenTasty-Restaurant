@@ -13,7 +13,7 @@ import com.restaurantbackendapp.model.query.TableAvailabilityQuery;
 import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.model.response.TableResponse;
 import com.restaurantbackendapp.router.RouteHandler;
-import com.restaurantbackendapp.util.AvailabilitySchedular;
+import com.restaurantbackendapp.util.AvailabilityScheduler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
@@ -461,13 +461,13 @@ public class GetAvailableTablesHandler implements RouteHandler {
             QueryResponse response = dynamoDB.query(queryRequest);
 
             // 2. Convert DynamoDB results into Scheduler's Interval objects
-            List<AvailabilitySchedular.Interval> takenSlots = new ArrayList<>();
+            List<AvailabilityScheduler.Interval> takenSlots = new ArrayList<>();
 
             for (var item : response.items()) {
                 String startIso = DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime");
                 String endIso = DynamoDbAttributeHelper.getStringOrEmpty(item, "endTime");
 
-                takenSlots.add(new AvailabilitySchedular.Interval(
+                takenSlots.add(new AvailabilityScheduler.Interval(
                         parseIsoToMinutes(startIso),
                         parseIsoToMinutes(endIso)
                 ));
@@ -480,7 +480,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
             int defaultRequestedTime = START_OF_WORK;
 
             // 5. Run the algorithm to get the fully snapped dynamic grid
-            var availableIntervals = AvailabilitySchedular
+            var availableIntervals = AvailabilityScheduler
                     .getDynamicAvailableSlots(defaultRequestedTime, takenSlots);
 
             // 6. Convert back to simple Strings for the JSON response

@@ -10,7 +10,7 @@ import static com.restaurantbackendapp.util.RestaurantConstants.*;
  * Instead of forcing customers into fixed slots (e.g., exactly 12:00, 13:30),
  * this builds a maximized schedule anchored around the customer's requested time.
  */
-public class AvailabilitySchedular {
+public class AvailabilityScheduler {
 
     // Simple data carrier for time blocks
     public static class Interval implements Comparable<Interval> {
