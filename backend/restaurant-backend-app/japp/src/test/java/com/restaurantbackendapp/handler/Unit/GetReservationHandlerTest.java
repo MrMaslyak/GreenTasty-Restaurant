@@ -63,7 +63,7 @@ public class GetReservationHandlerTest {
             String reservationId,
             String customerId,
             String status,
-            String locationAddress,
+            String locationId,
             String startTime,
             String endTime,
             Integer guestsCount
@@ -72,7 +72,7 @@ public class GetReservationHandlerTest {
                 "reservationId", AttributeValue.builder().s(reservationId).build(),
                 "customerId", AttributeValue.builder().s(customerId).build(),
                 "status", AttributeValue.builder().s(status).build(),
-                "locationAddress", AttributeValue.builder().s(locationAddress).build(),
+                "locationId", AttributeValue.builder().s("loc-1").build(),
                 "startTime", AttributeValue.builder().s(startTime).build(),
                 "endTime", AttributeValue.builder().s(endTime).build(),
                 "guestsCount", AttributeValue.builder().n(guestsCount.toString()).build()
@@ -165,13 +165,20 @@ public class GetReservationHandlerTest {
                             "2026-01-01T14:00:00", "2026-01-01T16:00:00", 4)
             );
 
+            List<Map<String, AttributeValue>> locationItems = List.of(
+                    Map.of(
+                            "locationId", AttributeValue.builder().s("loc-1").build(),
+                            "address",    AttributeValue.builder().s("123 Main St").build()
+                    )
+            );
             when(dynamoDB.scan(any(ScanRequest.class)))
                     .thenReturn(ScanResponse.builder().items(reservationItems).build())
                     .thenReturn(ScanResponse.builder().items(Collections.emptyList()).count(0).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build());
+                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build())
+                    .thenReturn(ScanResponse.builder().items(locationItems).build());
 
             APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
-            System.out.print(response.getBody());
+
             assertEquals(200, response.getStatusCode());
             String body = response.getBody();
             assertTrue(body.contains("\"reservationId\":\"res-1\""));
