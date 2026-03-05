@@ -16,10 +16,12 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.*;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
 
@@ -69,37 +71,73 @@ public class GetAvailableTablesHandler implements RouteHandler {
             APIGatewayProxyRequestEvent request,
             Context context,
             Map<String, String> pathParams) {
-        //TODO implement params:
-        //locationId str
-        //date YYYY-mm-dd
-        //time HH:MM
-        //guests int
-
-        //TODO:
-        //1. If date and time not present, return all
-        //2. If present, look at reservations table, return those that are not already booked
         try {
-            final var queryParams = request.getQueryStringParameters();
+            Map<String, String> queryParams = request.getQueryStringParameters();
+            if (queryParams == null) {
+                queryParams = Map.of();
+            }
+
             String locationId = queryParams.get("locationId");
+            String dateParam = queryParams.get("date");
+            String timeParam = queryParams.get("time");
+
+            Integer guests = null;
+            try {
+                if (queryParams.containsKey("guests")) {
+                    String guestsRaw = queryParams.get("guests");
+                    if (guestsRaw == null || guestsRaw.isBlank()) {
+                        return createSimpleResponse(400, Map.of("message", "Invalid number format for guests."), objectMapper, HEADERS);
+                    }
+                    guests = Integer.parseInt(guestsRaw);
+                }
+            } catch (NumberFormatException e) {
+                return createSimpleResponse(400, Map.of("message", "Invalid number format for guests."), objectMapper, HEADERS);
+            }
+
+            boolean hasDate = dateParam != null && !dateParam.isBlank();
+            boolean hasTime = timeParam != null && !timeParam.isBlank();
+            LocalDate date = null;
+            LocalTime timeFrom = null;
+            LocalTime timeTo = null;
+            if (hasDate || hasTime) {
+                if (!hasDate || !hasTime) {
+                    return createSimpleResponse(400,
+                            Map.of("message", "Both date and time are required for availability filtering."),
+                            objectMapper, HEADERS);
+                }
+                try {
+                    date = LocalDate.parse(dateParam, DateTimeFormatter.ISO_LOCAL_DATE);
+                    timeFrom = LocalTime.parse(timeParam, DateTimeFormatter.ofPattern("HH:mm"));
+                    timeTo = timeFrom.plusMinutes(SLOT_DURATION_MIN);
+                    if (timeTo.isBefore(timeFrom)) {
+                        return createSimpleResponse(400,
+                                Map.of("message", "Time must be within a single day."),
+                                objectMapper, HEADERS);
+                    }
+                } catch (DateTimeException e) {
+                    return createSimpleResponse(400,
+                            Map.of("message", "Invalid date or time format. Use date=YYYY-MM-DD and time=HH:mm."),
+                            objectMapper, HEADERS);
+                }
+            }
 
             List<TableResponse> tables;
             if (locationId == null || locationId.isEmpty()) {
-                tables = getAllTables();
+                tables = getAllTables(guests);
             } else {
                 try {
-                    Integer guests = null;
-                    if (queryParams.containsKey("guests")) {
-                        guests = Integer.parseInt(queryParams.get("guests"));
-                    }
                     tables = getTablesForLocation(locationId, guests);
-                } catch (NumberFormatException e) {
-                    return createSimpleResponse(400, Map.of("message", "Invalid number format for guests."), objectMapper, HEADERS);
                 } catch (IllegalArgumentException e) {
                     return createSimpleResponse(400, Map.of("message", "Invalid ID format for locationId."), objectMapper, HEADERS);
                 } catch (ItemNotFoundException e) {
                     return createSimpleResponse(404, Map.of("message", e.getMessage()), objectMapper, HEADERS);
                 }
             }
+
+            if (hasDate && hasTime) {
+                tables = filterByAvailability(tables, date, timeFrom, timeTo);
+            }
+
             return createSimpleResponse(200, tables, objectMapper, HEADERS);
 
         } catch (Exception e) {
@@ -108,7 +146,13 @@ public class GetAvailableTablesHandler implements RouteHandler {
         }
     }
 
-    private List<TableResponse> getAllTables() {
+    /**
+     * Get all tables from DynamoDb that can seat a number of guests.
+     *
+     * @param guests The number of guests for the table
+     * @return List of tables that have capacity equal to or greater than the number of guests
+     */
+    private List<TableResponse> getAllTables(Integer guests) {
         ScanResponse scanResponse = dynamoDB.scan(
                 ScanRequest.builder()
                         .tableName(TABLE_PREFIX + "-Tables")
@@ -123,6 +167,11 @@ public class GetAvailableTablesHandler implements RouteHandler {
             String tableId = DynamoDbAttributeHelper.getStringOrEmpty(item, "tableId");
             String locationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "locationId");
             Integer capacity = DynamoDbAttributeHelper.getIntegerOrNull(item, "capacity");
+
+            // Skip tables that do not meet capacity criteria
+            if (guests != null && capacity != null && capacity < guests) {
+                continue;
+            }
 
             LocationResponse location;
             // Check cache first, fetch from DB if not present
@@ -162,14 +211,14 @@ public class GetAvailableTablesHandler implements RouteHandler {
      * </p>
      *
      * @param locationId the ID of the location to query; must not be null or empty
-     * @param guests the minimum number of guests the table should accommodate; if null, no capacity filter is applied
+     * @param guests     the minimum number of guests the table should accommodate; if null, no capacity filter is applied
      * @return a list of TableResponse objects matching the criteria
-     * @throws IllegalAccessException if locationId is null or empty
-     * @throws ItemNotFoundException if no location exists with the given locationId
+     * @throws IllegalArgumentException if locationId is null or empty
+     * @throws ItemNotFoundException    if no location exists with the given locationId
      */
-    private List<TableResponse> getTablesForLocation(String locationId, Integer guests) throws IllegalAccessException, ItemNotFoundException {
+    private List<TableResponse> getTablesForLocation(String locationId, Integer guests) throws IllegalArgumentException, ItemNotFoundException {
         if (locationId == null || locationId.isEmpty())
-            throw new IllegalAccessException("locationId must be not empty");
+            throw new IllegalArgumentException("locationId must be not empty");
 
         var location = getLocationById(locationId);
         if (location == null) {
@@ -185,7 +234,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
         String keyConditionExpression;
         if (guests != null) {
             keyConditionExpression = "locationId = :locationId AND capacity >= :guests";
-            expressionValues.put("guests", DynamoDbMapper.num(guests.toString()));
+            expressionValues.put(":guests", DynamoDbMapper.num(guests.toString()));
         } else {
             keyConditionExpression = "locationId = :locationId";
         }
@@ -232,5 +281,65 @@ public class GetAvailableTablesHandler implements RouteHandler {
         }
         return null;
     }
+
+    private List<TableResponse> filterByAvailability(List<TableResponse> tables,
+                                                     LocalDate date,
+                                                     LocalTime timeFrom,
+                                                     LocalTime timeTo) {
+        Set<String> bookedTableIds = getBookedTableIds(date, timeFrom, timeTo);
+        if (bookedTableIds.isEmpty()) {
+            return tables;
+        }
+
+        List<TableResponse> available = new ArrayList<>(tables.size());
+        for (var table : tables) {
+            if (!bookedTableIds.contains(table.tableId())) {
+                available.add(table);
+            }
+        }
+        return available;
+    }
+
+    private Set<String> getBookedTableIds(LocalDate date, LocalTime timeFrom, LocalTime timeTo) {
+        ScanRequest scanRequest = ScanRequest.builder()
+                .tableName(TABLE_PREFIX + "-Reservations")
+                .filterExpression("begins_with(startTime, :date) AND #s <> :cancelled")
+                .expressionAttributeNames(Map.of("#s", "status"))
+                .expressionAttributeValues(Map.of(
+                        ":date", DynamoDbMapper.str(date.toString()),
+                        ":cancelled", DynamoDbMapper.str("Cancelled")
+                ))
+                .build();
+
+        List<Map<String, AttributeValue>> reservations = dynamoDB.scan(scanRequest).items();
+        Set<String> bookedTableIds = new HashSet<>();
+
+        LocalDateTime reqFrom = LocalDateTime.of(date, timeFrom);
+        LocalDateTime reqTo = LocalDateTime.of(date, timeTo);
+
+        for (var res : reservations) {
+            String tableId = DynamoDbAttributeHelper.getStringOrEmpty(res, "tableId");
+            if (tableId == null || tableId.isBlank()) {
+                continue;
+            }
+            String startTime = DynamoDbAttributeHelper.getStringOrEmpty(res, "startTime");
+            String endTime = DynamoDbAttributeHelper.getStringOrEmpty(res, "endTime");
+
+            try {
+                // Parse ISO datetime %Y-%m-%dT%H:%M:%SZ
+                LocalDateTime existFrom = LocalDateTime.parse(startTime.substring(0, 19));
+                LocalDateTime existTo = LocalDateTime.parse(endTime.substring(0, 19));
+
+                // Check for overlap
+                if (existFrom.isBefore(reqTo) && existTo.isAfter(reqFrom)) {
+                    bookedTableIds.add(tableId);
+                }
+            } catch (Exception e) {
+                // Skip malformed timestamps
+            }
+        }
+        return bookedTableIds;
+    }
+
 
 }
