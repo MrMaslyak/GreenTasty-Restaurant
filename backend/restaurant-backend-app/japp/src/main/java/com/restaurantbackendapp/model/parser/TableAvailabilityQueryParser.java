@@ -1,0 +1,75 @@
+package com.restaurantbackendapp.model.parser;
+
+import com.restaurantbackendapp.model.query.TableAvailabilityQuery;
+
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Map;
+
+public class TableAvailabilityQueryParser {
+    private TableAvailabilityQueryParser() {
+    }
+
+    public static TableAvailabilityQuery parse(Map<String, String> params, int openingHour, int closingHour, int slotDurationMin) throws IllegalArgumentException, DateTimeException {
+        Integer guests = null;
+        if (params.containsKey("guests")) {
+            String guestsStr = params.get("guests");
+            if (guestsStr == null || guestsStr.isBlank()) {
+                throw new IllegalArgumentException("Guests parameter must be not blank.");
+            }
+            try {
+                guests = Integer.parseInt(guestsStr);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Invalid number format for guests");
+            }
+        }
+
+        String location = null;
+        if (params.containsKey("locationId")) {
+            location = params.get("locationId");
+            if (location == null || location.isBlank()) {
+                throw new IllegalArgumentException("Invalid ID format for locationId.");
+            }
+        }
+
+        LocalDate date = null;
+        if (params.containsKey("date")) {
+            String dateStr = params.get("date");
+            if (dateStr == null || dateStr.isBlank()) {
+                throw new IllegalArgumentException("Date must be not blank.");
+            }
+            date = LocalDate.parse(dateStr, DateTimeFormatter.ISO_LOCAL_DATE);
+        }
+
+        LocalTime startTime = null;
+        LocalTime endTime = null;
+        if (params.containsKey("time")) {
+            String timeStr = params.get("time");
+            if (timeStr == null || timeStr.isBlank()) {
+                throw new IllegalArgumentException("Time must be not blank.");
+            }
+            startTime = LocalTime.parse(timeStr, DateTimeFormatter.ofPattern("HH:mm"));
+
+            endTime = startTime.plusMinutes(slotDurationMin);
+            if (endTime.isBefore(startTime)) {
+                throw new IllegalArgumentException("Time must be within a single day.");
+            }
+            if (isOutsideWorkingHours(startTime.getHour(), openingHour, closingHour)) {
+                var errorMsg = String.format("Start time must be after %d and before %d.", openingHour, closingHour);
+                throw new IllegalArgumentException(errorMsg);
+            }
+            if (isOutsideWorkingHours(endTime.getHour(), openingHour, closingHour)) {
+                var errorMsg = String.format("End time must be after %d and before %d.", openingHour, closingHour);
+                throw new IllegalArgumentException(errorMsg);
+            }
+        }
+
+        return new TableAvailabilityQuery(location, guests, date, startTime, endTime);
+    }
+
+    private static boolean isOutsideWorkingHours(int hour, int openingHour, int closingHour) {
+        return hour <= openingHour || hour >= closingHour;
+    }
+}

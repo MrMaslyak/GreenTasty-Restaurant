@@ -8,6 +8,8 @@ import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.LocationResponseMapper;
+import com.restaurantbackendapp.model.parser.TableAvailabilityQueryParser;
+import com.restaurantbackendapp.model.query.TableAvailabilityQuery;
 import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.model.response.TableResponse;
 import com.restaurantbackendapp.router.RouteHandler;
@@ -16,11 +18,9 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
-import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
@@ -83,65 +83,28 @@ public class GetAvailableTablesHandler implements RouteHandler {
                 queryParams = Map.of();
             }
 
-            String locationId = queryParams.get("locationId");
-            String dateParam = queryParams.get("date");
-            String timeParam = queryParams.get("time");
-
-            Integer guests = null;
+            TableAvailabilityQuery query;
             try {
-                if (queryParams.containsKey("guests")) {
-                    String guestsRaw = queryParams.get("guests");
-                    if (guestsRaw == null || guestsRaw.isBlank()) {
-                        return createSimpleResponse(400, Map.of("message", "Invalid number format for guests."), objectMapper, HEADERS);
-                    }
-                    guests = Integer.parseInt(guestsRaw);
-                }
-            } catch (NumberFormatException e) {
-                return createSimpleResponse(400, Map.of("message", "Invalid number format for guests."), objectMapper, HEADERS);
-            }
-
-            boolean hasDate = dateParam != null && !dateParam.isBlank();
-            boolean hasTime = timeParam != null && !timeParam.isBlank();
-            LocalDate date = null;
-            LocalTime timeFrom = null;
-            LocalTime timeTo = null;
-            if (hasDate || hasTime) {
-                if (!hasDate || !hasTime) {
-                    return createSimpleResponse(400,
-                            Map.of("message", "Both date and time are required for availability filtering."),
-                            objectMapper, HEADERS);
-                }
-                try {
-                    date = LocalDate.parse(dateParam, DateTimeFormatter.ISO_LOCAL_DATE);
-                    timeFrom = LocalTime.parse(timeParam, DateTimeFormatter.ofPattern("HH:mm"));
-                    timeTo = timeFrom.plusMinutes(SLOT_DURATION_MIN);
-                    if (timeTo.isBefore(timeFrom)) {
-                        return createSimpleResponse(400,
-                                Map.of("message", "Time must be within a single day."),
-                                objectMapper, HEADERS);
-                    }
-                } catch (DateTimeException e) {
-                    return createSimpleResponse(400,
-                            Map.of("message", "Invalid date or time format. Use date=YYYY-MM-DD and time=HH:mm."),
-                            objectMapper, HEADERS);
-                }
+                query = TableAvailabilityQueryParser.parse(queryParams, WORK_START_HOUR, WORK_END_HOUR, SLOT_DURATION_MIN);
+            } catch (IllegalArgumentException e) {
+                return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
             }
 
             List<TableResponse> tables;
-            if (locationId == null || locationId.isEmpty()) {
-                tables = getAllTables(guests);
+            if (query.locationId() == null || query.locationId().isEmpty()) {
+                tables = getAllTables(query.guests());
             } else {
                 try {
-                    tables = getTablesForLocation(locationId, guests);
+                    tables = getTablesForLocation(query.locationId(), query.guests());
                 } catch (IllegalArgumentException e) {
-                    return createSimpleResponse(400, Map.of("message", "Invalid ID format for locationId."), objectMapper, HEADERS);
+                    return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
                 } catch (ItemNotFoundException e) {
                     return createSimpleResponse(404, Map.of("message", e.getMessage()), objectMapper, HEADERS);
                 }
             }
 
-            if (hasDate && hasTime) {
-                tables = filterByAvailability(tables, date, timeFrom, timeTo);
+            if (query.date() != null && query.from() != null && query.to() != null) {
+                tables = filterByAvailability(tables, query.date(), query.from(), query.to());
             }
 
             return createSimpleResponse(200, tables, objectMapper, HEADERS);
