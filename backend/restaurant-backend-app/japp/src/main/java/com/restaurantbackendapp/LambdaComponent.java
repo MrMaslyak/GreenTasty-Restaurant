@@ -5,6 +5,7 @@ import com.restaurantbackendapp.di.AwsClientsModule;
 import com.restaurantbackendapp.di.ConfigModule;
 import com.restaurantbackendapp.di.RouteHandlersModule;
 import com.restaurantbackendapp.di.SerializationModule;
+import com.restaurantbackendapp.router.Router;
 import dagger.Component;
 
 @Component(modules = {
@@ -14,6 +15,6 @@ import dagger.Component;
         ConfigModule.class
 })
 public interface LambdaComponent {
-    Routes routes();
+    Router router();
     ObjectMapper objectMapper();
 }

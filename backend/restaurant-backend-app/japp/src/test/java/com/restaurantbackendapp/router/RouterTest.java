@@ -73,6 +73,17 @@ class RouterTest {
         assertNull(resolved);
     }
 
+    @Test
+    void doesntMatchWhenTrailingCharactersInPath() {
+        RouteHandler handler = new TestHandler("GET", "/reservations");
+        router.register(handler);
+        var resolved = router.resolve("GET", "/reservations/new-resource?param=value&p2=v2");
+        assertNull(resolved);
+
+        resolved = router.resolve("GET", "/reservationss?");
+        assertNull(resolved);
+    }
+
     private static class TestHandler implements RouteHandler {
         String method;
         String path;

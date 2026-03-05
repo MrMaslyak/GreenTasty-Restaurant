@@ -1,24 +1,28 @@
 package com.restaurantbackendapp.router;
 
-import java.util.ArrayList;
-import java.util.List;
+import javax.inject.Inject;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * A router that resolves routes based on HTTP method and request path. Supports path parameters.
  */
 public class Router {
-    final List<RouteDefinition> routes;
+    final Set<RouteDefinition> routes;
 
     public Router() {
-        routes = new ArrayList<>();
+        routes = new HashSet<>();
     }
 
-    public Router(List<RouteDefinition> routes) {
-        this.routes = routes;
+    @Inject
+    public Router(Set<RouteHandler> routes) {
+        this.routes = routes.stream().map(RouteDefinition::new).collect(Collectors.toSet());
     }
 
     /**
      * Adds a new route definition for the router.
+     *
      * @param handler RouteHandler to add
      */
     public void register(RouteHandler handler) {
@@ -27,8 +31,9 @@ public class Router {
 
     /**
      * Searches for HTTP method and request path in registered routes.
+     *
      * @param method HTTP method to test
-     * @param path Request path to test
+     * @param path   Request path to test
      * @return ResolvedRoute if matching definition was found, null otherwise.
      */
     public ResolvedRoute resolve(String method, String path) {
