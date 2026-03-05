@@ -39,4 +39,8 @@ public interface RouteHandlersModule {
     @Binds
     @IntoSet
     RouteHandler bindGetSpecialityDishesHandler(GetSpecialityDishesHandler handler);
+
+    @Binds
+    @IntoSet
+    RouteHandler bindGetAvailableTablesHandler(GetAvailableTablesHandler handler);
 }

@@ -78,7 +78,7 @@ public class GetPopularDishesHandler implements RouteHandler {
                         int cb = countB != null ? countB : 0;
                         return Integer.compare(cb, ca); // descending
                     })
-                    .limit(5)
+                    .limit(4)
                     .map(DishResponseMapper::fromAttributeValue)
                     .toList();
 
