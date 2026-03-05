@@ -63,4 +63,8 @@ public interface RouteHandlersModule {
     @Binds
     @IntoSet
     RouteHandler bindCancelReservationsHandler(CancelReservationHandler handler);
+
+    @Binds
+    @IntoSet
+    RouteHandler bindGetReservationHandler(GetReservationHandler handler);
 }
