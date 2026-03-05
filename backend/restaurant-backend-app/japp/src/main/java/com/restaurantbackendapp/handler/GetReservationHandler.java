@@ -29,6 +29,7 @@ public class GetReservationHandler implements RouteHandler {
     private static final String TABLE_NAME_RESERVATIONS = "Reservations";
     private static final String TABLE_NAME_ORDERS = "Orders";
     private static final String TABLE_NAME_FEEDBACKS = "Feedback";
+    private static final String TABLE_NAME_LOCATIONS = "Locations";
 
     private final ObjectMapper objectMapper;
     private final DynamoDbClient dynamoDB;
@@ -81,7 +82,6 @@ public class GetReservationHandler implements RouteHandler {
             for(var item : scanResponse.items()){
                 String reservationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "reservationId");
                 String status = DynamoDbAttributeHelper.getStringOrEmpty(item, "status");
-                String locationAddress = DynamoDbAttributeHelper.getStringOrEmpty(item, "locationAddress");
                 String[] dateWithTime = DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime").split("T");
                 String date = dateWithTime[0];
                 String startTime = dateWithTime[1];
@@ -139,7 +139,23 @@ public class GetReservationHandler implements RouteHandler {
                             type
                     ));
                 }
-                
+                String locationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "locationId");
+
+                ScanRequest scanAddressRequest = ScanRequest.builder()
+                        .tableName(TABLE_PREFIX + "-" + TABLE_NAME_LOCATIONS)
+                        .filterExpression("locationId = :locationId")
+                        .expressionAttributeValues(Map.of(
+                                ":locationId", DynamoDbMapper.str((locationId))
+                        ))
+                        .build();
+
+                ScanResponse scanAddressResponse = dynamoDB.scan(scanAddressRequest);
+
+                String locationAddress = "";
+                if (!scanAddressResponse.items().isEmpty()) {
+                    locationAddress = DynamoDbAttributeHelper.getStringOrEmpty(scanAddressResponse.items().get(0), "address");
+                }
+
                 reservations.add(new ReservationDetailResponse(
                         reservationId,
                         status,
