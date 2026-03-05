@@ -30,7 +30,7 @@ function App() {
            <Routes>
              <Route element={<MainLayout />}>
                <Route path='/' element={<Homepage/>}/>
-               <Route path='/locations' element={<LocationPage/>}/>
+               <Route path='/locations/:id' element={<LocationPage/>}/>
              </Route>
 
              <Route element={<GuestRoute/>}>

@@ -57,4 +57,18 @@ public class DynamoDbAttributeHelper {
         }
         return null;
     }
+
+    /**
+     * Gets a boolean value from the DynamoDB item map, or returns null if the key is missing or the value is null.
+     *
+     * @param item Item map to search
+     * @param key  Key to look for
+     * @return Boolean value or null if key is missing or null
+     */
+    public static Boolean getBooleanOrNull(Map<String, AttributeValue> item, String key) {
+        if (item.containsKey(key) && item.get(key).bool() != null) {
+            return item.get(key).bool();
+        }
+        return null;
+    }
 }
