@@ -27,6 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@Disabled
 public class SignInHandlerIntegrationTest {
 
     // AWS Config

@@ -78,10 +78,10 @@ echo "--- Location 2 (Waiter 2) ---"
 # Table 2: 2 seats available
 add_reservation "res-103" "john@restaurant.com" "waiter2@restaurant.com" "tbl-002" "loc-002" "2" "2880" "Reserved" false "Customer"
 # Table 4: 3 seats available (Finished yesterday)
-add_reservation "res-104" "customer1@restaurant.com" "waiter2@restaurant.com" "tbl-004" "loc-002" "1" "-1440" "Finished" false "Customer"
+add_reservation "res-104" "customer1@example.com" "waiter2@restaurant.com" "tbl-004" "loc-002" "1" "-1440" "Finished" false "Customer"
 
 echo "--- Location 3 (Waiter 3) ---"
 # Table 5: 5 seats available (Large party, cancelled)
 add_reservation "res-105" "john@restaurant.com" "waiter3@restaurant.com" "tbl-005" "loc-003" "5" "180" "Cancelled" false "Customer"
 # Table 6: 2 seats available (Active right now)
-add_reservation "res-106" "customer2@restaurant.com" "waiter3@restaurant.com" "tbl-006" "loc-003" "2" "-10" "InProgress" false "Waiter"
+add_reservation "res-106" "customer2@example.com" "waiter3@restaurant.com" "tbl-006" "loc-003" "2" "-10" "InProgress" false "Waiter"

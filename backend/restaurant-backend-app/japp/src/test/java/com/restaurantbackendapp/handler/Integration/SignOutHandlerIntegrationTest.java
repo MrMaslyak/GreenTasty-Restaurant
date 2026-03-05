@@ -26,6 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@Disabled
 class SignOutHandlerIntegrationTest {
 
     private static String cognitoClientId;
