@@ -3,6 +3,8 @@ package com.restaurantbackendapp.util;
 import java.util.ArrayList;
 import java.util.List;
 
+import static com.restaurantbackendapp.util.RestaurantConstants.*;
+
 /**
  * Generates a "Dynamic Grid" of available restaurant reservations.
  * Instead of forcing customers into fixed slots (e.g., exactly 12:00, 13:30),
@@ -10,14 +12,8 @@ import java.util.List;
  */
 public class AvailabilitySchedular {
 
-    private static final int MINUTES_IN_HOUR = 60;
-    private static final int START_OF_WORK = 10 * MINUTES_IN_HOUR; // 10:00 (600 mins)
-    private static final int END_OF_WORK = 22 * MINUTES_IN_HOUR;   // 22:00 (1320 mins)
-    private static final int TIME_TO_EAT = 90;
-    private static final int TIME_TO_CLEAN = 15;
-
     // Simple data carrier for time blocks
-    private static class Interval implements Comparable<Interval> {
+    public static class Interval implements Comparable<Interval> {
         private int start;
         private int end;
 
@@ -41,106 +37,6 @@ public class AvailabilitySchedular {
             }
             return Integer.compare(this.end, other.end);
         }
-    }
-
-    public static void main(String[] args) {
-        System.out.println("=== DYNAMIC GRID TEST SUITE ===\n");
-
-        // Existing reservations from the database
-        List<Interval> takenSlots = new ArrayList<>();
-        takenSlots.add(new Interval(840, 930));   // 14:00 - 15:30 (Lunch Rush)
-        takenSlots.add(new Interval(1080, 1170)); // 18:00 - 19:30 (Dinner Rush)
-
-        // ---------------------------------------------------------
-        // SCENARIO 1: The "Perfect Fit"
-        // Customer asks for a time in the middle of an open gap.
-        // ---------------------------------------------------------
-        System.out.println("1. Customer asks for 16:15 (Perfect fit)");
-        System.out.println("   Database reserved : " + takenSlots);
-        int req1 = 975; // 16:15
-        List<Interval> slots1 = getDynamicAvailableSlots(req1, takenSlots);
-        System.out.println("   Result          : " + slots1 + "\n");
-
-        // ---------------------------------------------------------
-        // SCENARIO 2: The "Direct Collision"
-        // Customer asks for 18:15, which is right in the middle of
-        // the existing 18:00-19:30 dinner reservation!
-        // ---------------------------------------------------------
-        System.out.println("2. Customer asks for 18:15 (Collides with 18:00 reservation)");
-        System.out.println("   Database reserved : " + takenSlots);
-        int req2 = 1095; // 18:15
-        List<Interval> slots2 = getDynamicAvailableSlots(req2, takenSlots);
-        System.out.println("   Result          : " + slots2 + "\n");
-
-        // ---------------------------------------------------------
-        // SCENARIO 3: The "Domino Cascade"
-        // Customer asks for 13:00. The 90-min meal takes them to 14:30.
-        // This crashes into the 14:00 reservation, forcing a shift.
-        // ---------------------------------------------------------
-        System.out.println("3. Customer asks for 13:00 (Meal overlaps next reservation)");
-        System.out.println("   Database reserved : " + takenSlots);
-        int req3 = 780; // 13:00
-        List<Interval> slots3 = getDynamicAvailableSlots(req3, takenSlots);
-        System.out.println("   Result          : " + slots3 + "\n");
-
-        // ---------------------------------------------------------
-        // SCENARIO 4: Too Late in the Day
-        // Customer asks for 21:00. The 90 min meal would end at 22:30.
-        // This violates the END_OF_WORK limit (22:00).
-        // ---------------------------------------------------------
-        System.out.println("4. Customer asks for 21:00 (Too close to closing time)");
-        System.out.println("   Database reserved : " + takenSlots);
-        int req4 = 1260; // 21:00
-        List<Interval> slots4 = getDynamicAvailableSlots(req4, takenSlots);
-        System.out.println("   Result          : " + (slots4.isEmpty() ? "[] (No valid slots possible)" : slots4) + "\n");
-
-        // =========================================================
-        // ADVANCED EDGE CASES
-        // =========================================================
-        System.out.println("=== ADVANCED EDGE CASES ===\n");
-
-        List<Interval> tightSchedule = new ArrayList<>();
-        tightSchedule.add(new Interval(720, 810)); // 12:00 - 13:30
-        tightSchedule.add(new Interval(900, 990)); // 15:00 - 16:30
-        tightSchedule.sort(null); // Ensure it is sorted before passing to algorithm
-
-        // ---------------------------------------------------------
-        // SCENARIO 5: The "Un-bookable Gap"
-        // Customer asks for 14:00 (840).
-        // There is a gap between 13:30 and 15:00, BUT with 15 mins
-        // cleaning time on both sides, a 90 min meal physically cannot fit.
-        // ---------------------------------------------------------
-        System.out.println("5. Customer asks for 14:00 (Inside a gap that is too small)");
-        System.out.println("   Database reserved : " + tightSchedule);
-        int req5 = 840; // 14:00
-        List<Interval> slots5 = getDynamicAvailableSlots(req5, tightSchedule);
-        System.out.println("   Result          : " + slots5 + "\n");
-
-        // ---------------------------------------------------------
-        // SCENARIO 6: The "Perfect Start of Day"
-        // Customer asks for 10:00 right when doors open.
-        // We have a reservation at 11:45. A 90m meal + 15m clean is 105m.
-        // 10:00 + 105m = 11:45. It should fit perfectly with zero wasted time.
-        // ---------------------------------------------------------
-        List<Interval> morningSchedule = new ArrayList<>();
-        morningSchedule.add(new Interval(705, 795)); // 11:45 - 13:15
-        morningSchedule.sort(null);
-
-        System.out.println("6. Customer asks for 10:00 (Perfect fit against next reservation)");
-        System.out.println("   Database reserved : " + morningSchedule);
-        int req6 = 600; // 10:00
-        List<Interval> slots6 = getDynamicAvailableSlots(req6, morningSchedule);
-        System.out.println("   Result          : " + slots6 + "\n");
-
-        // ---------------------------------------------------------
-        // SCENARIO 7: Out of Bounds (Before Opening)
-        // Customer tries to hack the system and book at 08:00 (480 mins).
-        // ---------------------------------------------------------
-        System.out.println("7. Customer asks for 08:00 (Before restaurant opens)");
-        System.out.println("   Database reserved : " + tightSchedule);
-        int req7 = 480; // 08:00
-        List<Interval> slots7 = getDynamicAvailableSlots(req7, tightSchedule);
-        System.out.println("   Result          : " + slots7 + "\n");
     }
 
     /**
