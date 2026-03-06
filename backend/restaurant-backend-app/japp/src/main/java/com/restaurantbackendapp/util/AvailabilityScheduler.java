@@ -98,7 +98,9 @@ public class AvailabilityScheduler {
         }
 
         // 6. BUILD TIMELINE BACKWARD
-        List<Interval> availableSlotsBeforeReservation = getAvailableTimeslotsBeforeReservation(currentTime, takenSlots, i);
+//        List<Interval> availableSlotsBeforeReservation = getAvailableTimeslotsBeforeReservation(currentTime, takenSlots, i);
+        List<Interval> availableSlotsBeforeReservation = new ArrayList<>();
+
 
         // 7. MERGE, SORT, AND CLEANUP
         availableSlotsBeforeReservation.addAll(availableSlotsAfterReservation);
