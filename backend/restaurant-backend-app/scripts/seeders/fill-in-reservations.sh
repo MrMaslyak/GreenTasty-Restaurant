@@ -14,6 +14,18 @@ TABLE_NAME="dev-Reservations"
 
 echo "Adding reservations to $TABLE_NAME..."
 
+# Rounds current UTC time + offset to nearest 15-min interval
+# Usage: snap_time <offset_minutes>
+snap_time() {
+    local OFFSET=$1
+    python3 -c "
+from datetime import datetime, timedelta, timezone
+dt = datetime.now(timezone.utc) + timedelta(minutes=$OFFSET)
+snapped = dt.replace(minute=(dt.minute // 15) * 15, second=0, microsecond=0)
+print(snapped.strftime('%Y-%m-%dT%H:%M:%SZ'))
+"
+}
+
 add_reservation() {
     local RESERVATION_ID=$1
     local CUSTOMER_ID=$2
@@ -27,9 +39,9 @@ add_reservation() {
     local CREATED_BY=${10}
 
     # 1. Dynamically calculate timestamps using inline Python (Works on Ubuntu, Mac, and Windows)
-    local START_TIME=$(python3 -c "from datetime import datetime, timedelta, timezone; print((datetime.now(timezone.utc) + timedelta(minutes=$MINUTES_OFFSET)).strftime('%Y-%m-%dT%H:%M:%SZ'))")
-    local END_TIME=$(python3 -c "from datetime import datetime, timedelta, timezone; print((datetime.now(timezone.utc) + timedelta(minutes=$MINUTES_OFFSET + 90)).strftime('%Y-%m-%dT%H:%M:%SZ'))")
-    local CREATED_AT=$(python3 -c "from datetime import datetime, timezone; print(datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
+    local START_TIME=$(snap_time $MINUTES_OFFSET)
+    local END_TIME=$(snap_time $(($MINUTES_OFFSET + 90)))
+    local CREATED_AT=$(snap_time 0)
 
     echo "  -> Adding reservation $RESERVATION_ID for table $TABLE_ID ($STATUS)..."
 
