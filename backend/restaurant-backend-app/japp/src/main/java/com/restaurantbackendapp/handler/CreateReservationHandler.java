@@ -5,9 +5,11 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.model.request.ReservationRequest;
 import com.restaurantbackendapp.model.response.ReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
+import com.restaurantbackendapp.util.JWTUtil;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
@@ -93,6 +95,9 @@ public class CreateReservationHandler implements RouteHandler {
             );
             return createSimpleResponse(200, response, objectMapper, HEADERS);
 
+        } catch (InvalidTokenException e) {
+            return createSimpleResponse(401,
+                    Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
             return createSimpleResponse(500,
@@ -100,16 +105,9 @@ public class CreateReservationHandler implements RouteHandler {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private String extractCustomerId(APIGatewayProxyRequestEvent request) {
-        Map<String, Object> authorizer = request.getRequestContext().getAuthorizer();
-        if (authorizer.containsKey("claims")) {
-            Map<String, String> claims = (Map<String, String>) authorizer.get("claims");
-            String email = claims.get("email");
-            return email != null ? email : claims.get("sub");
-        }
-        Object sub = authorizer.get("sub");
-        return sub != null ? sub.toString() : null;
+        String token = JWTUtil.extractToken(request);
+        return JWTUtil.extractEmail(token, objectMapper);
     }
 
     private void saveReservation(String reservationId, String customerId, ReservationRequest req) {
