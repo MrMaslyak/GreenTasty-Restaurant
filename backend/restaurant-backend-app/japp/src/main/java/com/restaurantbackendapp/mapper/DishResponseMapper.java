@@ -16,7 +16,7 @@ public class DishResponseMapper {
         String name = DynamoDbAttributeHelper.getStringOrEmpty(item, "name");
         Double price = DynamoDbAttributeHelper.getDoubleOrNull(item, "price");
         Integer weight = DynamoDbAttributeHelper.getIntegerOrNull(item, "weight");
-        String imageUrl = S3Service.generateSignedUrl(DynamoDbAttributeHelper.getStringOrEmpty(item, "imageUrl"));
+        String imageUrl = S3Service.generateSignedUrl(DynamoDbAttributeHelper.getStringOrEmpty(item, "dishUrl"));
 
         return new DishResponse(id, name, price, weight, imageUrl);
     }
