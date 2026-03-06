@@ -87,6 +87,11 @@
         "index_key_type": "S"
       },
       {
+        "name": "tableNumber-index",
+        "index_key_name": "tableNumber",
+        "index_key_type": "N"
+      },
+      {
         "name": "locationId-capacity-index",
         "index_key_name": "locationId",
         "index_key_type": "S",
