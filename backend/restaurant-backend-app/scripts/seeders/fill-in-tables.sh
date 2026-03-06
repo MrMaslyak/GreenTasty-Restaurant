@@ -51,6 +51,8 @@ add_table() {
 # Tables for Location 1 (assigned to waiter 1)
 add_table "tbl-001" "loc-001" "1" "4" "waiter1@restaurant.com"
 add_table "tbl-003" "loc-001" "2" "2" "waiter1@restaurant.com"
+# Free table — no reservations attached
+add_table "tbl-007" "loc-001" "3" "6" "waiter1@restaurant.com"
 
 # Tables for Location 2 (assigned to waiter 2)
 add_table "tbl-002" "loc-002" "1" "2" "waiter2@restaurant.com"
@@ -59,3 +61,4 @@ add_table "tbl-004" "loc-002" "2" "3" "waiter2@restaurant.com"
 # Tables for Location 3 (assigned to waiter 3)
 add_table "tbl-005" "loc-003" "1" "5" "waiter3@restaurant.com"
 add_table "tbl-006" "loc-003" "2" "2" "waiter3@restaurant.com"
+
