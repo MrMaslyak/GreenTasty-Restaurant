@@ -106,7 +106,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
             }
 
             // Populate available timeslots for each table
-            tables = populateAvailableTimeslots(tables, query.date());
+            tables = populateAvailableTimeslots(tables, query.date(), query.from());
 
             return createSimpleResponse(200, tables, objectMapper, HEADERS);
 
@@ -408,12 +408,12 @@ public class GetAvailableTablesHandler implements RouteHandler {
      * @param date   Optional date to generate slots for; if null, uses today
      * @return List of tables with populated availableSlots
      */
-    private List<TableResponse> populateAvailableTimeslots(List<TableResponse> tables, LocalDate date) {
+    private List<TableResponse> populateAvailableTimeslots(List<TableResponse> tables, LocalDate date, LocalTime timeFrom) {
         String dateStr = (date != null) ? date.toString() : LocalDate.now().toString();
 
         List<TableResponse> tablesWithSlots = new ArrayList<>(tables.size());
         for (TableResponse table : tables) {
-            List<String> availableSlots = getAvailableTimeslots(table.tableId(), dateStr);
+            List<String> availableSlots = getAvailableTimeslots(table.tableId(), dateStr, timeFrom);
 
             tablesWithSlots.add(new TableResponse(
                     table.tableId(),
@@ -435,7 +435,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
      * @param date    Date to generate slots for (ISO format: YYYY-MM-DD)
      * @return List of formatted timeslots (e.g., "10:00-11:30", "12:45-14:15")
      */
-    private List<String> getAvailableTimeslots(String tableId, String date) {
+    private List<String> getAvailableTimeslots(String tableId, String date, LocalTime timeFrom) {
         if (date == null || date.isEmpty()) {
             date = LocalDate.now().toString();
         }
@@ -474,12 +474,14 @@ public class GetAvailableTablesHandler implements RouteHandler {
             // 3. Sort chronologically (Crucial for the algorithm!)
             takenSlots.sort(null);
 
-            // 4. Set the default requested time to 10:00 AM (600 minutes)
-            int defaultRequestedTime = START_OF_WORK_MIN;
+            // 4. Set the requested time or default(10:00 AM)
+            int requestedTime = timeFrom != null
+                    ? timeFrom.getHour() * 60 + timeFrom.getMinute()
+                    : START_OF_WORK_MIN;
 
             // 5. Run the algorithm to get the fully snapped dynamic grid
             var availableIntervals = AvailabilityScheduler
-                    .getDynamicAvailableSlots(defaultRequestedTime, takenSlots);
+                    .getDynamicAvailableSlots(requestedTime, takenSlots);
 
             // 6. Convert back to simple Strings for the JSON response
             List<String> formattedSlots = new ArrayList<>();
