@@ -34,9 +34,9 @@ public class PaginationSortUtils {
             Comparator<FeedbackByLocationResponse> currentComparator = null;
 
             if ("date".equalsIgnoreCase(field)) {
-                currentComparator = Comparator.comparing(FeedbackByLocationResponse::getDate, Comparator.nullsLast(String::compareTo));
+                currentComparator = Comparator.comparing(FeedbackByLocationResponse::date, Comparator.nullsLast(String::compareTo));
             } else if ("rate".equalsIgnoreCase(field)) {
-                currentComparator = Comparator.comparingInt(FeedbackByLocationResponse::getRate);
+                currentComparator = Comparator.comparingInt(FeedbackByLocationResponse::rate);
             }
 
             if (currentComparator != null) {
