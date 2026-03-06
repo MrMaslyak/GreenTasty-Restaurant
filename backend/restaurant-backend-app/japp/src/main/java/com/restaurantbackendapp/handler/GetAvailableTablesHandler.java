@@ -202,17 +202,20 @@ public class GetAvailableTablesHandler implements RouteHandler {
         Map<String, AttributeValue> expressionValues = new HashMap<>();
         expressionValues.put(":locationId", DynamoDbMapper.str(locationId));
         String keyConditionExpression;
+        Map<String, String> expressionNames = new HashMap<>();
         if (guests != null) {
-            keyConditionExpression = "locationId = :locationId AND capacity >= :guests";
+            keyConditionExpression = "locationId = :locationId AND #cap >= :guests";
             expressionValues.put(":guests", DynamoDbMapper.num(guests.toString()));
+            expressionNames.put("#cap", "capacity");
         } else {
             keyConditionExpression = "locationId = :locationId";
         }
 
         QueryRequest request = requestBuilder
                 .keyConditionExpression(keyConditionExpression)
-                .expressionAttributeValues(expressionValues).build();
-
+                .expressionAttributeValues(expressionValues)
+                .expressionAttributeNames(expressionNames.isEmpty() ? null : expressionNames)
+                .build();
         QueryResponse response = dynamoDB.query(request);
 
         List<TableResponse> tables = new ArrayList<>(response.items().size());

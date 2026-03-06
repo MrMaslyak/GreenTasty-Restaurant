@@ -90,7 +90,7 @@
         "index_key_name": "locationId",
         "index_key_type": "S",
         "index_sort_key_name": "capacity",
-        "index_sort_key_type": "S"
+        "index_sort_key_type": "N"
       }
     ],
     "tags": {}
