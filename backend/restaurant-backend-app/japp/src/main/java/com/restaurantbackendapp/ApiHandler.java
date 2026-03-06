@@ -33,7 +33,9 @@ import static com.syndicate.deployment.model.environment.ValueTransformer.USER_P
         @EnvironmentVariable(key = "REGION", value = "${region}"),
         @EnvironmentVariable(key = "COGNITO_USER_POOL_ID", value = "${tm5-user-pool}", valueTransformer = USER_POOL_NAME_TO_USER_POOL_ID),
         @EnvironmentVariable(key = "COGNITO_CLIENT_ID", value = "${tm5-user-pool}", valueTransformer = USER_POOL_NAME_TO_CLIENT_ID),
-        @EnvironmentVariable(key = "TABLE_PREFIX", value = "dev")
+        @EnvironmentVariable(key = "TABLE_PREFIX", value = "dev"),
+        @EnvironmentVariable(key = "S3_BUCKET_IMAGE_NAME", value = "${tm5-images-bucket}")
+
 })
 public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, APIGatewayProxyResponseEvent> {
 

@@ -489,5 +489,15 @@
         }
       ]
     }
+  },
+  "team-5-images-bucket": {
+    "resource_type": "s3_bucket",
+    "location": "eu-north-1",
+    "public_access_block": {
+      "block_public_acls": true,
+      "ignore_public_acls": true,
+      "block_public_policy": true,
+      "restrict_public_buckets": true
+    }
   }
 }
