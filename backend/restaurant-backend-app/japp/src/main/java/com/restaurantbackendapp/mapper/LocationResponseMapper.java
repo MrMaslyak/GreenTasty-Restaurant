@@ -4,6 +4,8 @@ import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
+import com.restaurantbackendapp.util.S3Service;
+
 import java.util.Map;
 
 public class LocationResponseMapper {
@@ -18,7 +20,7 @@ public class LocationResponseMapper {
         Integer totalCapacity = DynamoDbAttributeHelper.getIntegerOrNull(item, "totalCapacity");
         Double averageOccupancy = DynamoDbAttributeHelper.getDoubleOrNull(item, "averageOccupancy");
 
-        String imageUrl = DynamoDbAttributeHelper.getStringOrEmpty(item, "imageUrl");
+        String imageUrl = S3Service.generateSignedUrl(DynamoDbAttributeHelper.getStringOrEmpty(item, "imageUrl"));
 
         Double rating = DynamoDbAttributeHelper.getDoubleOrNull(item, "rating");
 
