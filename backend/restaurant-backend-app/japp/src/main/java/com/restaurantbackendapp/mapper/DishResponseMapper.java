@@ -2,6 +2,7 @@ package com.restaurantbackendapp.mapper;
 
 import com.restaurantbackendapp.model.response.DishResponse;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
+import com.restaurantbackendapp.util.S3Service;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 import java.util.Map;
@@ -15,7 +16,7 @@ public class DishResponseMapper {
         String name = DynamoDbAttributeHelper.getStringOrEmpty(item, "name");
         Double price = DynamoDbAttributeHelper.getDoubleOrNull(item, "price");
         Integer weight = DynamoDbAttributeHelper.getIntegerOrNull(item, "weight");
-        String imageUrl = DynamoDbAttributeHelper.getStringOrEmpty(item, "imageUrl");
+        String imageUrl = S3Service.generateSignedUrl(DynamoDbAttributeHelper.getStringOrEmpty(item, "imageUrl"));
 
         return new DishResponse(id, name, price, weight, imageUrl);
     }
