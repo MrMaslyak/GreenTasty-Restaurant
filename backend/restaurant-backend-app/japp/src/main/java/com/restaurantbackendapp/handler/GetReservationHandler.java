@@ -10,12 +10,12 @@ import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.response.OrderInformation;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
+import com.restaurantbackendapp.model.response.WaiterInformationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.util.JWTUtil;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
-import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
+import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
 import java.util.ArrayList;
@@ -30,6 +30,7 @@ public class GetReservationHandler implements RouteHandler {
     private static final String TABLE_NAME_ORDERS = "Orders";
     private static final String TABLE_NAME_FEEDBACKS = "Feedback";
     private static final String TABLE_NAME_LOCATIONS = "Locations";
+    private static final String TABLE_NAME_USERS = "Users";
 
     private final ObjectMapper objectMapper;
     private final DynamoDbClient dynamoDB;
@@ -89,6 +90,7 @@ public class GetReservationHandler implements RouteHandler {
                 String endTime = endTimeWithDate[1];
                 String timeSlot = startTime + " - " + endTime;
                 Integer guestsNumber = DynamoDbAttributeHelper.getIntegerOrNull(item, "guestsCount");
+                String waiterId = DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId");
 
                 ScanRequest scanOrderRequest = ScanRequest.builder()
                         .tableName(TABLE_PREFIX + "-" + TABLE_NAME_ORDERS)
@@ -164,8 +166,8 @@ public class GetReservationHandler implements RouteHandler {
                         timeSlot,
                         guestsNumber,
                         preOrder,
+                        waiterId,
                         feedbacks
-
                 ));
             }
             return createSimpleResponse(200, reservations, objectMapper, HEADERS);
@@ -175,7 +177,6 @@ public class GetReservationHandler implements RouteHandler {
         catch (Exception e){
             context.getLogger().log("ERROR: " + e.getClass() + " -> " + e.getMessage());
             return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HEADERS);
-
         }
     }
 }

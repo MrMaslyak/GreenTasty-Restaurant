@@ -10,13 +10,10 @@ public record ReservationDetailResponse(
         String timeSlot,
         Integer guestsNumber,
         Integer preOrder,
+        String waiter,
         List<FeedbackInformation> feedbacks
 ) {
     public String getReservationId() {
         return reservationId;
-    }
-
-    public List<Object> getFeedbacks() {
-        return Arrays.asList(feedbacks.toArray());
     }
 }
