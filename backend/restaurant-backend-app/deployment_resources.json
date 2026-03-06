@@ -27,7 +27,8 @@
             "cognito-idp:AdminConfirmSignUp",
             "cognito-idp:GlobalSignOut",
             "cognito-idp:RevokeToken",
-            "cognito-idp:AdminUserGlobalSignOut"
+            "cognito-idp:AdminUserGlobalSignOut",
+            "s3:GetObject"
           ],
           "Effect": "Allow",
           "Resource": "*"
