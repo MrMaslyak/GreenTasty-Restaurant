@@ -36,7 +36,7 @@ set_avatar_url() {
 
     aws dynamodb update-item \
         --table-name "dev-Users" \
-        --key "{\"email\": {\"S\": \"$EMAIL\"}}" \
+        --key "{\"userId\": {\"S\": \"$EMAIL\"}}" \
         --update-expression "SET avatarUrl = :url" \
         --expression-attribute-values "{\":url\": {\"S\": \"$AVATAR_URL\"}}" \
         --region "$REGION" > /dev/null 2>&1
@@ -70,8 +70,8 @@ register_user() {
 
     # If the API accepts the registration, set avatar directly in DynamoDB
     if [ "$HTTP_STATUS" -eq 200 ] || [ "$HTTP_STATUS" -eq 201 ]; then
-        echo "     ✓ Success (API Data Saved & Cognito Confirmed)"
         set_avatar_url "$EMAIL" "$AVATAR_URL"
+        echo "     ✓ Success (API Data Saved & Cognito Confirmed)"
     else
         echo "     ! Failed (HTTP $HTTP_STATUS) - Check logs"
     fi
