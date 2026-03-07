@@ -5,26 +5,25 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.model.RestaurantTable;
-import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.model.request.ReservationRequest;
 import com.restaurantbackendapp.model.response.ReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.JWTUtil;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
-import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
+import static com.restaurantbackendapp.util.RestaurantConstants.TIME_TO_CLEAN_MIN;
 
 public class CreateReservationHandler implements RouteHandler {
 
@@ -90,11 +89,18 @@ public class CreateReservationHandler implements RouteHandler {
 
             RestaurantTable table = getTable(req.locationId, req.tableNumber);
 
-            // 3. Save to DynamoDB
+            // 3. Check for conflicts with existing reservations
+            if (hasConflict(table.tableId, req.date, req.timeFrom, req.timeTo)) {
+                return createSimpleResponse(409,
+                        Map.of("message", "This table is already booked for the selected time"),
+                        objectMapper, HEADERS);
+            }
+
+            // 4. Save to DynamoDB, if no conflicts found
             String reservationId = UUID.randomUUID().toString();
             saveReservation(reservationId, customerId, table.tableId, table.waiterId, req);
 
-            // 4. Return response
+            // 5. Return response
             ReservationResponse response = new ReservationResponse(
                     reservationId,
                     customerId,
@@ -114,6 +120,7 @@ public class CreateReservationHandler implements RouteHandler {
             return createSimpleResponse(401,
                     Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (Exception e) {
+            System.out.println(e.getClass().getName() + e.getMessage());
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
             return createSimpleResponse(500,
                     Map.of("message", "Internal server error"), objectMapper, HEADERS);
@@ -138,32 +145,33 @@ public class CreateReservationHandler implements RouteHandler {
                 .expressionAttributeValues(expressionValues)
                 .build());
 
-        if (response.count() == 0) {
+        List<Map<String, AttributeValue>> items = response.items();
+        if (items == null || items.isEmpty()) {
             throw new ItemNotFoundException("Table not found for locationId: " + locationId + " and tableNumber: " + tableNumber);
         }
 
-        Map<String, AttributeValue> item = response.items().get(0);
+        Map<String, AttributeValue> item = items.get(0);
         return new RestaurantTable(
                 item.get("tableId").s(),
                 item.get("locationId").s(),
-                item.containsKey("capacity")   ? Integer.parseInt(item.get("capacity").n())   : null,
+                item.containsKey("capacity") ? Integer.parseInt(item.get("capacity").n()) : null,
                 item.containsKey("tableNumber") ? Integer.parseInt(item.get("tableNumber").n()) : null,
-                item.containsKey("waiterId")    ? item.get("waiterId").s()                     : null
+                item.containsKey("waiterId") ? item.get("waiterId").s() : null
         );
     }
 
     private void saveReservation(String reservationId, String customerId, String tableId, String waiterId, ReservationRequest req) {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("reservationId", AttributeValue.builder().s(reservationId).build());
-        item.put("customerId",    AttributeValue.builder().s(customerId).build());
-        item.put("locationId",    AttributeValue.builder().s(req.locationId).build());
-        item.put("tableId",       AttributeValue.builder().s(tableId).build());
-        item.put("startTime",     AttributeValue.builder().s(req.date + "T" + req.timeFrom + ":00Z").build());
-        item.put("endTime",       AttributeValue.builder().s(req.date + "T" + req.timeTo + ":00Z").build());
-        item.put("status",        AttributeValue.builder().s("RESERVED").build());
-        item.put("createdAt",     AttributeValue.builder().s(Instant.now().toString()).build());
-        item.put("createdBy",     AttributeValue.builder().s("Customer").build());
-        item.put("isAnonymous",   AttributeValue.builder().bool(false).build());
+        item.put("customerId", AttributeValue.builder().s(customerId).build());
+        item.put("locationId", AttributeValue.builder().s(req.locationId).build());
+        item.put("tableId", AttributeValue.builder().s(tableId).build());
+        item.put("startTime", AttributeValue.builder().s(req.date + "T" + req.timeFrom + ":00Z").build());
+        item.put("endTime", AttributeValue.builder().s(req.date + "T" + req.timeTo + ":00Z").build());
+        item.put("status", AttributeValue.builder().s("RESERVED").build());
+        item.put("createdAt", AttributeValue.builder().s(Instant.now().toString()).build());
+        item.put("createdBy", AttributeValue.builder().s("Customer").build());
+        item.put("isAnonymous", AttributeValue.builder().bool(false).build());
         if (waiterId != null) {
             item.put("waiterId", AttributeValue.builder().s(waiterId).build());
         }
@@ -176,5 +184,95 @@ public class CreateReservationHandler implements RouteHandler {
                 .tableName(TABLE_PREFIX + "-Reservations")
                 .item(item)
                 .build());
+    }
+
+    /**
+     * Checks if the requested time slot conflicts with any existing reservations
+     * for the same table on the same date.
+     *
+     * @param tableId  The table ID to check
+     * @param date     The reservation date (YYYY-MM-DD)
+     * @param timeFrom The start time (HH:mm)
+     * @param timeTo   The end time (HH:mm)
+     * @return true if there is a conflict, false otherwise
+     */
+    private boolean hasConflict(String tableId, String date, String timeFrom, String timeTo) {
+        try {
+            ScanRequest scanRequest = ScanRequest.builder()
+                    .tableName(TABLE_PREFIX + "-Reservations")
+                    .filterExpression("tableId = :tid AND begins_with(startTime, :date) AND #s <> :cancelled")
+                    .expressionAttributeNames(Map.of("#s", "status"))
+                    .expressionAttributeValues(Map.of(
+                            ":tid", AttributeValue.builder().s(tableId).build(),
+                            ":date", AttributeValue.builder().s(date).build(),
+                            ":cancelled", AttributeValue.builder().s("CANCELLED").build()
+                    ))
+                    .build();
+
+            List<Map<String, AttributeValue>> reservations = dynamoDB.scan(scanRequest).items();
+
+            // Parse requested time to minutes
+            int reqFrom = parseMinutes(timeFrom);
+            int reqTo = parseMinutes(timeTo);
+
+            for (Map<String, AttributeValue> res : reservations) {
+                if (!tableId.equals(getStringAttr(res, "tableId"))) {
+                    continue;
+                }
+
+                String startTime = getStringAttr(res, "startTime");
+                String endTime = getStringAttr(res, "endTime");
+                if (!date.equals(extractIsoDate(startTime))) {
+                    continue;
+                }
+
+                int existFrom = parseMinutes(extractIsoTime(startTime));
+                int existTo = parseMinutes(extractIsoTime(endTime));
+
+                // Add cleaning buffer to existing reservation end time
+                int existToWithBuffer = existTo + TIME_TO_CLEAN_MIN;
+
+                // Check for overlap
+                if (reqFrom < existToWithBuffer && reqTo > existFrom) {
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            // If there's an error querying, assume no conflict to allow the operation
+            return false;
+        }
+
+        return false;
+    }
+
+    private String getStringAttr(Map<String, AttributeValue> item, String key) {
+        AttributeValue value = item.get(key);
+        return value != null && value.s() != null ? value.s() : "";
+    }
+
+    private String extractIsoDate(String isoDateTime) {
+        return isoDateTime != null && isoDateTime.length() >= 10 ? isoDateTime.substring(0, 10) : "";
+    }
+
+    private String extractIsoTime(String isoDateTime) {
+        return isoDateTime != null && isoDateTime.length() >= 16 ? isoDateTime.substring(11, 16) : "";
+    }
+
+    /**
+     * Parses a time string in HH:mm format to total minutes since midnight.
+     *
+     * @param time Time string in HH:mm format
+     * @return Total minutes since midnight, or 0 if invalid
+     */
+    private int parseMinutes(String time) {
+        if (time == null || !time.contains(":")) {
+            return 0;
+        }
+        try {
+            String[] parts = time.split(":");
+            return Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 }
