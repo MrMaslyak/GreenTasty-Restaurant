@@ -8,6 +8,8 @@ import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
+import com.restaurantbackendapp.mapper.ReservationMapper;
+import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.request.ReservationRequest;
 import com.restaurantbackendapp.model.response.ReservationResponse;
@@ -18,7 +20,6 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -166,28 +167,24 @@ public class CreateReservationHandler implements RouteHandler {
     }
 
     private void saveReservation(String reservationId, String customerId, String tableId, String waiterId, ReservationRequest req) {
-        Map<String, AttributeValue> item = new HashMap<>();
-        item.put("reservationId", AttributeValue.builder().s(reservationId).build());
-        item.put("customerId", AttributeValue.builder().s(customerId).build());
-        item.put("locationId", AttributeValue.builder().s(req.locationId).build());
-        item.put("tableId", AttributeValue.builder().s(tableId).build());
-        item.put("startTime", AttributeValue.builder().s(req.date + "T" + req.timeFrom + ":00Z").build());
-        item.put("endTime", AttributeValue.builder().s(req.date + "T" + req.timeTo + ":00Z").build());
-        item.put("status", AttributeValue.builder().s("RESERVED").build());
-        item.put("createdAt", AttributeValue.builder().s(Instant.now().toString()).build());
-        item.put("createdBy", AttributeValue.builder().s("Customer").build());
-        item.put("isAnonymous", AttributeValue.builder().bool(false).build());
-        if (waiterId != null) {
-            item.put("waiterId", AttributeValue.builder().s(waiterId).build());
-        }
-
-        if (req.guestsNumber != null) {
-            item.put("guestsCount", AttributeValue.builder().n(req.guestsNumber).build());
-        }
+        Reservation reservation = new Reservation(
+                reservationId,
+                customerId,
+                waiterId,
+                tableId,
+                req.locationId,
+                req.guestsNumber != null ? Integer.parseInt(req.guestsNumber) : null,
+                req.date + "T" + req.timeFrom + ":00Z",
+                req.date + "T" + req.timeTo + ":00Z",
+                "RESERVED",
+                false,
+                "Customer",
+                DynamoDbMapper.now()
+        );
 
         dynamoDB.putItem(PutItemRequest.builder()
                 .tableName(TABLE_PREFIX + "-Reservations")
-                .item(item)
+                .item(ReservationMapper.toAttributeValue(reservation))
                 .build());
     }
 
@@ -223,7 +220,7 @@ public class CreateReservationHandler implements RouteHandler {
             LocalTime requestedFrom = LocalTime.parse(timeFrom);
             LocalTime requestedTo = LocalTime.parse(timeTo);
 
-            for (Map<String, AttributeValue> res : reservations) {
+            for (var res : reservations) {
                 String itemTableId = DynamoDbAttributeHelper.getStringOrEmpty(res, "tableId");
                 if (!tableId.equals(itemTableId)) {
                     continue;
