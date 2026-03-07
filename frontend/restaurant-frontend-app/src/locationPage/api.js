@@ -12,3 +12,14 @@ export const useSpecialityDishes = (id) => {
     queryFn: getSpecialityDishes(id),
   });
 };
+
+export const useFeedbacks = (id, params) => {
+  return useQuery({
+    queryKey: ['feedbacks', id, params],
+    queryFn: async () => {
+      const { data } = await apiClient.get(`/locations/${id}/feedbacks`, { params });
+      return data;
+    },
+    enabled: !!id,
+  });
+};

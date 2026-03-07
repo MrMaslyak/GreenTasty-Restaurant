@@ -4,12 +4,10 @@ import locationImg from '../homepage/location.svg';
 import star from './star.svg';
 import bgImage from '../homepage/loc.jpg';
 import dishImg from "../homepage/dish.jpg";
-import SortDropdown from "./SortDropdown";
-import paginationArrow from './paginationArrow.svg';
-import customer from './customer.png';
 import {useLocations} from "../homepage/api";
 import {formatDescription} from "./FormatDescription";
 import {useSpecialityDishes} from "./api";
+import Feedbacks from "./Feedbacks";
 
 const LocationPage = () => {
   const { id } = useParams();
@@ -104,76 +102,7 @@ const LocationPage = () => {
 
         </div>
 
-        <div className='flex flex-col justify-center gap-10'>
-
-          <h2 className='text-h2'>Customer Reviews</h2>
-
-          <div className='flex flex-col justify-center gap-6'>
-
-            <div className='flex items-center justify-between w-full'>
-
-              <div className='flex items-center gap-4 border-b border-neutral-200'>
-
-                <button className='text-h3 text-green-200 border-b border-green-200 py-2 hover:text-green-200'>Service</button>
-                <button className='text-h3 text-neutral-900 py-2 hover:text-green-200'>Cuisine experience</button>
-
-              </div>
-
-              <div className='flex items-center gap-4'>
-                <span className='text-body-bold'>Sort by:</span>
-
-                <SortDropdown />
-              </div>
-
-            </div>
-
-            <div className='flex flex-col items-center justify-center gap-6 w-full'>
-
-              <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8'>
-                {Array.from({ length: 4 }).map((_, index) => (
-                  <div className='flex flex-col items-center justify-center w-[316px] h-[324px] rounded-[24px] bg-neutral-0 shadow-[0px_0px_10px_4px_rgba(218,218,218,0.7)]'>
-                    <div className='flex gap-[13px] p-6 w-full'>
-                      <img src={customer} alt="Customer Avatar" className='object-cover rounded-full w-[60px] h-[60px]'/>
-
-                      <div className='flex gap-4'>
-                        <div className='flex flex-col gap-[7px]'>
-                          <span className='text-body-bold'>David</span>
-                          <span className='text-caption text-neutral-400'>Aug 6, 2024</span>
-                        </div>
-
-                        <div className='flex gap-1'>
-                          {Array.from({ length: 5 }).map((_, index) => (
-                            <img src={star} alt="Star Icon" className='w-4 h-4'/>
-                          ))}
-                        </div>
-                      </div>
-
-                    </div>
-
-                    <div className='p-6 pt-0 w-full flex items-center justify-center gap-2'>
-                      <p className='text-body'>
-                        Absolutely loved this restaurant! The outdoor terrace was perfect for a relaxing evening, and the menu had so many fresh, healthy options. I’m vegetarian, and it’s great to see so many plant-based dishes with authentic Georgian flavors. Definitely coming back soon!
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className='flex items-center justify-center gap-2'>
-                { Array.from({ length: 4 }).map((_, index) => (
-                  <button key={index} className='text-body border-b-2 border-green-200 pb-1 w-7'>{index+1}</button>
-                ))}
-
-                <button>
-                  <img src={paginationArrow} alt="Pagination Arrow"/>
-                </button>
-              </div>
-
-            </div>
-
-          </div>
-
-        </div>
+        <Feedbacks locationId={id} />
 
       </div>
 
