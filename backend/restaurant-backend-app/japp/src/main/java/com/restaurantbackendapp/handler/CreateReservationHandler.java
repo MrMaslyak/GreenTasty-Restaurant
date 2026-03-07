@@ -7,16 +7,21 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
+import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.request.ReservationRequest;
 import com.restaurantbackendapp.model.response.ReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
+import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.util.JWTUtil;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -203,37 +208,45 @@ public class CreateReservationHandler implements RouteHandler {
                     .filterExpression("tableId = :tid AND begins_with(startTime, :date) AND #s <> :cancelled")
                     .expressionAttributeNames(Map.of("#s", "status"))
                     .expressionAttributeValues(Map.of(
-                            ":tid", AttributeValue.builder().s(tableId).build(),
-                            ":date", AttributeValue.builder().s(date).build(),
-                            ":cancelled", AttributeValue.builder().s("CANCELLED").build()
+                            ":tid", DynamoDbMapper.str(tableId),
+                            ":date", DynamoDbMapper.str(date),
+                            ":cancelled", DynamoDbMapper.str("Cancelled")
                     ))
                     .build();
 
             List<Map<String, AttributeValue>> reservations = dynamoDB.scan(scanRequest).items();
+            if (reservations == null || reservations.isEmpty()) {
+                return false;
+            }
 
-            // Parse requested time to minutes
-            int reqFrom = parseMinutes(timeFrom);
-            int reqTo = parseMinutes(timeTo);
+            LocalDate requestedDate = LocalDate.parse(date);
+            LocalTime requestedFrom = LocalTime.parse(timeFrom);
+            LocalTime requestedTo = LocalTime.parse(timeTo);
 
             for (Map<String, AttributeValue> res : reservations) {
-                if (!tableId.equals(getStringAttr(res, "tableId"))) {
+                String itemTableId = DynamoDbAttributeHelper.getStringOrEmpty(res, "tableId");
+                if (!tableId.equals(itemTableId)) {
                     continue;
                 }
 
-                String startTime = getStringAttr(res, "startTime");
-                String endTime = getStringAttr(res, "endTime");
-                if (!date.equals(extractIsoDate(startTime))) {
+                String startTimeStr = DynamoDbAttributeHelper.getStringOrEmpty(res, "startTime");
+                String endTimeStr = DynamoDbAttributeHelper.getStringOrEmpty(res, "endTime");
+                OffsetDateTime existingStart = tryParseIsoDateTime(startTimeStr);
+                OffsetDateTime existingEnd = tryParseIsoDateTime(endTimeStr);
+
+                // Error in existing reservation datetime format
+                if (existingStart == null || existingEnd == null) {
                     continue;
                 }
 
-                int existFrom = parseMinutes(extractIsoTime(startTime));
-                int existTo = parseMinutes(extractIsoTime(endTime));
+                if (!requestedDate.equals(existingStart.toLocalDate())) {
+                    continue;
+                }
 
-                // Add cleaning buffer to existing reservation end time
-                int existToWithBuffer = existTo + TIME_TO_CLEAN_MIN;
+                LocalTime existingFrom = existingStart.toLocalTime();
+                LocalTime existingToWithBuffer = existingEnd.toLocalTime().plusMinutes(TIME_TO_CLEAN_MIN);
 
-                // Check for overlap
-                if (reqFrom < existToWithBuffer && reqTo > existFrom) {
+                if (requestedFrom.isBefore(existingToWithBuffer) && requestedTo.isAfter(existingFrom)) {
                     return true;
                 }
             }
@@ -245,34 +258,17 @@ public class CreateReservationHandler implements RouteHandler {
         return false;
     }
 
-    private String getStringAttr(Map<String, AttributeValue> item, String key) {
-        AttributeValue value = item.get(key);
-        return value != null && value.s() != null ? value.s() : "";
-    }
-
-    private String extractIsoDate(String isoDateTime) {
-        return isoDateTime != null && isoDateTime.length() >= 10 ? isoDateTime.substring(0, 10) : "";
-    }
-
-    private String extractIsoTime(String isoDateTime) {
-        return isoDateTime != null && isoDateTime.length() >= 16 ? isoDateTime.substring(11, 16) : "";
-    }
-
     /**
-     * Parses a time string in HH:mm format to total minutes since midnight.
+     * Try to parse ISO datetime format.
      *
-     * @param time Time string in HH:mm format
-     * @return Total minutes since midnight, or 0 if invalid
+     * @param isoDateTime ISO datetime string to parse.
+     * @return OffsetDateTime if successful, null if a parsing error was encountered.
      */
-    private int parseMinutes(String time) {
-        if (time == null || !time.contains(":")) {
-            return 0;
-        }
+    private static OffsetDateTime tryParseIsoDateTime(String isoDateTime) {
         try {
-            String[] parts = time.split(":");
-            return Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
-        } catch (NumberFormatException e) {
-            return 0;
+            return OffsetDateTime.parse(isoDateTime);
+        } catch (Exception e) {
+            return null;
         }
     }
 }
