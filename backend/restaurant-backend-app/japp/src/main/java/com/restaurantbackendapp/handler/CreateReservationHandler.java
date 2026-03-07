@@ -104,18 +104,32 @@ public class CreateReservationHandler implements RouteHandler {
 
             // 4. Save to DynamoDB, if no conflicts found
             String reservationId = UUID.randomUUID().toString();
-            saveReservation(reservationId, customerId, table.tableId, table.waiterId, req);
+            Reservation reservation = new Reservation(
+                    reservationId,
+                    customerId,
+                    table.waiterId,
+                    table.tableId,
+                    table.locationId,
+                    req.guestsNumber != null ? Integer.parseInt(req.guestsNumber) : null,
+                    req.date + "T" + req.timeFrom + ":00Z",
+                    req.date + "T" + req.timeTo + ":00Z",
+                    "RESERVED",
+                    false,
+                    "Customer",
+                    DynamoDbMapper.now()
+            );
+            saveReservation(reservation);
 
             // 5. Return response
             ReservationResponse response = new ReservationResponse(
                     reservationId,
                     customerId,
-                    table.waiterId,
-                    req.tableNumber,
+                    reservation.waiterId,
+                    reservation.tableId,
                     req.date,
                     req.timeFrom + "-" + req.timeTo,
-                    req.guestsNumber != null ? Integer.parseInt(req.guestsNumber) : null,
-                    "RESERVED"
+                    reservation.guestsCount,
+                    reservation.status
             );
             return createSimpleResponse(200, response, objectMapper, HEADERS);
 
@@ -166,22 +180,7 @@ public class CreateReservationHandler implements RouteHandler {
         );
     }
 
-    private void saveReservation(String reservationId, String customerId, String tableId, String waiterId, ReservationRequest req) {
-        Reservation reservation = new Reservation(
-                reservationId,
-                customerId,
-                waiterId,
-                tableId,
-                req.locationId,
-                req.guestsNumber != null ? Integer.parseInt(req.guestsNumber) : null,
-                req.date + "T" + req.timeFrom + ":00Z",
-                req.date + "T" + req.timeTo + ":00Z",
-                "RESERVED",
-                false,
-                "Customer",
-                DynamoDbMapper.now()
-        );
-
+    private void saveReservation(Reservation reservation) {
         dynamoDB.putItem(PutItemRequest.builder()
                 .tableName(TABLE_PREFIX + "-Reservations")
                 .item(ReservationMapper.toAttributeValue(reservation))
