@@ -2,6 +2,7 @@ package com.restaurantbackendapp.mapper;
 
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
+import com.restaurantbackendapp.util.S3Service;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 import java.util.Map;
@@ -20,7 +21,7 @@ public class FeedbackResponseMapper {
                 item.get("isAnonymous").bool();
 
         String userName = isAnonymous ? "Anonymous" : DynamoDbAttributeHelper.getStringOrEmpty(item, "firstName");
-        String userAvatarUrl = isAnonymous ? "" : DynamoDbAttributeHelper.getStringOrEmpty(item, "avatarUrl");
+        String userAvatarUrl = isAnonymous ? "" : S3Service.generateSignedUrl(DynamoDbAttributeHelper.getStringOrEmpty(item, "avatarUrl"));
         return new FeedbackByLocationResponse(
                 dbFeedbackId,
                 dbRating,
