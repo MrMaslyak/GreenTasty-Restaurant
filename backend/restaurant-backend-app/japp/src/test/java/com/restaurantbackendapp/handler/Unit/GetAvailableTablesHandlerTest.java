@@ -7,6 +7,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetAvailableTablesHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
+import com.restaurantbackendapp.util.S3Service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,12 +42,15 @@ public class GetAvailableTablesHandlerTest {
     @Mock
     private LambdaLogger logger;
 
+    @Mock
+    private S3Service s3Service;
+
     private GetAvailableTablesHandler handler;
 
     @BeforeEach
     void setUp() {
         lenient().when(context.getLogger()).thenReturn(logger);
-        handler = new GetAvailableTablesHandler(TABLE_PREFIX, new ObjectMapper(), dynamoDB);
+        handler = new GetAvailableTablesHandler(TABLE_PREFIX, new ObjectMapper(), dynamoDB, s3Service);
     }
 
     @Test

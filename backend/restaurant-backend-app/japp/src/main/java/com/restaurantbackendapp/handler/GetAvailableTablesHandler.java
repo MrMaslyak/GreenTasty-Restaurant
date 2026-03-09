@@ -15,6 +15,7 @@ import com.restaurantbackendapp.model.response.TableResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.AvailabilityScheduler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
+import com.restaurantbackendapp.util.S3Service;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
@@ -35,6 +36,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
     private final String TABLES_TABLE_NAME;
     private final String LOCATIONS_TABLE_NAME;
     private final String RESERVATIONS_TABLE_NAME;
+    private final S3Service s3Service;
 
     // Initial header setup for CORS
     private final Map<String, String> HEADERS = Map.of(
@@ -49,7 +51,8 @@ public class GetAvailableTablesHandler implements RouteHandler {
     public GetAvailableTablesHandler(
             @TablePrefix String tablePrefix,
             ObjectMapper objectMapper,
-            DynamoDbClient dynamoDB
+            DynamoDbClient dynamoDB,
+            S3Service s3Service
     ) {
         this.objectMapper = objectMapper;
         this.dynamoDB = dynamoDB;
@@ -57,6 +60,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
         this.TABLES_TABLE_NAME = TABLE_PREFIX + "-Tables";
         this.LOCATIONS_TABLE_NAME = TABLE_PREFIX + "-Locations";
         this.RESERVATIONS_TABLE_NAME = TABLE_PREFIX + "-Reservations";
+        this.s3Service = s3Service;
     }
 
     @Override
@@ -250,7 +254,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
                         .build()
         );
         if (result.hasItem()) {
-            return LocationResponseMapper.fromAttributeValue(result.item());
+            return LocationResponseMapper.fromAttributeValue(result.item(), s3Service);
         }
         return null;
     }

@@ -9,7 +9,7 @@ import java.util.Map;
 
 public class FeedbackResponseMapper {
 
-    public static FeedbackByLocationResponse fromDynamoItem(Map<String, AttributeValue> item) {
+    public static FeedbackByLocationResponse fromDynamoItem(Map<String, AttributeValue> item, S3Service s3Service) {
         String dbFeedbackId = DynamoDbAttributeHelper.getStringOrEmpty(item, "feedbackId");
         int dbRating = getRateSafely(item);
         String dbComment = DynamoDbAttributeHelper.getStringOrEmpty(item, "comment");
@@ -21,7 +21,7 @@ public class FeedbackResponseMapper {
                 item.get("isAnonymous").bool();
 
         String userName = isAnonymous ? "Anonymous" : DynamoDbAttributeHelper.getStringOrEmpty(item, "firstName");
-        String userAvatarUrl = isAnonymous ? "" : S3Service.generateSignedUrl(DynamoDbAttributeHelper.getStringOrEmpty(item, "avatarUrl"));
+        String userAvatarUrl = isAnonymous ? "" :s3Service.generateSignedUrl(DynamoDbAttributeHelper.getStringOrEmpty(item, "avatarUrl"));
         return new FeedbackByLocationResponse(
                 dbFeedbackId,
                 dbRating,

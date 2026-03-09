@@ -12,6 +12,7 @@ import com.restaurantbackendapp.model.response.feedback_by_location.SortObject;
 import com.restaurantbackendapp.model.validator.FeedbacksListValidator;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.PaginationSortUtils;
+import com.restaurantbackendapp.util.S3Service;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 import javax.inject.Inject;
@@ -26,6 +27,7 @@ public class GetLocationFeedbacksHandler implements RouteHandler {
     private final ObjectMapper objectMapper;
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
+    private final S3Service s3Service;
 
     private final Map<String, String> HEADERS = Map.of(
             "Content-Type", "application/json",
@@ -39,11 +41,13 @@ public class GetLocationFeedbacksHandler implements RouteHandler {
     public GetLocationFeedbacksHandler(
             @TablePrefix String tablePrefix,
             ObjectMapper objectMapper,
-            DynamoDbClient dynamoDB
+            DynamoDbClient dynamoDB,
+            S3Service s3Service
     ) {
         this.TABLE_PREFIX = tablePrefix;
         this.objectMapper = objectMapper;
         this.dynamoDB = dynamoDB;
+        this.s3Service = s3Service;
     }
 
     @Override
@@ -124,7 +128,7 @@ public class GetLocationFeedbacksHandler implements RouteHandler {
         List<FeedbackByLocationResponse> result = new ArrayList<>();
 
         for (var item : dynamoDB.queryPaginator(queryRequest).items()) {
-            result.add(FeedbackResponseMapper.fromDynamoItem(item));
+            result.add(FeedbackResponseMapper.fromDynamoItem(item, s3Service));
         }
 
         return result;

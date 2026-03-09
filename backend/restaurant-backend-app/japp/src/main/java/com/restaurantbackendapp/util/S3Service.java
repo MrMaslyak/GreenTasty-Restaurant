@@ -1,6 +1,6 @@
 package com.restaurantbackendapp.util;
 
-import software.amazon.awssdk.regions.Region;
+import jakarta.inject.Inject;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
@@ -8,17 +8,19 @@ import java.time.Duration;
 
 public class S3Service {
 
-    public static String generateSignedUrl(String photoUrl) {
-        if(photoUrl.isEmpty()){
+    private final S3Presigner presigner;
+    private final String bucketName;
+
+    @Inject
+    public S3Service(S3Presigner presigner, String bucketName) {
+        this.presigner = presigner;
+        this.bucketName = bucketName;
+    }
+
+    public String generateSignedUrl(String photoUrl) {
+        if (photoUrl == null || photoUrl.isEmpty()) {
             return "";
         }
-
-        String bucketName = System.getenv("S3_BUCKET_IMAGE_NAME");
-        String region = System.getenv("REGION");
-
-        S3Presigner presigner = S3Presigner.builder()
-                .region(Region.of(region))
-                .build();
 
         GetObjectRequest getObjectRequest = GetObjectRequest.builder()
                 .bucket(bucketName)
@@ -29,8 +31,6 @@ public class S3Service {
                 .signatureDuration(Duration.ofDays(1))
                 .getObjectRequest(getObjectRequest)
                 .build();
-
-        presigner.close();
 
         return presigner.presignGetObject(presignRequest).url().toString();
     }

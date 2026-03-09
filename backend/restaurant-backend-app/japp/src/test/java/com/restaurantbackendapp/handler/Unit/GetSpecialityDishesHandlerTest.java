@@ -7,6 +7,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.dishes.GetSpecialityDishesHandler;
 import com.restaurantbackendapp.model.response.DishResponse;
+import com.restaurantbackendapp.util.S3Service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,14 +44,18 @@ public class GetSpecialityDishesHandlerTest {
     @Mock
     private LambdaLogger logger;
 
+    @Mock
+    private S3Service s3Service;
+
     private GetSpecialityDishesHandler handler;
     private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
         lenient().when(context.getLogger()).thenReturn(logger);
+        lenient().when(s3Service.generateSignedUrl(any())).thenReturn("http://mocked-url/image.jpg");
         objectMapper = new ObjectMapper();
-        handler = new GetSpecialityDishesHandler(TABLE_PREFIX, objectMapper, dynamoDB);
+        handler = new GetSpecialityDishesHandler(TABLE_PREFIX, objectMapper, dynamoDB, s3Service);
     }
 
     private static Map<String, String> pathParams(String id) {
@@ -99,7 +104,7 @@ public class GetSpecialityDishesHandlerTest {
         assertEquals("Pasta", dishes[0].name());
         assertEquals(12.5, dishes[0].price());
         assertEquals(350, dishes[0].weight());
-        assertEquals("http://img/pasta.jpg", dishes[0].imageUrl());
+        assertEquals("http://mocked-url/image.jpg", dishes[0].imageUrl());
     }
 
     @Test
