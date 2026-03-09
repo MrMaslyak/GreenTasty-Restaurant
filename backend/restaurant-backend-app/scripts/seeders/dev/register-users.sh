@@ -2,7 +2,7 @@
 
 # 1. Dynamically find and source the auth helper script
 # This looks in the parent directory of wherever this script is located
-source "$(dirname "$0")/../auth-helper.sh"
+source "$(dirname "$0")/../../auth-helper.sh"
 
 # If the auth helper failed, stop the script immediately
 if [ $? -ne 0 ]; then
