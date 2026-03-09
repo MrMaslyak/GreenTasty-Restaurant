@@ -1,5 +1,7 @@
 #!/bin/bash
 
+# 1. Dynamically find and source the auth helper script
+# This looks in the parent directory of wherever this script is located
 source "$(dirname "$0")/../../auth-helper.sh"
 
 if [ $? -ne 0 ]; then
@@ -11,8 +13,9 @@ API_URL="https://h405osp6uj.execute-api.eu-north-1.amazonaws.com/dev/auth/sign-u
 REGION="eu-north-1"
 POOL_NAME="tm5-user-pool"
 
-echo "Registering users via API..."
+echo "Registering users via API and auto-confirming..."
 
+# 1. Fetch User Pool ID dynamically for the confirmation command
 POOL_ID=$(aws cognito-idp list-user-pools \
     --max-results 60 \
     --region "$REGION" \
@@ -24,18 +27,26 @@ if [ -z "$POOL_ID" ] || [ "$POOL_ID" == "None" ]; then
     exit 1
 fi
 
+# 2. Function to update avatarUrl directly in DynamoDB
 set_avatar_url() {
     local EMAIL=$1
     local AVATAR_URL=$2
+
     aws dynamodb update-item \
         --table-name "dev-Users" \
         --key "{\"userId\": {\"S\": \"$EMAIL\"}}" \
         --update-expression "SET avatarUrl = :url" \
         --expression-attribute-values "{\":url\": {\"S\": \"$AVATAR_URL\"}}" \
         --region "$REGION" > /dev/null 2>&1
-    [ $? -eq 0 ] && echo "     ✓ Avatar set" || echo "     ! Failed to set avatar for $EMAIL"
+
+    if [ $? -eq 0 ]; then
+        echo "     ✓ Avatar set"
+    else
+        echo "     ! Failed to set avatar for $EMAIL"
+    fi
 }
 
+# 3. Function to register via API and set avatar in DynamoDB
 register_user() {
     local FIRST_NAME=$1
     local LAST_NAME=$2
@@ -56,9 +67,9 @@ register_user() {
 
     if [ "$HTTP_STATUS" -eq 200 ] || [ "$HTTP_STATUS" -eq 201 ]; then
         set_avatar_url "$EMAIL" "$AVATAR_URL"
-        echo "     ✓ Success"
+        echo "     ✓ Success (API Data Saved & Cognito Confirmed)"
     else
-        echo "     ! Failed (HTTP $HTTP_STATUS)"
+        echo "     ! Failed (HTTP $HTTP_STATUS) - Check logs"
     fi
 }
 

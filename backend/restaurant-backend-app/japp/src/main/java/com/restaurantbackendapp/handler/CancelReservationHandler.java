@@ -111,7 +111,7 @@ public class CancelReservationHandler implements RouteHandler {
                     .key(key)
                     .updateExpression("SET #s = :status")
                     .expressionAttributeNames(Map.of("#s", "status"))
-                    .expressionAttributeValues(Map.of(":status", DynamoDbMapper.str("Cancelled")))
+                    .expressionAttributeValues(Map.of(":status", DynamoDbMapper.str("CANCELLED")))
                     .build();
 
             dynamoDB.updateItem(updateItemRequest);
@@ -125,7 +125,7 @@ public class CancelReservationHandler implements RouteHandler {
                     reservation.guestsCount,
                     reservation.startTime,
                     reservation.endTime,
-                    "Cancelled",
+                    "CANCELLED",
                     reservation.isAnonymous,
                     reservation.createdBy,
                     reservation.createdAt
