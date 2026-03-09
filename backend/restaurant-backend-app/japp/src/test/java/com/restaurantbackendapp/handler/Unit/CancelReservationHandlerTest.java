@@ -102,7 +102,7 @@ public class CancelReservationHandlerTest {
                 RESERVATION_ID, customerEmail, WAITER_EMAIL,
                 "table-1", "loc-1", 2,
                 startTime, "2099-01-01T14:00:00.000Z",
-                "Active", false, customerEmail, "2024-01-01T10:00:00.000Z"
+                "RESERVED", false, customerEmail, "2024-01-01T10:00:00.000Z"
         );
     }
 
@@ -123,7 +123,7 @@ public class CancelReservationHandlerTest {
 
         assertEquals(200, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertTrue(response.getBody().contains("Cancelled"));
+        assertTrue(response.getBody().contains("CANCELLED"));
         assertTrue(response.getBody().contains(RESERVATION_ID));
     }
 
@@ -141,7 +141,7 @@ public class CancelReservationHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
 
         assertEquals(200, response.getStatusCode());
-        assertTrue(response.getBody().contains("Cancelled"));
+        assertTrue(response.getBody().contains("CANCELLED"));
     }
 
     @Test
@@ -166,7 +166,7 @@ public class CancelReservationHandlerTest {
         assertTrue(body.contains("\"locationId\":\"loc-1\""));
         assertTrue(body.contains("\"guestsCount\":2"));
         assertTrue(body.contains("\"startTime\":\"" + FUTURE_START_TIME + "\""));
-        assertTrue(body.contains("\"status\":\"Cancelled\""));
+        assertTrue(body.contains("\"status\":\"CANCELLED\""));
         assertTrue(body.contains("\"createdBy\":\"" + CUSTOMER_EMAIL + "\""));
     }
 
@@ -193,7 +193,7 @@ public class CancelReservationHandlerTest {
         assertNotNull(body.get("guestsCount"));
         assertNotNull(body.get("startTime"));
         assertNotNull(body.get("endTime"));
-        assertEquals("Cancelled", body.get("status"));
+        assertEquals("CANCELLED", body.get("status"));
         assertNotNull(body.get("createdBy"));
         assertNotNull(body.get("createdAt"));
     }

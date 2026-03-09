@@ -1,0 +1,384 @@
+package com.restaurantbackendapp.handler.Unit;
+
+import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.LambdaLogger;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.handler.UpdateReservationHandler;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+import software.amazon.awssdk.services.dynamodb.model.*;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+public class UpdateReservationHandlerTest {
+
+    @Mock
+    private DynamoDbClient dynamoDB;
+
+    @Mock
+    private Context context;
+
+    @Mock
+    private LambdaLogger logger;
+
+    private UpdateReservationHandler handler;
+    private ObjectMapper objectMapper;
+
+    private static final String TABLE_PREFIX = "test-prefix";
+    private static final String RESERVATION_ID = "res-test-123";
+    private static final String CUSTOMER_EMAIL = "customer@example.com";
+    private static final String WAITER_EMAIL = "waiter@example.com";
+    private static final String TABLE_ID = "table-1";
+    private static final String LOCATION_ID = "loc-1";
+
+    // A future date/time well beyond 30-minute window
+    private static final String FUTURE_START = "2099-01-01T12:00:00Z";
+    private static final String FUTURE_END   = "2099-01-01T13:30:00Z";
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(context.getLogger()).thenReturn(logger);
+        lenient().doNothing().when(logger).log(anyString());
+        objectMapper = new ObjectMapper();
+        handler = new UpdateReservationHandler(TABLE_PREFIX, objectMapper, dynamoDB);
+    }
+
+    // ── helpers ────────────────────────────────────────────────────────────────
+
+    private APIGatewayProxyRequestEvent buildRequest(String callerEmail, String body) {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+
+        // Simulate API Gateway authorizer claims
+        APIGatewayProxyRequestEvent.ProxyRequestContext ctx =
+                new APIGatewayProxyRequestEvent.ProxyRequestContext();
+        ctx.setAuthorizer(Map.of("claims", Map.of("email", callerEmail)));
+        request.setRequestContext(ctx);
+
+        request.setBody(body);
+        return request;
+    }
+
+    private Map<String, AttributeValue> createReservationItem(
+            String customerId, String waiterId, String startTime, String endTime, String status) {
+        return Map.ofEntries(
+                Map.entry("reservationId", AttributeValue.builder().s(RESERVATION_ID).build()),
+                Map.entry("customerId",    AttributeValue.builder().s(customerId).build()),
+                Map.entry("waiterId",      AttributeValue.builder().s(waiterId).build()),
+                Map.entry("tableId",       AttributeValue.builder().s(TABLE_ID).build()),
+                Map.entry("locationId",    AttributeValue.builder().s(LOCATION_ID).build()),
+                Map.entry("guestsCount",   AttributeValue.builder().n("2").build()),
+                Map.entry("startTime",     AttributeValue.builder().s(startTime).build()),
+                Map.entry("endTime",       AttributeValue.builder().s(endTime).build()),
+                Map.entry("status",        AttributeValue.builder().s(status).build()),
+                Map.entry("isAnonymous",   AttributeValue.builder().bool(false).build()),
+                Map.entry("createdBy",     AttributeValue.builder().s(customerId).build()),
+                Map.entry("createdAt",     AttributeValue.builder().s("2024-01-01T10:00:00Z").build())
+        );
+    }
+
+    private void mockFetchReservation(Map<String, AttributeValue> item) {
+        GetItemResponse getItemResponse = item != null
+                ? GetItemResponse.builder().item(item).build()
+                : GetItemResponse.builder().build();
+        when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(getItemResponse);
+    }
+
+    private void mockNoConflicts() {
+        when(dynamoDB.scan(any(ScanRequest.class)))
+                .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build());
+    }
+
+    private void mockUpdateSuccess() {
+        when(dynamoDB.updateItem(any(UpdateItemRequest.class)))
+                .thenReturn(UpdateItemResponse.builder().build());
+    }
+
+    // ── SUCCESS ────────────────────────────────────────────────────────────────
+
+    @Test
+    void shouldReturn200WhenCustomerUpdatesOwnReservation() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockNoConflicts();
+        mockUpdateSuccess();
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"3\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(200, response.getStatusCode());
+        assertNotNull(response.getBody());
+    }
+
+    @Test
+    void shouldReturn200WhenWaiterUpdatesReservation() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockNoConflicts();
+        mockUpdateSuccess();
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"4\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(WAITER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(200, response.getStatusCode());
+    }
+
+    @Test
+    void shouldReturnUpdatedFieldsInResponse() throws Exception {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockNoConflicts();
+        mockUpdateSuccess();
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"5\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(200, response.getStatusCode());
+        Map<?, ?> responseBody = objectMapper.readValue(response.getBody(), Map.class);
+        assertNotNull(responseBody.get("reservationId"));
+        assertNotNull(responseBody.get("customerId"));
+        assertNotNull(responseBody.get("waiterId"));
+        assertNotNull(responseBody.get("tableId"));
+        assertEquals(5, responseBody.get("guests"));
+    }
+
+    @Test
+    void shouldUseExistingValuesWhenPartialBodyProvided() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockNoConflicts();
+        mockUpdateSuccess();
+
+        // Only updating guests, keeping date/time from existing reservation
+        String body = "{\"guestsNumber\":\"3\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(200, response.getStatusCode());
+    }
+
+    @Test
+    void shouldHaveCorsHeadersInSuccessResponse() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockNoConflicts();
+        mockUpdateSuccess();
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertNotNull(response.getHeaders());
+        assertEquals("application/json", response.getHeaders().get("Content-Type"));
+        assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
+        assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Headers"));
+        assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Methods"));
+    }
+
+    // ── 401 UNAUTHORIZED ───────────────────────────────────────────────────────
+
+    @Test
+    void shouldReturn401WhenAuthorizerClaimsAreMissing() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        APIGatewayProxyRequestEvent.ProxyRequestContext ctx =
+                new APIGatewayProxyRequestEvent.ProxyRequestContext();
+        ctx.setAuthorizer(Map.of()); // no claims, no sub
+        request.setRequestContext(ctx);
+        request.setBody("{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\"}");
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(401, response.getStatusCode());
+        assertTrue(response.getBody().contains("Unauthorized"));
+    }
+
+    // ── 404 NOT FOUND ──────────────────────────────────────────────────────────
+
+    @Test
+    void shouldReturn404WhenReservationDoesNotExist() {
+        mockFetchReservation(null);
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(404, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation not found"));
+    }
+
+    // ── 403 FORBIDDEN ──────────────────────────────────────────────────────────
+
+    @Test
+    void shouldReturn403WhenCallerIsNeitherCustomerNorWaiter() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest("other@example.com", body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(403, response.getStatusCode());
+        assertTrue(response.getBody().contains("Access denied"));
+    }
+
+    // ── 400 BAD REQUEST ────────────────────────────────────────────────────────
+
+    @Test
+    void shouldReturn400WhenDurationIsNot90Minutes() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"14:00\",\"guestsNumber\":\"2\"}"; // 120 min
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation duration must be exactly 90 minutes"));
+    }
+
+    @Test
+    void shouldReturn400WhenDurationIsTooShort() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"12:30\",\"guestsNumber\":\"2\"}"; // 30 min
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation duration must be exactly 90 minutes"));
+    }
+
+    @Test
+    void shouldReturn400WhenModificationIsWithin30MinutesOfStartTime() {
+        // startTime is in the past — already too late to modify
+        String pastStart = "2000-01-01T12:00:00Z";
+        String pastEnd   = "2000-01-01T13:30:00Z";
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, pastStart, pastEnd, "RESERVED"));
+
+        String body = "{\"date\":\"2000-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Modification is not allowed less than 30 minutes before reservation time"));
+    }
+
+    // ── 409 CONFLICT ───────────────────────────────────────────────────────────
+
+    @Test
+    void shouldReturn409WhenTableIsAlreadyBookedForSelectedTime() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+
+        // Conflicting reservation on the same table at the same time
+        Map<String, AttributeValue> conflicting = Map.of(
+                "reservationId", AttributeValue.builder().s("other-res-456").build(),
+                "tableId",       AttributeValue.builder().s(TABLE_ID).build(),
+                "startTime",     AttributeValue.builder().s(FUTURE_START).build(),
+                "endTime",       AttributeValue.builder().s(FUTURE_END).build(),
+                "status",        AttributeValue.builder().s("RESERVED").build()
+        );
+        when(dynamoDB.scan(any(ScanRequest.class)))
+                .thenReturn(ScanResponse.builder().items(List.of(conflicting)).build());
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(409, response.getStatusCode());
+        assertTrue(response.getBody().contains("This table is already booked for the selected time"));
+    }
+
+    @Test
+    void shouldNotConflictWithItsOwnReservation() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockNoConflicts(); // scan returns empty — self excluded by filter
+        mockUpdateSuccess();
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(200, response.getStatusCode());
+    }
+
+    // ── 500 SERVER ERROR ───────────────────────────────────────────────────────
+
+    @Test
+    void shouldReturn500WhenDynamoDbThrowsOnFetch() {
+        when(dynamoDB.getItem(any(GetItemRequest.class)))
+                .thenThrow(new RuntimeException("DynamoDB connection failed"));
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(500, response.getStatusCode());
+        assertTrue(response.getBody().contains("Internal server error"));
+    }
+
+    @Test
+    void shouldReturn500WhenDynamoDbThrowsOnUpdate() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockNoConflicts();
+        when(dynamoDB.updateItem(any(UpdateItemRequest.class)))
+                .thenThrow(new RuntimeException("Update failed"));
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(500, response.getStatusCode());
+        assertTrue(response.getBody().contains("Internal server error"));
+    }
+
+    @Test
+    void shouldReturn500WhenUnexpectedExceptionOccurs() {
+        when(dynamoDB.getItem(any(GetItemRequest.class)))
+                .thenThrow(new IllegalStateException("Unexpected state"));
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(500, response.getStatusCode());
+        assertTrue(response.getBody().contains("Internal server error"));
+    }
+
+    // ── CORS on errors ─────────────────────────────────────────────────────────
+
+    @Test
+    void shouldHaveCorsHeadersInErrorResponse() {
+        when(dynamoDB.getItem(any(GetItemRequest.class)))
+                .thenThrow(new RuntimeException("DynamoDB connection failed"));
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertNotNull(response.getHeaders());
+        assertEquals("application/json", response.getHeaders().get("Content-Type"));
+        assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
+    }
+
+    // ── METHOD & PATH ──────────────────────────────────────────────────────────
+
+    @Test
+    void shouldReturnPatchMethod() {
+        assertEquals("PATCH", handler.method());
+    }
+
+    @Test
+    void shouldReturnCorrectPath() {
+        assertEquals("/reservations/{id}", handler.path());
+    }
+}
