@@ -20,6 +20,7 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -114,6 +115,9 @@ public class GetAvailableTablesHandler implements RouteHandler {
             tables.sort(Comparator.comparing(t -> t.tableId() != null ? t.tableId() : ""));
             return createSimpleResponse(200, tables, objectMapper, HEADERS);
 
+        } catch (DateTimeException e) {
+            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
+            return createSimpleResponse(400, Map.of("message", "Invalid datetime format " + e.getMessage()), objectMapper, HEADERS);
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
             return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HEADERS);
