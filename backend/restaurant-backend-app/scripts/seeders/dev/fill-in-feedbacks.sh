@@ -1,16 +1,12 @@
 #!/bin/bash
 
-# 1. Dynamically find and source the auth helper script
-# This looks in the parent directory of wherever this script is located
 source "$(dirname "$0")/../../auth-helper.sh"
 
-# If the auth helper failed, stop the script immediately
 if [ $? -ne 0 ]; then
     echo "Aborting database insertion due to authentication failure."
     exit 1
 fi
 
-# Ensure this exactly matches the table name deployed by Syndicate
 TABLE_NAME="dev-Feedback"
 
 echo "Adding feedbacks to $TABLE_NAME..."
@@ -27,12 +23,10 @@ add_feedback() {
     local IS_ANONYMOUS=$9
     local IS_MODERATED=${10}
 
-    # Generate current UTC timestamp using timezone-aware Python
     local CREATED_AT=$(python3 -c "from datetime import datetime, timezone; print(datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
 
-    echo "  -> Adding feedback $FEEDBACK_ID (Rating: $RATING, Type: $TYPE)..."
+    echo "  -> $FEEDBACK_ID | $LOCATION_ID | $TYPE | rating=$RATING..."
 
-    # 1. Build the core JSON payload with required fields
     local ITEM_JSON="
         \"feedbackId\": {\"S\": \"$FEEDBACK_ID\"},
         \"reservationId\": {\"S\": \"$RESERVATION_ID\"},
@@ -44,66 +38,77 @@ add_feedback() {
         \"createdAt\": {\"S\": \"$CREATED_AT\"}
     "
 
-    # 2. Conditionally append optional fields
-    # Only add firstName and lastName if the user is NOT anonymous
     if [ "$IS_ANONYMOUS" = "false" ] && [ -n "$FIRST_NAME" ] && [ -n "$LAST_NAME" ]; then
         ITEM_JSON="$ITEM_JSON, \"firstName\": {\"S\": \"$FIRST_NAME\"}, \"lastName\": {\"S\": \"$LAST_NAME\"}"
     fi
 
-    # Only add comment if it is not an empty string
     if [ -n "$COMMENT" ]; then
         ITEM_JSON="$ITEM_JSON, \"comment\": {\"S\": \"$COMMENT\"}"
     fi
 
-    # 3. Execute the AWS CLI command, wrapping the finalized string in brackets
     aws dynamodb put-item \
         --table-name "$TABLE_NAME" \
         --item "{$ITEM_JSON}" > /dev/null 2>&1
 
-    if [ $? -eq 0 ]; then
-        echo "     ✓ Success"
-    else
-        echo "     ! Failed to add $FEEDBACK_ID"
-    fi
+    [ $? -eq 0 ] && echo "     ✓ Success" || echo "     ! Failed to add $FEEDBACK_ID"
 }
-
-# ==========================================
-# Populate Test Data
-# ==========================================
 
 # Format: add_feedback <feedbackId> <reservationId> <locationId> <firstName> <lastName> <type> <rating> <comment> <isAnonymous> <isModerated>
 
-# 1. Standard verified user feedback (Great service)
-add_feedback "fb-001" "res-101" "loc-001" "John" "Doe" "SERVICE_QUALITY" "5" "The waiter was fantastic and very attentive!" false true
+echo "--- Location 1: 48 Rustaveli Avenue ---"
+add_feedback "fb-101" "res-101" "loc-001" "Alice"   "Johnson"  "SERVICE_QUALITY"    "5" "The waiter was fantastic and very attentive!"           false true
+add_feedback "fb-102" "res-102" "loc-001" ""        ""         "CUISINE_EXPERIENCE" "3" ""                                                        true  true
+add_feedback "fb-103" "res-103" "loc-001" "Bob"     "Smith"    "CUISINE_EXPERIENCE" "4" "The steak was good but slightly undercooked."            false true
+add_feedback "fb-104" "res-104" "loc-001" ""        ""         "SERVICE_QUALITY"    "2" "Waited 30 minutes just to get the menu."                 true  true
+add_feedback "fb-105" "res-105" "loc-001" "Carol"   "Williams" "CUISINE_EXPERIENCE" "5" "Absolutely flawless dishes. The chef is amazing!"        false true
+add_feedback "fb-106" "res-106" "loc-001" "David"   "Brown"    "SERVICE_QUALITY"    "4" "Friendly staff and cozy atmosphere."                     false true
+add_feedback "fb-107" "res-107" "loc-001" ""        ""         "CUISINE_EXPERIENCE" "5" "Best meal I have had in Tbilisi!"                        true  true
+add_feedback "fb-108" "res-101" "loc-001" "Emma"    "Jones"    "SERVICE_QUALITY"    "1" "Incredibly rude waiter, will not come back."             false false
 
-# 2. Anonymous feedback (No names, no comment, average food)
-add_feedback "fb-002" "res-102" "loc-001" "" "" "CUISINE_EXPERIENCE" "3" "" true true
+echo "--- Location 2: 14 Baratashvili Street ---"
+add_feedback "fb-201" "res-201" "loc-002" "Frank"   "Garcia"   "SERVICE_QUALITY"    "1" "The waiter was slow and impolite!"                       false false
+add_feedback "fb-202" "res-202" "loc-002" ""        ""         "CUISINE_EXPERIENCE" "5" "Best lava cake I have ever had!"                         true  true
+add_feedback "fb-203" "res-203" "loc-002" ""        ""         "SERVICE_QUALITY"    "5" "The host was incredibly welcoming and sweet."             true  true
+add_feedback "fb-204" "res-204" "loc-002" "Grace"   "Martinez" "CUISINE_EXPERIENCE" "1" "Pasta was salty and cold. Very disappointed."            false true
+add_feedback "fb-205" "res-205" "loc-002" "Henry"   "Davis"    "SERVICE_QUALITY"    "4" "Nice place, very clean tables and fast service."         false false
+add_feedback "fb-206" "res-206" "loc-002" ""        ""         "CUISINE_EXPERIENCE" "4" "Great variety on the menu, fresh ingredients."           true  true
+add_feedback "fb-207" "res-207" "loc-002" "Isabelle""Wilson"   "SERVICE_QUALITY"    "5" "Exceptional service from start to finish."               false true
+add_feedback "fb-208" "res-201" "loc-002" "James"   "Taylor"   "CUISINE_EXPERIENCE" "3" "Food was decent but nothing extraordinary."              false true
 
-# 3. Verified user, good food, slight issue
-add_feedback "fb-005" "res-105" "loc-001" "Michael" "Brown" "CUISINE_EXPERIENCE" "4" "The steak was good, but slightly undercooked." false true
+echo "--- Location 3: 9 Abashidze Street ---"
+add_feedback "fb-301" "res-301" "loc-003" "Kate"    "Anderson" "CUISINE_EXPERIENCE" "5" "The mtsvadi was perfectly seasoned, outstanding!"        false true
+add_feedback "fb-302" "res-302" "loc-003" ""        ""         "SERVICE_QUALITY"    "4" "Quick and professional service."                         true  true
+add_feedback "fb-303" "res-303" "loc-003" "Liam"    "Thomas"   "CUISINE_EXPERIENCE" "2" "The soup was lukewarm and lacked flavour."               false true
+add_feedback "fb-304" "res-304" "loc-003" ""        ""         "SERVICE_QUALITY"    "5" "Waiter remembered my allergy without me reminding him."  true  true
+add_feedback "fb-305" "res-305" "loc-003" "Mia"     "Jackson"  "CUISINE_EXPERIENCE" "4" "Lovely Georgian fusion dishes, will return."             false true
+add_feedback "fb-306" "res-306" "loc-003" "Noah"    "White"    "SERVICE_QUALITY"    "3" "Service was okay, nothing special."                      false true
+add_feedback "fb-307" "res-307" "loc-003" ""        ""         "CUISINE_EXPERIENCE" "5" "Every dish was a masterpiece. Highly recommend!"         true  true
+add_feedback "fb-308" "res-301" "loc-003" "Olivia"  "Harris"   "SERVICE_QUALITY"    "1" "Order was wrong twice and no apology given."             false false
 
-# 4. Anonymous feedback, bad service
-add_feedback "fb-006" "res-106" "loc-001" "" "" "SERVICE_QUALITY" "2" "Waited 30 minutes just to get the menu." true true
+echo "--- Location 4: 22 Chavchavadze Avenue ---"
+add_feedback "fb-401" "res-401" "loc-004" "Paul"    "Martin"   "CUISINE_EXPERIENCE" "5" "Duck breast was cooked to perfection!"                   false true
+add_feedback "fb-402" "res-402" "loc-004" ""        ""         "SERVICE_QUALITY"    "4" "Attentive staff and beautiful interior."                  true  true
+add_feedback "fb-403" "res-403" "loc-004" "Quinn"   "Thompson" "CUISINE_EXPERIENCE" "3" "Good food but portion sizes were too small."             false true
+add_feedback "fb-404" "res-404" "loc-004" "Rachel"  "Moore"    "SERVICE_QUALITY"    "5" "The manager personally checked on us. Wonderful!"        false true
+add_feedback "fb-405" "res-405" "loc-004" ""        ""         "CUISINE_EXPERIENCE" "4" "Fresh ingredients, creative presentation."                true  true
+add_feedback "fb-406" "res-406" "loc-004" "Sam"     "Lee"      "SERVICE_QUALITY"    "2" "Had to ask three times for the bill."                    false false
+add_feedback "fb-407" "res-401" "loc-004" ""        ""         "CUISINE_EXPERIENCE" "5" "Truffle pasta was divine, best in the city."             true  true
 
-# 5. Verified user, perfect food
-add_feedback "fb-007" "res-107" "loc-001" "Emily" "Davis" "CUISINE_EXPERIENCE" "5" "Absolutely flawless dishes. The chef is amazing!" false true
+echo "--- Location 5: 7 Kostava Street ---"
+add_feedback "fb-501" "res-501" "loc-005" "Tina"    "Clark"    "CUISINE_EXPERIENCE" "5" "Avocado toast was fresh and beautifully presented."      false true
+add_feedback "fb-502" "res-502" "loc-005" ""        ""         "SERVICE_QUALITY"    "4" "Smooth and pleasant dining experience."                   true  true
+add_feedback "fb-503" "res-503" "loc-005" "Uma"     "Lewis"    "CUISINE_EXPERIENCE" "2" "Fish and chips were greasy and overpriced."              false true
+add_feedback "fb-504" "res-504" "loc-005" "Alice"   "Johnson"  "SERVICE_QUALITY"    "5" "Staff went above and beyond for my birthday dinner."     false true
+add_feedback "fb-505" "res-505" "loc-005" ""        ""         "CUISINE_EXPERIENCE" "4" "Great coffee and pastries in the morning."                true  true
+add_feedback "fb-506" "res-501" "loc-005" "Bob"     "Smith"    "SERVICE_QUALITY"    "3" "Average service, took long to take our order."           false true
 
+echo "--- Location 6: 33 Pekini Avenue ---"
+add_feedback "fb-601" "res-601" "loc-006" "Carol"   "Williams" "CUISINE_EXPERIENCE" "5" "Khinkali were juicy and full of flavour, authentic!"     false true
+add_feedback "fb-602" "res-602" "loc-006" ""        ""         "SERVICE_QUALITY"    "5" "Warm Georgian hospitality at its finest."                 true  true
+add_feedback "fb-603" "res-603" "loc-006" "David"   "Brown"    "CUISINE_EXPERIENCE" "4" "Chakapuli was seasonal and tasted homemade."             false true
+add_feedback "fb-604" "res-604" "loc-006" "Emma"    "Jones"    "SERVICE_QUALITY"    "3" "Decent service but the wait was longer than expected."   false true
+add_feedback "fb-605" "res-605" "loc-006" ""        ""         "CUISINE_EXPERIENCE" "5" "Rose and pistachio tart was an incredible dessert!"      true  true
+add_feedback "fb-606" "res-606" "loc-006" "Frank"   "Garcia"   "SERVICE_QUALITY"    "4" "Staff were friendly and accommodating with our group."   false true
+add_feedback "fb-607" "res-601" "loc-006" ""        ""         "CUISINE_EXPERIENCE" "1" "Lobiani was dry and served cold. Very disappointing."    true  false
 
-# ==========================================
-# FEEDBACKS FOR LOCATION 2: loc-002
-# ==========================================
-
-# 6. Verified user, negative feedback, flagged by AI moderation (Pending review)
-add_feedback "fb-003" "res-103" "loc-002" "Jane" "Smith" "SERVICE_QUALITY" "1" "The waiter was so slow and impolite!" false false
-
-# 7. Anonymous glowing review for food
-add_feedback "fb-004" "res-104" "loc-002" "" "" "CUISINE_EXPERIENCE" "5" "Best lava cake I have ever had!" true true
-
-# 8. Anonymous feedback, perfect service
-add_feedback "fb-008" "res-108" "loc-002" "" "" "SERVICE_QUALITY" "5" "The host was incredibly welcoming and sweet." true true
-
-# 9. Verified user, terrible food experience
-add_feedback "fb-009" "res-109" "loc-002" "David" "Wilson" "CUISINE_EXPERIENCE" "1" "Pasta was salty and cold. Very disappointed." false true
-
-# 10. Verified user, good service, pending moderation
-add_feedback "fb-010" "res-110" "loc-002" "Sarah" "Taylor" "SERVICE_QUALITY" "4" "Nice place, very clean tables and fast service." false false
+echo "Done! Total: 47 feedbacks added."

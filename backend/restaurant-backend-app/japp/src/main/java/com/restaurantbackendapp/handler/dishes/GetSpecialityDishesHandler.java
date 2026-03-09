@@ -72,9 +72,11 @@ public class GetSpecialityDishesHandler implements RouteHandler {
 
             ScanRequest scanRequest = ScanRequest.builder()
                     .tableName(TABLE_PREFIX + "-MenuItems")
-                    .filterExpression("locationId = :locationId")
+                    .filterExpression("locationId = :locationId AND #special = :isSpecial")
+                    .expressionAttributeNames(Map.of("#special", "isSpecial"))
                     .expressionAttributeValues(Map.of(
-                            ":locationId", DynamoDbMapper.str(locationId)
+                            ":locationId", DynamoDbMapper.str(locationId),
+                            ":isSpecial", DynamoDbMapper.bool(true)
                     ))
                     .build();
 
@@ -103,16 +105,13 @@ public class GetSpecialityDishesHandler implements RouteHandler {
      */
     private boolean locationExists(String locationId, LambdaLogger logger) {
         try {
-            ScanRequest scanRequest = ScanRequest.builder()
-                    .tableName(TABLE_PREFIX + "-Locations")
-                    .filterExpression("locationId = :locationId")
-                    .expressionAttributeValues(Map.of(
-                            ":locationId", DynamoDbMapper.str(locationId)
-                    ))
-                    .build();
-
-            ScanResponse scanResponse = dynamoDB.scan(scanRequest);
-            return !scanResponse.items().isEmpty();
+            var result = dynamoDB.getItem(
+                    software.amazon.awssdk.services.dynamodb.model.GetItemRequest.builder()
+                            .tableName(TABLE_PREFIX + "-Locations")
+                            .key(Map.of("locationId", DynamoDbMapper.str(locationId)))
+                            .build()
+            );
+            return result.hasItem();
         } catch (Exception e) {
             logger.log("ERROR getting location: " + e.getClass().getName() + " - " + e.getMessage());
             return false;
