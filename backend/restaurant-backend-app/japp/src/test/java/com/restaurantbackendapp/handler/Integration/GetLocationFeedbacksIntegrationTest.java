@@ -43,6 +43,14 @@ class GetLocationFeedbacksIntegrationTest {
     private static final String TEST_LOCATION_ID_2 = "loc-002";
     private static final String FB_OTHER_LOCATION = "fb-other-loc";
 
+    // Test data IDs
+    private String feedbackId1;
+    private String feedbackId2;
+    private String feedbackId3;
+    private String feedbackId4;
+    private String feedbackId5;
+    private String feedbackId6;
+
     @BeforeAll
     static void setUp() {
         try {
@@ -93,6 +101,60 @@ class GetLocationFeedbacksIntegrationTest {
     static void tearDown() {
         dynamoDB.close();
         System.out.println("tearDown completed");
+    }
+
+    @BeforeEach
+    void insertTestData() {
+        try {
+            // Clean up any existing test data first
+            deleteAllTestFeedbacks();
+
+            // Insert CUISINE_EXPERIENCE feedbacks for TEST_LOCATION_ID
+            feedbackId1 = "fb-" + UUID.randomUUID().toString().substring(0, 8);
+            insertFeedback(feedbackId1, TEST_LOCATION_ID, 5, "Excellent cuisine!", "CUISINE_EXPERIENCE",
+                          "John Doe", "https://example.com/avatar1.jpg", false);
+
+            feedbackId2 = "fb-" + UUID.randomUUID().toString().substring(0, 8);
+            insertFeedback(feedbackId2, TEST_LOCATION_ID, 4, "Good quality food", "CUISINE_EXPERIENCE",
+                          "Jane Smith", "https://example.com/avatar2.jpg", false);
+
+            feedbackId3 = "fb-" + UUID.randomUUID().toString().substring(0, 8);
+            insertFeedback(feedbackId3, TEST_LOCATION_ID, 3, "Average taste", "CUISINE_EXPERIENCE",
+                          "Anonymous", "", true);
+
+            // Insert SERVICE_QUALITY feedbacks for TEST_LOCATION_ID
+            feedbackId4 = "fb-" + UUID.randomUUID().toString().substring(0, 8);
+            insertFeedback(feedbackId4, TEST_LOCATION_ID, 5, "Fast service", "SERVICE_QUALITY",
+                          "Bob Johnson", "https://example.com/avatar3.jpg", false);
+
+            feedbackId5 = "fb-" + UUID.randomUUID().toString().substring(0, 8);
+            insertFeedback(feedbackId5, TEST_LOCATION_ID, 4, "Polite staff", "SERVICE_QUALITY",
+                          "Alice Brown", "https://example.com/avatar4.jpg", false);
+
+            // Insert feedback for TEST_LOCATION_ID_2
+            feedbackId6 = "fb-" + UUID.randomUUID().toString().substring(0, 8);
+            insertFeedback(feedbackId6, TEST_LOCATION_ID_2, 5, "Best place ever", "CUISINE_EXPERIENCE",
+                          "Charlie Wilson", "https://example.com/avatar5.jpg", false);
+
+            System.out.println("Test data inserted successfully");
+            System.out.println("Inserted feedback IDs: " + feedbackId1 + ", " + feedbackId2 + ", " + feedbackId3 +
+                             ", " + feedbackId4 + ", " + feedbackId5 + ", " + feedbackId6);
+        } catch (Exception e) {
+            System.out.println("Failed to insert test data: " + e.getMessage());
+            e.printStackTrace();
+            fail("Failed to insert test data: " + e.getMessage());
+        }
+    }
+
+    @AfterEach
+    void cleanupTestData() {
+        try {
+            deleteAllTestFeedbacks();
+            System.out.println("Test data cleaned up successfully");
+        } catch (Exception e) {
+            System.out.println("Failed to cleanup test data: " + e.getMessage());
+            e.printStackTrace();
+        }
     }
 
     // ===== HAPPY PATH: FILTERING BY TYPE =====
@@ -169,8 +231,11 @@ class GetLocationFeedbacksIntegrationTest {
         assertNotNull(responseBody);
         assertEquals(1, responseBody.numberOfElements());
         assertEquals(1, responseBody.totalElements());
-        assertEquals(FB_OTHER_LOCATION.substring(0, FB_OTHER_LOCATION.indexOf("-", 3)),
-                     responseBody.content().get(0).id().substring(0, responseBody.content().get(0).id().indexOf("-", 3)));
+
+        // Verify the feedback is for the correct location (TEST_LOCATION_ID_2)
+        var feedback = responseBody.content().get(0);
+        assertEquals(feedbackId6, feedback.id());
+        assertEquals("CUISINE_EXPERIENCE", feedback.type());
 
         System.out.println("Test passed: Correctly filtered by location ID");
     }
@@ -442,6 +507,88 @@ class GetLocationFeedbacksIntegrationTest {
             e.printStackTrace();
             fail("Failed to parse response: " + e.getMessage());
             return null;
+        }
+    }
+
+    // ===== HELPER METHODS FOR TEST DATA MANAGEMENT =====
+
+    private void insertFeedback(String feedbackId, String locationId, int rating, String comment,
+                               String type, String firstName, String avatarUrl, boolean isAnonymous) {
+        try {
+            Map<String, AttributeValue> item = new HashMap<>();
+            item.put("feedbackId", AttributeValue.builder().s(feedbackId).build());
+            item.put("locationId", AttributeValue.builder().s(locationId).build());
+            item.put("rating", AttributeValue.builder().n(String.valueOf(rating)).build());
+            item.put("comment", AttributeValue.builder().s(comment).build());
+            item.put("type", AttributeValue.builder().s(type).build());
+            item.put("createdAt", AttributeValue.builder().s(System.currentTimeMillis() + "").build());
+            item.put("firstName", AttributeValue.builder().s(firstName).build());
+            item.put("avatarUrl", AttributeValue.builder().s(avatarUrl).build());
+            item.put("isAnonymous", AttributeValue.builder().bool(isAnonymous).build());
+
+            PutItemRequest putItemRequest = PutItemRequest.builder()
+                    .tableName(tablePrefix + "-Feedback")
+                    .item(item)
+                    .build();
+
+            dynamoDB.putItem(putItemRequest);
+        } catch (Exception e) {
+            System.out.println("Failed to insert feedback: " + e.getMessage());
+            throw new RuntimeException(e);
+        }
+    }
+
+    private void deleteFeedback(String feedbackId) {
+        try {
+            DeleteItemRequest deleteItemRequest = DeleteItemRequest.builder()
+                    .tableName(tablePrefix + "-Feedback")
+                    .key(Map.of("feedbackId", AttributeValue.builder().s(feedbackId).build()))
+                    .build();
+
+            dynamoDB.deleteItem(deleteItemRequest);
+        } catch (Exception e) {
+            System.out.println("Failed to delete feedback: " + e.getMessage());
+            throw new RuntimeException(e);
+        }
+    }
+
+    private void deleteAllTestFeedbacks() {
+        try {
+            // Delete by feedbackId if they exist
+            if (feedbackId1 != null) deleteFeedback(feedbackId1);
+            if (feedbackId2 != null) deleteFeedback(feedbackId2);
+            if (feedbackId3 != null) deleteFeedback(feedbackId3);
+            if (feedbackId4 != null) deleteFeedback(feedbackId4);
+            if (feedbackId5 != null) deleteFeedback(feedbackId5);
+            if (feedbackId6 != null) deleteFeedback(feedbackId6);
+
+            // Also scan and delete any leftover feedbacks from previous test runs
+            deleteFeedbacksByLocationId(TEST_LOCATION_ID);
+            deleteFeedbacksByLocationId(TEST_LOCATION_ID_2);
+        } catch (Exception e) {
+            System.out.println("Warning: Failed to delete all test feedbacks: " + e.getMessage());
+        }
+    }
+
+    private void deleteFeedbacksByLocationId(String locationId) {
+        try {
+            // Query all feedbacks for this location
+            QueryRequest queryRequest = QueryRequest.builder()
+                    .tableName(tablePrefix + "-Feedback")
+                    .indexName("locationId-index")
+                    .keyConditionExpression("locationId = :locId")
+                    .expressionAttributeValues(Map.of(
+                            ":locId", AttributeValue.builder().s(locationId).build()
+                    ))
+                    .build();
+
+            // Delete each feedback
+            for (var item : dynamoDB.queryPaginator(queryRequest).items()) {
+                String feedbackId = item.get("feedbackId").s();
+                deleteFeedback(feedbackId);
+            }
+        } catch (Exception e) {
+            System.out.println("Warning: Failed to delete feedbacks by locationId: " + e.getMessage());
         }
     }
 }
