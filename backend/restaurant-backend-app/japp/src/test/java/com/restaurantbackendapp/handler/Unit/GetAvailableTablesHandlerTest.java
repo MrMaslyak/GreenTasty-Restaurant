@@ -291,8 +291,13 @@ public class GetAvailableTablesHandlerTest {
                         createTableItem("table-3", "loc-1", 4)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build());
+        // Reservation within the one-month range (2 weeks from today)
+        LocalDateTime reservationStart = LocalDate.now().plusWeeks(2).atTime(12, 0);
+        LocalDateTime reservationEnd = reservationStart.plusMinutes(TIME_TO_EAT_MIN);
+        String startStr = reservationStart.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        String endStr = reservationEnd.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
-                createReservationItem("table-1", "2026-03-10T12:00:00Z", "2026-03-10T13:30:00Z", "Active")
+                createReservationItem("table-1", startStr, endStr, "Active")
         )).build());
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
@@ -322,11 +327,11 @@ public class GetAvailableTablesHandlerTest {
                         createTableItem("table-1", "loc-1", 4)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build());
-        // Reservation is on beyond one month, so table-1 should be available
-        LocalDateTime reservationStart = LocalDate.now().plusMonths(2).atStartOfDay().plusHours(10);
+        // Reservation is beyond one month, table-1 should be available
+        LocalDateTime reservationStart = LocalDate.now().plusMonths(2).atTime(10, 0);
         LocalDateTime reservationEnd = reservationStart.plusMinutes(TIME_TO_EAT_MIN);
-        String startStr = reservationStart.format(DateTimeFormatter.ISO_LOCAL_DATE);
-        String endStr = reservationEnd.format(DateTimeFormatter.ISO_LOCAL_DATE);
+        String startStr = reservationStart.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        String endStr = reservationEnd.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
                 createReservationItem("table-1", startStr, endStr, "Active")
         )).build());
@@ -357,9 +362,13 @@ public class GetAvailableTablesHandlerTest {
                         createTableItem("table-1", "loc-1", 4)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build());
-        // No overlap
+        // Reservation within one-month range but at a different time (no overlap with 12:00)
+        LocalDateTime reservationStart = LocalDate.now().plusWeeks(1).atTime(14, 0);
+        LocalDateTime reservationEnd = reservationStart.plusMinutes(TIME_TO_EAT_MIN);
+        String startStr = reservationStart.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        String endStr = reservationEnd.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
-                createReservationItem("table-1", "2026-03-10T14:00:00Z", "2026-03-10T15:30:00Z", "Active")
+                createReservationItem("table-1", startStr, endStr, "Active")
         )).build());
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
