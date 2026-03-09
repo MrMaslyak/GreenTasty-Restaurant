@@ -16,6 +16,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
@@ -47,7 +49,7 @@ public class CreateReservationHandlerTest {
     private static final String TABLE_ID = "table-1";
     private static final String LOCATION_ID = "loc-1";
     private static final String TABLE_NUMBER = "5";
-    private static final String RESERVATION_DATE = "2026-01-01";
+    private static final String RESERVATION_DATE = LocalDate.now().plusDays(7).format(DateTimeFormatter.ISO_LOCAL_DATE);
     private static final String RESERVATION_TIME_FROM = "12:00";
     private static final String RESERVATION_TIME_TO = "13:30";
 
@@ -429,8 +431,9 @@ public class CreateReservationHandlerTest {
     @Test
     void shouldNotCheckConflictsForDifferentDate() throws Exception {
         // Arrange: Existing reservation on different date
-        String existingStartTime = "2099-01-02T12:00:00Z"; // Different date
-        String existingEndTime = "2099-01-02T13:30:00Z";
+        String futureDate = LocalDate.now().plusMonths(6).format(DateTimeFormatter.ISO_LOCAL_DATE);
+        String existingStartTime = futureDate + "T12:00:00Z";
+        String existingEndTime = futureDate + "T13:30:00Z";
 
         ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
 
