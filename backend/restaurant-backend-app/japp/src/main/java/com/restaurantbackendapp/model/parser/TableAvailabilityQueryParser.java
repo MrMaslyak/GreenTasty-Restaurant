@@ -70,6 +70,6 @@ public class TableAvailabilityQueryParser {
     }
 
     private static boolean isOutsideWorkingHours(int hour, int openingHour, int closingHour) {
-        return hour <= openingHour || hour >= closingHour;
+        return hour < openingHour || hour >= closingHour;
     }
 }
