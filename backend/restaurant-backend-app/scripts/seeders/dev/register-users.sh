@@ -9,7 +9,7 @@ if [ $? -ne 0 ]; then
     exit 1
 fi
 
-API_URL="https://h405osp6uj.execute-api.eu-north-1.amazonaws.com/dev/auth/sign-up"
+API_URL="https://lmqizt3609.execute-api.eu-north-1.amazonaws.com/dev/auth/sign-up"
 REGION="eu-north-1"
 POOL_NAME="tm5-user-pool"
 
