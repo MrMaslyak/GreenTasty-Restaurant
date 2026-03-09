@@ -9,6 +9,7 @@ import com.restaurantbackendapp.mapper.DishResponseMapper;
 import com.restaurantbackendapp.model.response.DishResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
+import com.restaurantbackendapp.util.S3Service;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
@@ -24,6 +25,7 @@ public class GetPopularDishesHandler implements RouteHandler {
     private final ObjectMapper objectMapper;
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
+    private final S3Service s3Service;
 
     // Initial header setup for CORS
     private final Map<String, String> HEADERS = Map.of(
@@ -38,10 +40,12 @@ public class GetPopularDishesHandler implements RouteHandler {
     public GetPopularDishesHandler(
             ObjectMapper objectMapper,
             DynamoDbClient dynamoDB,
-            @TablePrefix String tablePrefix) {
+            @TablePrefix String tablePrefix,
+            S3Service s3Service) {
         this.objectMapper = objectMapper;
         this.dynamoDB = dynamoDB;
         TABLE_PREFIX = tablePrefix;
+        this.s3Service = s3Service;
     }
 
     @Override
@@ -79,7 +83,7 @@ public class GetPopularDishesHandler implements RouteHandler {
                         return Integer.compare(cb, ca); // descending
                     })
                     .limit(4)
-                    .map(DishResponseMapper::fromAttributeValue)
+                    .map(item -> DishResponseMapper.fromAttributeValue(item, s3Service))
                     .toList();
 
             return createSimpleResponse(200, dishes, objectMapper, HEADERS);

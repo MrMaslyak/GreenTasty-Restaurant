@@ -1,21 +1,34 @@
 package com.restaurantbackendapp.mapper;
 
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
+import com.restaurantbackendapp.util.S3Service;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 
 @DisplayName("FeedbackResponseMapper Tests")
+@ExtendWith(MockitoExtension.class)
 public class FeedbackResponseMapperTest {
+
+    @Mock
+    private S3Service s3Service;
 
     @Test
     @DisplayName("Should map DynamoDB item with all attributes to FeedbackByLocationResponse")
     void testMapCompleteItem() {
+
+        when(s3Service.generateSignedUrl(any())).thenReturn("https://example.com/avatar.jpg");
+
         // Arrange
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("feedbackId", AttributeValue.builder().s("fb123").build());
@@ -28,7 +41,7 @@ public class FeedbackResponseMapperTest {
         item.put("isAnonymous", AttributeValue.builder().bool(false).build());
 
         // Act
-        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item);
+        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item, s3Service);
 
         // Assert
         assertEquals("fb123", response.id());
@@ -54,7 +67,7 @@ public class FeedbackResponseMapperTest {
         // firstName and avatarUrl are not included for anonymous
 
         // Act
-        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item);
+        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item, s3Service);
 
         // Assert
         assertEquals("fb456", response.id());
@@ -78,7 +91,7 @@ public class FeedbackResponseMapperTest {
         item.put("isAnonymous", AttributeValue.builder().bool(false).build());
 
         // Act
-        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item);
+        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item, s3Service);
 
         // Assert
         assertEquals(0, response.rate()); // Default value
@@ -98,7 +111,7 @@ public class FeedbackResponseMapperTest {
         item.put("isAnonymous", AttributeValue.builder().bool(false).build());
 
         // Act
-        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item);
+        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item, s3Service);
 
         // Assert
         assertEquals("", response.comment()); // Default empty string
@@ -118,7 +131,7 @@ public class FeedbackResponseMapperTest {
         // firstName is missing
 
         // Act
-        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item);
+        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item, s3Service);
 
         // Assert
         assertEquals("", response.userName()); // Default empty string when missing
@@ -127,6 +140,8 @@ public class FeedbackResponseMapperTest {
     @Test
     @DisplayName("Should handle missing avatarUrl attribute")
     void testMapMissingAvatarUrl() {
+
+        when(s3Service.generateSignedUrl(any())).thenReturn("");
         // Arrange
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("feedbackId", AttributeValue.builder().s("fb222").build());
@@ -139,7 +154,7 @@ public class FeedbackResponseMapperTest {
         // avatarUrl is missing
 
         // Act
-        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item);
+        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item, s3Service);
 
         // Assert
         assertEquals("", response.userAvatarUrl()); // Default empty string when missing
@@ -160,7 +175,7 @@ public class FeedbackResponseMapperTest {
         item.put("isAnonymous", AttributeValue.builder().bool(false).build());
 
         // Act
-        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item);
+        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item, s3Service);
 
         // Assert
         assertEquals(0, response.rate()); // Should default to 0
@@ -181,7 +196,7 @@ public class FeedbackResponseMapperTest {
         item.put("isAnonymous", AttributeValue.builder().bool(null).build()); // Null bool
 
         // Act
-        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item);
+        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item, s3Service);
 
         // Assert
         // Should treat as false (not anonymous), use firstName
@@ -203,7 +218,7 @@ public class FeedbackResponseMapperTest {
         // isAnonymous is completely missing
 
         // Act
-        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item);
+        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item, s3Service);
 
         // Assert
         assertEquals("Emma Brown", response.userName()); // Should use firstName
@@ -212,12 +227,15 @@ public class FeedbackResponseMapperTest {
     @Test
     @DisplayName("Should handle all missing optional attributes")
     void testMapMinimalItem() {
+
+        when(s3Service.generateSignedUrl(any())).thenReturn("");
+
         // Arrange
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("feedbackId", AttributeValue.builder().s("fb666").build());
 
         // Act
-        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item);
+        FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item, s3Service);
 
         // Assert
         assertEquals("fb666", response.id());
@@ -248,7 +266,7 @@ public class FeedbackResponseMapperTest {
             item.put("isAnonymous", AttributeValue.builder().bool(false).build());
 
             // Act
-            FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item);
+            FeedbackByLocationResponse response = FeedbackResponseMapper.fromDynamoItem(item, s3Service);
 
             // Assert
             assertEquals(expectedRating, response.rate());

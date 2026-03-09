@@ -12,7 +12,7 @@ public class LocationResponseMapper {
     private LocationResponseMapper() {
     }
 
-    public static LocationResponse fromAttributeValue(Map<String, AttributeValue> item) {
+    public static LocationResponse fromAttributeValue(Map<String, AttributeValue> item, S3Service s3Service) {
         String id = DynamoDbAttributeHelper.getStringOrEmpty(item, "locationId");
         String address = DynamoDbAttributeHelper.getStringOrEmpty(item, "address");
         String description = DynamoDbAttributeHelper.getStringOrEmpty(item, "description");
@@ -20,7 +20,7 @@ public class LocationResponseMapper {
         Integer totalCapacity = DynamoDbAttributeHelper.getIntegerOrNull(item, "totalCapacity");
         Double averageOccupancy = DynamoDbAttributeHelper.getDoubleOrNull(item, "averageOccupancy");
 
-        String imageUrl = S3Service.generateSignedUrl(DynamoDbAttributeHelper.getStringOrEmpty(item, "imageUrl"));
+        String imageUrl = s3Service.generateSignedUrl(DynamoDbAttributeHelper.getStringOrEmpty(item, "imageUrl"));
 
         Double rating = DynamoDbAttributeHelper.getDoubleOrNull(item, "rating");
 

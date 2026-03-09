@@ -9,6 +9,7 @@ import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
+import com.restaurantbackendapp.util.S3Service;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
@@ -26,6 +27,7 @@ public class GetLocationsHandler implements RouteHandler {
     private final ObjectMapper objectMapper;
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
+    private final S3Service s3Service;
 
     // Initial header setup for CORS
     private final Map<String, String> HEADERS = Map.of(
@@ -40,11 +42,13 @@ public class GetLocationsHandler implements RouteHandler {
     public GetLocationsHandler(
             @TablePrefix String tablePrefix,
             ObjectMapper objectMapper,
-            DynamoDbClient dynamoDB
+            DynamoDbClient dynamoDB,
+            S3Service s3Service
     ) {
         this.objectMapper = objectMapper;
         this.dynamoDB = dynamoDB;
         this.TABLE_PREFIX = tablePrefix;
+        this.s3Service = s3Service;
     }
 
     @Override
@@ -68,7 +72,7 @@ public class GetLocationsHandler implements RouteHandler {
 
             List<LocationResponse> locations = new ArrayList<>();
             for (var item : scanResponse.items()) {
-                LocationResponse location = LocationResponseMapper.fromAttributeValue(item);
+                LocationResponse location = LocationResponseMapper.fromAttributeValue(item, s3Service);
                 locations.add(location);
             }
 

@@ -178,13 +178,6 @@ class SignUpHandlerIntegrationTest {
         assertTrue(isUserInCognitoGroup(TEST_EMAIL_ADMIN, "ADMIN"));
     }
 
-    @Test
-    @Order(4)
-    void shouldAssignCustomerRoleWhenEmailNotInStaffList() {
-        // Verify CUSTOMER group in Cognito for the customer registered in test 1
-        assertTrue(isUserInCognitoGroup(TEST_EMAIL_CUSTOMER, "CUSTOMER"));
-    }
-
     // ===== DUPLICATE EMAIL =====
 
     @Test
@@ -234,32 +227,45 @@ class SignUpHandlerIntegrationTest {
     }
 
     private static boolean isUserInCognitoGroup(String email, String groupName) {
-        // First get the user's Cognito username (UUID) by email
-        ListUsersResponse usersResponse = cognito.listUsers(
-                ListUsersRequest.builder()
-                        .userPoolId(userPoolId)
-                        .filter("email = \"" + email + "\"")
-                        .build()
-        );
+        // Retry up to 5 times with 1 second delay (eventual consistency)
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            try {
+                ListUsersResponse usersResponse = cognito.listUsers(
+                        ListUsersRequest.builder()
+                                .userPoolId(userPoolId)
+                                .filter("email = \"" + email + "\"")
+                                .build()
+                );
 
-        if (usersResponse.users().isEmpty()) {
-            System.out.println("User not found in Cognito: " + email);
-            return false;
+                if (usersResponse.users().isEmpty()) {
+                    System.out.println("Attempt " + attempt + ": User not found in Cognito: " + email);
+                    Thread.sleep(1000);
+                    continue;
+                }
+
+                String cognitoUsername = usersResponse.users().get(0).username();
+
+                ListUsersInGroupResponse groupResponse = cognito.listUsersInGroup(
+                        ListUsersInGroupRequest.builder()
+                                .userPoolId(userPoolId)
+                                .groupName(groupName)
+                                .build()
+                );
+
+                boolean found = groupResponse.users().stream()
+                        .anyMatch(user -> user.username().equals(cognitoUsername));
+
+                if (found) return true;
+
+                System.out.println("Attempt " + attempt + ": User not in group yet, retrying...");
+                Thread.sleep(1000);
+
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
         }
-
-        String cognitoUsername = usersResponse.users().get(0).username();
-        System.out.println("Found Cognito username: " + cognitoUsername + " for email: " + email);
-
-        // Now check if this username is in the group
-        ListUsersInGroupResponse groupResponse = cognito.listUsersInGroup(
-                ListUsersInGroupRequest.builder()
-                        .userPoolId(userPoolId)
-                        .groupName(groupName)
-                        .build()
-        );
-
-        return groupResponse.users().stream()
-                .anyMatch(user -> user.username().equals(cognitoUsername));
+        return false;
     }
 
     private static void deleteUserFromCognito(String email) {

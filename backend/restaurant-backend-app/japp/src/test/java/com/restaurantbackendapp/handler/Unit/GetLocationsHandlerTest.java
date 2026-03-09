@@ -8,6 +8,7 @@ import com.fasterxml.jackson.core.JacksonException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.locations.GetLocationsHandler;
 import com.restaurantbackendapp.model.response.LocationResponse;
+import com.restaurantbackendapp.util.S3Service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -40,6 +41,9 @@ public class GetLocationsHandlerTest {
     @Mock
     private LambdaLogger logger;
 
+    @Mock
+    private S3Service s3Service;
+
     private GetLocationsHandler handler;
     private ObjectMapper objectMapper;
 
@@ -48,9 +52,10 @@ public class GetLocationsHandlerTest {
     @BeforeEach
     void setUp() {
         lenient().when(context.getLogger()).thenReturn(logger);
+        lenient().when(s3Service.generateSignedUrl(any())).thenReturn("http://mocked-url/image.jpg");
 
         objectMapper = new ObjectMapper();
-        handler = new GetLocationsHandler(TABLE_PREFIX, objectMapper, dynamoDB);
+        handler = new GetLocationsHandler(TABLE_PREFIX, objectMapper, dynamoDB, s3Service);
     }
 
     private static Map<String, AttributeValue> createLocationItem(
@@ -133,7 +138,7 @@ public class GetLocationsHandlerTest {
         assertTrue(body.contains("\"description\":\"Test description\""));
         assertTrue(body.contains("\"totalCapacity\":50"));
         assertTrue(body.contains("\"averageOccupancy\":75.5"));
-        assertTrue(body.contains("\"imageUrl\":\"http://image.jpg\""));
+        assertTrue(body.contains("\"imageUrl\":\"http://mocked-url/image.jpg\""));
         assertTrue(body.contains("\"rating\":4.5"));
     }
 

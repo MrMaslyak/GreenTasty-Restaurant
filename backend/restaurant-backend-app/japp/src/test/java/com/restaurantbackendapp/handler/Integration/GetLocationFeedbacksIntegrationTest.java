@@ -8,12 +8,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
+import com.restaurantbackendapp.util.S3Service;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -31,22 +33,15 @@ class GetLocationFeedbacksIntegrationTest {
     // AWS Config
     private static String tablePrefix;
 
-    // Test data constants
-    private static final String TEST_LOCATION_ID = "loc-" + UUID.randomUUID().toString().substring(0, 8);
-    private static final String TEST_LOCATION_ID_2 = "loc-" + UUID.randomUUID().toString().substring(0, 8);
-
-    // Test feedback IDs
-    private static final String FB_CUISINE_1 = "fb-cuisine-1-" + UUID.randomUUID().toString().substring(0, 8);
-    private static final String FB_CUISINE_2 = "fb-cuisine-2-" + UUID.randomUUID().toString().substring(0, 8);
-    private static final String FB_CUISINE_3 = "fb-cuisine-3-" + UUID.randomUUID().toString().substring(0, 8);
-    private static final String FB_SERVICE_1 = "fb-service-1-" + UUID.randomUUID().toString().substring(0, 8);
-    private static final String FB_SERVICE_2 = "fb-service-2-" + UUID.randomUUID().toString().substring(0, 8);
-    private static final String FB_OTHER_LOCATION = "fb-other-loc-" + UUID.randomUUID().toString().substring(0, 8);
-
     private static DynamoDbClient dynamoDB;
     private static GetLocationFeedbacksHandler handler;
     private static Context context;
     private static ObjectMapper objectMapper;
+    private static S3Service s3Service;
+
+    private static final String TEST_LOCATION_ID = "loc-001";
+    private static final String TEST_LOCATION_ID_2 = "loc-002";
+    private static final String FB_OTHER_LOCATION = "fb-other-loc";
 
     @BeforeAll
     static void setUp() {
@@ -71,7 +66,13 @@ class GetLocationFeedbacksIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            handler = new GetLocationFeedbacksHandler(tablePrefix, objectMapper, dynamoDB);
+            s3Service = new S3Service(
+                    S3Presigner.builder()
+                            .region(region)
+                            .credentialsProvider(credentialsProvider)
+                            .build(),
+                    dotenv.get("S3_BUCKET_IMAGE_NAME", "tm5-team-5-images-bucket-dev"));
+            handler = new GetLocationFeedbacksHandler(tablePrefix, objectMapper, dynamoDB, s3Service);
 
             // Mock Lambda Context and Logger
             context = mock(Context.class);
@@ -80,50 +81,11 @@ class GetLocationFeedbacksIntegrationTest {
 
             System.out.println("setUp completed successfully");
             System.out.println("Using TABLE_PREFIX: " + tablePrefix);
-            System.out.println("Using TEST_LOCATION_ID: " + TEST_LOCATION_ID);
 
         } catch (Exception e) {
             System.out.println("setUp FAILED: " + e.getClass().getName() + " - " + e.getMessage());
             e.printStackTrace();
             fail("setUp FAILED: " + e.getMessage());
-        }
-    }
-
-    @BeforeEach
-    void insertTestData() {
-        try {
-            // Insert CUISINE_EXPERIENCE feedbacks for TEST_LOCATION_ID
-            insertFeedback(FB_CUISINE_1, TEST_LOCATION_ID, 5, "Excellent cuisine, loved every bite!", "CUISINE_EXPERIENCE", "John", "john-avatar.jpg", false);
-            insertFeedback(FB_CUISINE_2, TEST_LOCATION_ID, 4, "Good food, nice flavors", "CUISINE_EXPERIENCE", "Jane", "jane-avatar.jpg", false);
-            insertFeedback(FB_CUISINE_3, TEST_LOCATION_ID, 3, "Average food, nothing special", "CUISINE_EXPERIENCE", "Anonymous", "", true);
-
-            // Insert SERVICE_QUALITY feedbacks for TEST_LOCATION_ID
-            insertFeedback(FB_SERVICE_1, TEST_LOCATION_ID, 5, "Very fast service, staff was helpful", "SERVICE_QUALITY", "Mike", "mike-avatar.jpg", false);
-            insertFeedback(FB_SERVICE_2, TEST_LOCATION_ID, 2, "Slow service, waited too long", "SERVICE_QUALITY", "Sarah", "sarah-avatar.jpg", false);
-
-            // Insert feedback for different location
-            insertFeedback(FB_OTHER_LOCATION, TEST_LOCATION_ID_2, 5, "Great experience here", "CUISINE_EXPERIENCE", "Bob", "bob-avatar.jpg", false);
-
-            System.out.println("Test data inserted successfully");
-        } catch (Exception e) {
-            System.out.println("insertTestData FAILED: " + e.getClass().getName() + " - " + e.getMessage());
-            e.printStackTrace();
-            fail("insertTestData FAILED: " + e.getMessage());
-        }
-    }
-
-    @AfterEach
-    void cleanupTestData() {
-        try {
-            deleteFeedback(FB_CUISINE_1);
-            deleteFeedback(FB_CUISINE_2);
-            deleteFeedback(FB_CUISINE_3);
-            deleteFeedback(FB_SERVICE_1);
-            deleteFeedback(FB_SERVICE_2);
-            deleteFeedback(FB_OTHER_LOCATION);
-            System.out.println("Test data cleaned up successfully");
-        } catch (Exception e) {
-            System.out.println("cleanupTestData FAILED: " + e.getClass().getName() + " - " + e.getMessage());
         }
     }
 
@@ -140,7 +102,7 @@ class GetLocationFeedbacksIntegrationTest {
     @DisplayName("Should return feedbacks for location with type=CUISINE_EXPERIENCE")
     void shouldReturnCuisineExperienceFeedbacks() {
         // Arrange
-        APIGatewayProxyRequestEvent request = buildRequest(TEST_LOCATION_ID, "CUISINE_EXPERIENCE", 0, 20);
+        APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
 
         // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
@@ -167,7 +129,7 @@ class GetLocationFeedbacksIntegrationTest {
     @DisplayName("Should return feedbacks for location with type=SERVICE_QUALITY")
     void shouldReturnServiceQualityFeedbacks() {
         // Arrange
-        APIGatewayProxyRequestEvent request = buildRequest(TEST_LOCATION_ID, "SERVICE_QUALITY", 0, 20);
+        APIGatewayProxyRequestEvent request = buildRequest("SERVICE_QUALITY", 0, 20);
 
         // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
@@ -195,7 +157,7 @@ class GetLocationFeedbacksIntegrationTest {
     @DisplayName("Should correctly filter feedbacks by locationId")
     void shouldFilterByLocationId() {
         // Arrange
-        APIGatewayProxyRequestEvent request = buildRequest(TEST_LOCATION_ID_2, "CUISINE_EXPERIENCE", 0, 20);
+        APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
 
         // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID_2));
@@ -220,7 +182,7 @@ class GetLocationFeedbacksIntegrationTest {
     @DisplayName("Should correctly apply pagination with page and size parameters")
     void shouldApplyPagination() {
         // Arrange
-        APIGatewayProxyRequestEvent request = buildRequest(TEST_LOCATION_ID, "CUISINE_EXPERIENCE", 1, 2);
+        APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 1, 2);
 
         // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
@@ -245,7 +207,7 @@ class GetLocationFeedbacksIntegrationTest {
     @DisplayName("Should return empty result when page is beyond available data")
     void shouldReturnEmptyResultForOutOfRangePage() {
         // Arrange
-        APIGatewayProxyRequestEvent request = buildRequest(TEST_LOCATION_ID, "CUISINE_EXPERIENCE", 10, 20);
+        APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 10, 20);
 
         // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
@@ -269,7 +231,7 @@ class GetLocationFeedbacksIntegrationTest {
     @DisplayName("Should correctly apply sorting by rating descending")
     void shouldSortByRatingDescending() {
         // Arrange
-        APIGatewayProxyRequestEvent request = buildRequest(TEST_LOCATION_ID, "CUISINE_EXPERIENCE", 0, 20);
+        APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
         request.setMultiValueQueryStringParameters(Map.of("sort", java.util.List.of("rate,desc")));
 
         // Act
@@ -295,7 +257,7 @@ class GetLocationFeedbacksIntegrationTest {
     @DisplayName("Should support multi-level sorting")
     void shouldSupportMultiLevelSorting() {
         // Arrange - request with multi-level sorting
-        APIGatewayProxyRequestEvent request = buildRequest(TEST_LOCATION_ID, "SERVICE_QUALITY", 0, 20);
+        APIGatewayProxyRequestEvent request = buildRequest("SERVICE_QUALITY", 0, 20);
         request.setMultiValueQueryStringParameters(Map.of("sort", java.util.List.of("rate,desc", "date,asc")));
 
         // Act
@@ -326,7 +288,7 @@ class GetLocationFeedbacksIntegrationTest {
     void shouldReturnEmptyResultWhenNoFeedbacksExist() {
         // Arrange
         String nonExistentLocation = "loc-nonexistent-" + UUID.randomUUID().toString().substring(0, 8);
-        APIGatewayProxyRequestEvent request = buildRequest(nonExistentLocation, "CUISINE_EXPERIENCE", 0, 20);
+        APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
 
         // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", nonExistentLocation));
@@ -368,7 +330,7 @@ class GetLocationFeedbacksIntegrationTest {
     @DisplayName("Should return HTTP 400 when type query parameter is invalid")
     void shouldReturn400WhenTypeInvalid() {
         // Arrange
-        APIGatewayProxyRequestEvent request = buildRequest(TEST_LOCATION_ID, "INVALID_TYPE", 0, 20);
+        APIGatewayProxyRequestEvent request = buildRequest("INVALID_TYPE", 0, 20);
 
         // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
@@ -387,7 +349,7 @@ class GetLocationFeedbacksIntegrationTest {
     @DisplayName("Should include correct CORS headers in the response")
     void shouldIncludeCorsHeaders() {
         // Arrange
-        APIGatewayProxyRequestEvent request = buildRequest(TEST_LOCATION_ID, "CUISINE_EXPERIENCE", 0, 20);
+        APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
 
         // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
@@ -407,7 +369,7 @@ class GetLocationFeedbacksIntegrationTest {
     @DisplayName("Should correctly map all feedback attributes")
     void shouldCorrectlyMapFeedbackAttributes() {
         // Arrange
-        APIGatewayProxyRequestEvent request = buildRequest(TEST_LOCATION_ID, "CUISINE_EXPERIENCE", 0, 20);
+        APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
 
         // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
@@ -438,7 +400,7 @@ class GetLocationFeedbacksIntegrationTest {
     @DisplayName("Should handle anonymous feedbacks correctly")
     void shouldHandleAnonymousFeedbacks() {
         // Arrange
-        APIGatewayProxyRequestEvent request = buildRequest(TEST_LOCATION_ID, "CUISINE_EXPERIENCE", 0, 20);
+        APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
 
         // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
@@ -462,46 +424,7 @@ class GetLocationFeedbacksIntegrationTest {
         System.out.println("Test passed: Anonymous feedbacks handled correctly");
     }
 
-    // ===== HELPER METHODS =====
-
-    private void insertFeedback(String feedbackId, String locationId, int rating, String comment,
-                                String type, String firstName, String avatarUrl, boolean isAnonymous) {
-        Map<String, AttributeValue> item = new HashMap<>();
-        item.put("feedbackId", AttributeValue.builder().s(feedbackId).build());
-        item.put("locationId", AttributeValue.builder().s(locationId).build());
-        item.put("rating", AttributeValue.builder().n(String.valueOf(rating)).build());
-        item.put("comment", AttributeValue.builder().s(comment).build());
-        item.put("createdAt", AttributeValue.builder().s("2026-03-07T10:00:00Z").build());
-        item.put("type", AttributeValue.builder().s(type).build());
-        item.put("isAnonymous", AttributeValue.builder().bool(isAnonymous).build());
-
-        if (!isAnonymous) {
-            item.put("firstName", AttributeValue.builder().s(firstName).build());
-            item.put("avatarUrl", AttributeValue.builder().s(avatarUrl).build());
-        }
-
-        dynamoDB.putItem(
-                PutItemRequest.builder()
-                        .tableName(tablePrefix + "-Feedback")
-                        .item(item)
-                        .build()
-        );
-    }
-
-    private void deleteFeedback(String feedbackId) {
-        try {
-            dynamoDB.deleteItem(
-                    DeleteItemRequest.builder()
-                            .tableName(tablePrefix + "-Feedback")
-                            .key(Map.of("feedbackId", AttributeValue.builder().s(feedbackId).build()))
-                            .build()
-            );
-        } catch (Exception e) {
-            System.out.println("Could not delete feedback: " + feedbackId + " - " + e.getMessage());
-        }
-    }
-
-    private APIGatewayProxyRequestEvent buildRequest(String locationId, String type, int page, int size) {
+    private APIGatewayProxyRequestEvent buildRequest(String type, int page, int size) {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setQueryStringParameters(Map.of(
                 "type", type,

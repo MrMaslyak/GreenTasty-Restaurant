@@ -2,7 +2,7 @@
 
 # 1. Dynamically find and source the auth helper script
 # This looks in the parent directory of wherever this script is located
-source "$(dirname "$0")/../auth-helper.sh"
+source "$(dirname "$0")/../../auth-helper.sh"
 
 # If the auth helper failed, stop the script immediately
 if [ $? -ne 0 ]; then
@@ -11,7 +11,7 @@ if [ $? -ne 0 ]; then
 fi
 
 # Ensure this exactly matches the table name deployed by Syndicate
-TABLE_NAME="dev-StaffEmailList"
+TABLE_NAME="test-StaffEmailList"
 
 echo "Adding staff to $TABLE_NAME..."
 
@@ -49,12 +49,6 @@ add_staff_member() {
 # ==========================================
 
 # Format: add_staff_member <email> <role> <locationId> <addedBy>
-add_staff_member "waiter1@restaurant.com" "WAITER" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-add_staff_member "waiter2@restaurant.com" "WAITER" "loc-002" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-add_staff_member "waiter3@restaurant.com" "WAITER" "loc-003" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-add_staff_member "admin1@restaurant.com" "ADMIN" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-add_staff_member "waiter@example.com" "WAITER" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-add_staff_member "admin@example.com" "ADMIN" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 add_staff_member "doNotTakeThisEmailForWaiter@example.com" "WAITER" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 add_staff_member "doNotTakeThisEmailForAdmin@example.com" "ADMIN" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 

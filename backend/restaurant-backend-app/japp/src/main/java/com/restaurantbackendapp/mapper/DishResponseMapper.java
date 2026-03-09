@@ -11,12 +11,12 @@ public class DishResponseMapper {
     private DishResponseMapper() {
     }
 
-    public static DishResponse fromAttributeValue(Map<String, AttributeValue> item) {
+    public static DishResponse fromAttributeValue(Map<String, AttributeValue> item, S3Service s3Service) {
         String id = DynamoDbAttributeHelper.getStringOrEmpty(item, "dishId");
         String name = DynamoDbAttributeHelper.getStringOrEmpty(item, "name");
         Double price = DynamoDbAttributeHelper.getDoubleOrNull(item, "price");
         Integer weight = DynamoDbAttributeHelper.getIntegerOrNull(item, "weight");
-        String imageUrl = S3Service.generateSignedUrl(DynamoDbAttributeHelper.getStringOrEmpty(item, "dishUrl"));
+        String imageUrl = s3Service.generateSignedUrl(DynamoDbAttributeHelper.getStringOrEmpty(item, "dishUrl"));
 
         return new DishResponse(id, name, price, weight, imageUrl);
     }

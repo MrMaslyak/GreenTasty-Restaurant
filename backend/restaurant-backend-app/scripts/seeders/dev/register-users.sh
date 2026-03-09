@@ -2,7 +2,7 @@
 
 # 1. Dynamically find and source the auth helper script
 # This looks in the parent directory of wherever this script is located
-source "$(dirname "$0")/../auth-helper.sh"
+source "$(dirname "$0")/../../auth-helper.sh"
 
 # If the auth helper failed, stop the script immediately
 if [ $? -ne 0 ]; then
@@ -82,10 +82,7 @@ register_user() {
 # Format: register_user <firstName> <lastName> <email> <password> <avatarUrl>
 # ==========================================
 
-register_user "John"     "Smith"   "john@example.com"      "Test123!" "customers/customer_1.png"
 register_user "Jane"     "Doe"     "jane@example.com"      "Test123!" "customers/customer_2.png"
-register_user "John"     "Smith"   "waiter@example.com"    "Test123!" "staff/waiter_1.jpg"
-register_user "John"     "Smith"   "admin@example.com"     "Test123!" "staff/waiter_1.jpg"
 register_user "Waiter1"  "Test"    "waiter1@example.com"   "Test123!" "staff/waiter_1.jpg"
 register_user "Waiter2"  "Test"    "waiter2@example.com"   "Test123!" "staff/waiter_1.jpg"
 register_user "Waiter3"  "Test"    "waiter3@example.com"   "Test123!" "staff/waiter_1.jpg"
