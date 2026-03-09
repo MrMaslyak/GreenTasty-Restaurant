@@ -55,5 +55,7 @@ add_staff_member "waiter3@restaurant.com" "WAITER" "loc-003" "a1b2c3d4-e5f6-7890
 add_staff_member "admin1@restaurant.com" "ADMIN" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 add_staff_member "waiter@example.com" "WAITER" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 add_staff_member "admin@example.com" "ADMIN" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+add_staff_member "doNotTakeThisEmailForWaiter@example.com" "WAITER" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+add_staff_member "doNotTakeThisEmailForAdmin@example.com" "ADMIN" "loc-001" "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 
 # Add any additional test cases below...
