@@ -71,8 +71,8 @@ create_group() {
 }
 
 # Create the standard restaurant roles
-create_group "admin" "Group of people who have full access to the app." 1
-create_group "waiter" "Group of people who provide service in the restaurant and manage reservations." 2
-create_group "customer" "Group of people who can make orders, search the menu, choose a restaurant, make a reservation, give a feedback." 3
+create_group "ADMIN" "Group of people who have full access to the app." 1
+create_group "WAITER" "Group of people who provide service in the restaurant and manage reservations." 2
+create_group "CUSTOMER" "Group of people who can make orders, search the menu, choose a restaurant, make a reservation, give a feedback." 3
 
 echo "Group configuration complete!"
