@@ -59,7 +59,7 @@ const LocationPage = () => {
 
         </div>
 
-        <img src={bgImage} alt="Location" className='w-full h-[504px] rounded-[25px] object-cover'/>
+        <img src={location.imageUrl} alt="Location" className='w-full h-[504px] rounded-[25px] object-cover'/>
 
       </div>
 
@@ -83,8 +83,8 @@ const LocationPage = () => {
                 <div
                   className="w-[196px] h-[196px] self-center rounded-full overflow-hidden shrink-0 shadow-[0px_0px_10px_4px_rgba(218,218,218,0.7)]">
                   <img
-                    src={dishImg}
-                    alt="Fresh Strawberry Mint Salad"
+                    src={dish.imageUrl}
+                    alt="Dish"
                     className="w-full h-full object-cover scale-[1.07]"
                   />
                 </div>

@@ -1,6 +1,4 @@
 import bgImage from './background.jpg';
-import dishImg from './dish.jpg';
-import loc from './loc.jpg';
 import locIcon from './location.svg';
 import {Link} from "react-router-dom";
 import {usePopularDishes, useLocations} from "./api";
@@ -60,7 +58,7 @@ const Homepage = () => {
                   <div
                     className="w-[196px] h-[196px] self-center rounded-full overflow-hidden shrink-0 shadow-[0px_0px_10px_4px_rgba(218,218,218,0.7)]">
                     <img
-                      src={dishImg}
+                      src={dish.imageUrl}
                       alt="Fresh Strawberry Mint Salad"
                       className="w-full h-full object-cover scale-[1.07]"
                     />
@@ -89,7 +87,7 @@ const Homepage = () => {
             {locations?.map((location) => (
               <Link to={`/locations/${location.id}`} key={location.id}
                     className='flex flex-col w-full max-w-[432px] justify-self-center'>
-                <img src={loc} alt="Location Interior" className="w-full h-[140px] rounded-t-[24px] object-cover"/>
+                <img src={location.imageUrl} alt="Location Interior" className="w-full h-[140px] rounded-t-[24px] object-cover"/>
 
                 <div
                   className='flex flex-col gap-5 p-6 rounded-b-[24px] bg-neutral-0 shadow-[0px_0px_10px_4px_rgba(218,218,218,0.7)]'>
