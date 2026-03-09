@@ -34,7 +34,7 @@ const InputTemplate = forwardRef(({ label, placeholder, error, strength, isValid
             ? 'border-red-400'
             : isValid
               ? 'border-green-200 focus:ring-4 focus:ring-green-100'
-              : 'border-neutral-200 hover:border-green-200'}
+              : 'border-neutral-200 hover:shadow-green-blur'}
           `}
         />
 

@@ -48,7 +48,11 @@ module.exports = {
         'caption': ['12px', { lineHeight: '16px', fontWeight: '300' }],
         'link': ['12px', { lineHeight: '16px', fontWeight: '700' }],
         'nav': ['20px', { lineHeight: '32px', fontWeight: '500' }],
-      }
+      },
+      boxShadow: {
+        'green-blur': '0px 0px 8px 0px rgba(0, 173, 12, 0.2)',
+        'neutral-card': '0px 0px 10px 4px rgba(218,218,218,0.7)',
+      },
     },
   },
   plugins: [],

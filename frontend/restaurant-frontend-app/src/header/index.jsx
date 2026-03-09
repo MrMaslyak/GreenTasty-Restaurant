@@ -7,6 +7,7 @@ import ProfileMenu from './profileMenu';
 import {Link} from "react-router-dom";
 import {useAuth} from "../auth/AuthContext";
 import Cookies from "js-cookie";
+import NavigationLinks from "./NavigationLinks";
 
 const Header = () => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -37,14 +38,7 @@ const Header = () => {
         </span>
       </div>
 
-      <div className='flex items-center justify-center gap-4 absolute top-4 left-1/2 -translate-x-1/2'>
-        <div className='flex items-center justify-center border-b-2 border-green-200 pb-2'>
-          <span className='text-nav text-green-200'>Main page</span>
-        </div>
-        <div className='flex items-center justify-center pb-2 hover:text-green-200 cursor-pointer'>
-          <span className='text-nav'>Book a table</span>
-        </div>
-      </div>
+      <NavigationLinks />
 
       {isAuthenticated ?
         <div className='flex items-center justify-center gap-5 absolute top-1/2 -translate-y-1/2 right-10'>
@@ -72,8 +66,9 @@ const Header = () => {
             {isProfileOpen && <ProfileMenu/>}
           </div>
         </div> :
-        <Link to='/auth/sign-in'
-              className='absolute top-3 right-10 text-body-bold font-bold text-green-200 border border-green-200 rounded-lg py-2 px-3'>
+        <Link
+          to='/auth/sign-in'
+          className='absolute top-3 right-10 text-body-bold font-bold text-green-200 border border-green-200 rounded-lg py-2 px-3'>
           Sign In
         </Link>
       }

@@ -10,6 +10,7 @@ import { AuthProvider } from "./auth/AuthContext";
 import MainLayout from "./MainLayout";
 import LocationPage from "./locationPage";
 import ScrollToTop from "./topScroller";
+import BookTablePage from "./bookTablePage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -31,6 +32,7 @@ function App() {
              <Route element={<MainLayout />}>
                <Route path='/' element={<Homepage/>}/>
                <Route path='/locations/:id' element={<LocationPage/>}/>
+               <Route path='/book' element={<BookTablePage />}/>
              </Route>
 
              <Route element={<GuestRoute/>}>
