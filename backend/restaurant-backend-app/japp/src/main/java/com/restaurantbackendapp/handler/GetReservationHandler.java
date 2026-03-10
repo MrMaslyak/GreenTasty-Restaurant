@@ -30,7 +30,7 @@ public class GetReservationHandler implements RouteHandler {
     private static final String TABLE_NAME_ORDERS = "Orders";
     private static final String TABLE_NAME_FEEDBACKS = "Feedback";
     private static final String TABLE_NAME_LOCATIONS = "Locations";
-    private static final String TABLE_NAME_USERS = "Users";
+    private static final String TABLE_NAME_TABLES = "Tables";
 
     private final ObjectMapper objectMapper;
     private final DynamoDbClient dynamoDB;
@@ -91,6 +91,7 @@ public class GetReservationHandler implements RouteHandler {
                 String timeSlot = startTime + " - " + endTime;
                 Integer guestsNumber = DynamoDbAttributeHelper.getIntegerOrNull(item, "guestsCount");
                 String waiterId = DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId");
+                String tableId = DynamoDbAttributeHelper.getStringOrEmpty(item, "tableId");
 
                 ScanRequest scanOrderRequest = ScanRequest.builder()
                         .tableName(TABLE_PREFIX + "-" + TABLE_NAME_ORDERS)
@@ -103,6 +104,22 @@ public class GetReservationHandler implements RouteHandler {
                 ScanResponse scanOrderResponse = dynamoDB.scan(scanOrderRequest);
 
                 Integer preOrder = scanOrderResponse.items().size();
+
+                ScanRequest scanTableRequest = ScanRequest.builder()
+                        .tableName(TABLE_PREFIX + "-" + TABLE_NAME_TABLES)
+                        .filterExpression("tableId = :tableId")
+                        .expressionAttributeValues(Map.of(
+                                ":tableId", DynamoDbMapper.str((tableId))
+                        ))
+                        .build();
+
+                ScanResponse scanTableResponse = dynamoDB.scan(scanTableRequest);
+
+                Map<String, AttributeValue> itemTable = scanTableResponse.items().get(0);
+                AttributeValue tableNumberAttr = itemTable.get("tableNumber");
+                Integer tableNumber = (tableNumberAttr != null && tableNumberAttr.n() != null)
+                        ? Integer.parseInt(tableNumberAttr.n())
+                        : 0;
 
                 ScanRequest scanFeedbackRequest = ScanRequest.builder()
                         .tableName(TABLE_PREFIX + "-" + TABLE_NAME_FEEDBACKS)
@@ -162,6 +179,8 @@ public class GetReservationHandler implements RouteHandler {
                         reservationId,
                         status,
                         locationAddress,
+                        locationId,
+                        tableNumber,
                         date,
                         timeSlot,
                         guestsNumber,

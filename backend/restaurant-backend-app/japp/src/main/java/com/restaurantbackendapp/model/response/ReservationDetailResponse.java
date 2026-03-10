@@ -6,6 +6,8 @@ public record ReservationDetailResponse(
         String reservationId,
         String status,
         String locationAddress,
+        String locationId,
+        Integer tableNumber,
         String date,
         String timeSlot,
         Integer guestsNumber,
