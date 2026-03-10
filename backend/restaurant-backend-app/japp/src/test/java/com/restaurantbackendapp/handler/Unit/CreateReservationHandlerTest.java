@@ -108,6 +108,246 @@ public class CreateReservationHandlerTest {
         );
     }
 
+    // ===== VALIDATION AND ERROR HANDLING TESTS =====
+
+    @Test
+    void shouldReturn401WhenAuthorizationHeaderIsMissing() throws Exception {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
+        request.setBody(objectMapper.writeValueAsString(req));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(401, response.getStatusCode());
+        assertTrue(response.getBody().contains("Authorization header is required"));
+    }
+
+    @Test
+    void shouldReturn401WhenJwtTokenIsInvalid() throws Exception {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setHeaders(Map.of("Authorization", "Bearer invalid.token.here"));
+        ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
+        request.setBody(objectMapper.writeValueAsString(req));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(401, response.getStatusCode());
+        assertTrue(response.getBody().contains("Failed to parse JWT payload"));
+    }
+
+    @Test
+    void shouldReturn400WhenLocationIdIsMissing() throws Exception {
+        ReservationRequest req = new ReservationRequest(null, TABLE_NUMBER, RESERVATION_DATE, "2", RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Missing required fields"));
+    }
+
+    @Test
+    void shouldReturn400WhenTableNumberIsMissing() throws Exception {
+        ReservationRequest req = new ReservationRequest(LOCATION_ID, null, RESERVATION_DATE, "2", RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Missing required fields"));
+    }
+
+    @Test
+    void shouldReturn400WhenDateIsMissing() throws Exception {
+        ReservationRequest req = new ReservationRequest(LOCATION_ID, TABLE_NUMBER, null, "2", RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Missing required fields"));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeFromIsMissing() throws Exception {
+        ReservationRequest req = new ReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, "2", null, RESERVATION_TIME_TO);
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Missing required fields"));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeToIsMissing() throws Exception {
+        ReservationRequest req = new ReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, "2", RESERVATION_TIME_FROM, null);
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Missing required fields"));
+    }
+
+    @Test
+    void shouldReturn400WhenTableNumberIsNotNumeric() throws Exception {
+        ReservationRequest req = new ReservationRequest(LOCATION_ID, "abc", RESERVATION_DATE, "2", RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("tableNumber must be a valid number"));
+    }
+
+    @Test
+    void shouldReturn404WhenTableNotFound() throws Exception {
+        ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
+
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder()
+                        .items(Collections.emptyList())
+                        .build());
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(404, response.getStatusCode());
+        assertTrue(response.getBody().contains("Table not found"));
+    }
+
+    @Test
+    void shouldReturn500WhenDynamoDbQueryThrowsException() throws Exception {
+        ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
+
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenThrow(new RuntimeException("DynamoDB error"));
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(500, response.getStatusCode());
+        assertTrue(response.getBody().contains("Internal server error"));
+    }
+
+    @Test
+    void shouldReturn500WhenJsonParsingFails() throws Exception {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        request.setHeaders(Map.of("Authorization", "Bearer " + token));
+        request.setBody("{invalid json}");
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(500, response.getStatusCode());
+        assertTrue(response.getBody().contains("Internal server error"));
+    }
+
+    @Test
+    void shouldHandleNullGuestsNumber() throws Exception {
+        ReservationRequest req = new ReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, null, RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
+
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder()
+                        .items(List.of(createTableItem(TABLE_ID, LOCATION_ID, Integer.parseInt(TABLE_NUMBER), WAITER_EMAIL)))
+                        .build());
+
+        when(dynamoDB.scan(any(ScanRequest.class)))
+                .thenReturn(ScanResponse.builder()
+                        .items(Collections.emptyList())
+                        .build());
+
+        when(dynamoDB.putItem(any(PutItemRequest.class)))
+                .thenReturn(PutItemResponse.builder().build());
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(200, response.getStatusCode());
+        // Verify reservation was created with null guests count
+        assertTrue(response.getBody().contains("\"guests\":null"));
+    }
+
+    @Test
+    void shouldIgnoreMalformedReservationTimestampsWhenCheckingConflicts() throws Exception {
+        ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
+
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder()
+                        .items(List.of(createTableItem(TABLE_ID, LOCATION_ID, Integer.parseInt(TABLE_NUMBER), WAITER_EMAIL)))
+                        .build());
+
+        // Create reservation with malformed timestamps
+        Map<String, AttributeValue> malformedReservation = Map.ofEntries(
+                Map.entry("reservationId", DynamoDbMapper.str("res-1")),
+                Map.entry("customerId", DynamoDbMapper.str("other@example.com")),
+                Map.entry("tableId", DynamoDbMapper.str(TABLE_ID)),
+                Map.entry("startTime", DynamoDbMapper.str("invalid-date-format")),
+                Map.entry("endTime", DynamoDbMapper.str("also-invalid")),
+                Map.entry("status", DynamoDbMapper.str("RESERVED"))
+        );
+
+        when(dynamoDB.scan(any(ScanRequest.class)))
+                .thenReturn(ScanResponse.builder()
+                        .items(List.of(malformedReservation))
+                        .build());
+
+        when(dynamoDB.putItem(any(PutItemRequest.class)))
+                .thenReturn(PutItemResponse.builder().build());
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        // Should succeed because malformed reservation is ignored
+        assertEquals(200, response.getStatusCode());
+    }
+
+    @Test
+    void shouldAllowReservationWhenConflictCheckThrowsException() throws Exception {
+        ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
+
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder()
+                        .items(List.of(createTableItem(TABLE_ID, LOCATION_ID, Integer.parseInt(TABLE_NUMBER), WAITER_EMAIL)))
+                        .build());
+
+        // Scan throws exception during conflict check
+        when(dynamoDB.scan(any(ScanRequest.class)))
+                .thenThrow(new RuntimeException("DynamoDB scan error"));
+
+        when(dynamoDB.putItem(any(PutItemRequest.class)))
+                .thenReturn(PutItemResponse.builder().build());
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        // Should succeed - hasConflict returns false on exception
+        assertEquals(200, response.getStatusCode());
+    }
+
     // ===== CONFLICT DETECTION TESTS =====
 
     @Test
