@@ -120,9 +120,12 @@ public class CreateReservationHandler implements RouteHandler {
             );
             saveReservation(reservation);
 
+            String locationAddress = getLocationAddress(reservation.locationId);
+
             // 5. Return response
             ReservationResponse response = new ReservationResponse(
                     reservationId,
+                    locationAddress,
                     customerId,
                     reservation.waiterId,
                     reservation.tableId,
@@ -179,6 +182,19 @@ public class CreateReservationHandler implements RouteHandler {
                 item.containsKey("tableNumber") ? Integer.parseInt(item.get("tableNumber").n()) : null,
                 item.containsKey("waiterId") ? item.get("waiterId").s() : null
         );
+    }
+
+    private String getLocationAddress(String locationId) {
+        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
+                .tableName(TABLE_PREFIX + "-Locations")
+                .key(Map.of("locationId", AttributeValue.builder().s(locationId).build()))
+                .build());
+
+        Map<String, AttributeValue> item = response.item();
+        if (item == null || item.isEmpty()) {
+            return "";
+        }
+        return item.getOrDefault("address", AttributeValue.builder().s("").build()).s();
     }
 
     private void saveReservation(Reservation reservation) {

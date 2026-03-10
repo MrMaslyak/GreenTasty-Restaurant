@@ -115,9 +115,11 @@ public class UpdateReservationHandler implements RouteHandler {
             String status = DynamoDbAttributeHelper.getStringOrEmpty(existing, "status");
 
             Integer tableNumber = getTableNumber(tableId);
+            String locationId = getLocationId(reservationId);
+            String locationAddress = getLocationAddress(locationId);
 
             ReservationResponse response = new ReservationResponse(
-                    reservationId, customerId, waiterId, tableId, tableNumber,
+                    reservationId, locationAddress, customerId, waiterId, tableId, tableNumber,
                     fields.date(), fields.timeFrom() + "-" + fields.timeTo(),
                     Integer.parseInt(fields.guests()), status
             );
@@ -128,6 +130,32 @@ public class UpdateReservationHandler implements RouteHandler {
             return createSimpleResponse(500,
                     Map.of("message", "Internal server error"), objectMapper, HEADERS);
         }
+    }
+
+    private String getLocationId(String reservationId) {
+        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
+                .tableName(TABLE_PREFIX + "-Reservations")
+                .key(Map.of("reservationId", AttributeValue.builder().s(reservationId).build()))
+                .build());
+
+        Map<String, AttributeValue> item = response.item();
+        if (item == null || item.isEmpty()) {
+            return "";
+        }
+        return item.getOrDefault("locationId", AttributeValue.builder().s("").build()).s();
+    }
+
+    private String getLocationAddress(String locationId) {
+        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
+                .tableName(TABLE_PREFIX + "-Locations")
+                .key(Map.of("locationId", AttributeValue.builder().s(locationId).build()))
+                .build());
+
+        Map<String, AttributeValue> item = response.item();
+        if (item == null || item.isEmpty()) {
+            return "";
+        }
+        return item.getOrDefault("address", AttributeValue.builder().s("").build()).s();
     }
 
     // ── helpers ────────────────────────────────────────────────────────────────
