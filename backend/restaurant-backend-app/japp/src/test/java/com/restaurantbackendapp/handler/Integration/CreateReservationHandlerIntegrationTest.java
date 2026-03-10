@@ -287,6 +287,31 @@ class CreateReservationHandlerIntegrationTest {
         assertTrue(response.getBody().contains("tableNumber must be a valid number"));
     }
 
+    /**
+     * Reservation in the past
+     */
+    @Test
+    void shouldReturn400WhenReservationStartTimeIsInThePast() throws Exception {
+        String locationId = "integ-loc-past-" + UUID.randomUUID();
+        String tableId = "integ-table-past-" + UUID.randomUUID();
+        String tableNumber = String.valueOf(100000 + (int) (Math.random() * 800000));
+        createTable(tableId, locationId, tableNumber, WAITER_EMAIL);
+
+        String yesterday = LocalDate.now().minusDays(1).toString();
+        String body = requestBody(locationId, tableNumber, yesterday, "2", "12:00", "13:30");
+
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(buildJwtToken(CUSTOMER_EMAIL), body),
+                context,
+                Map.of()
+        );
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation time cannot be in the past"));
+    }
+
+    // ===== CONFLICTS =====
+
     @Test
     void shouldReturn404WhenTableNotFound() throws Exception {
         String token = buildJwtToken(CUSTOMER_EMAIL);
@@ -297,8 +322,6 @@ class CreateReservationHandlerIntegrationTest {
         assertEquals(404, response.getStatusCode());
         assertTrue(response.getBody().contains("Table not found"));
     }
-
-    // ===== CONFLICTS =====
 
     @Test
     void shouldReturn409WhenReservationOverlapsExisting() throws Exception {
@@ -375,4 +398,3 @@ class CreateReservationHandlerIntegrationTest {
         assertTrue(response.getBody().contains("Failed to parse JWT payload"));
     }
 }
-

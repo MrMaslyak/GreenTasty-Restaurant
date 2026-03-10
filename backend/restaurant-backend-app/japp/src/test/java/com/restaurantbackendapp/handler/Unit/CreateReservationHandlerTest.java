@@ -213,6 +213,23 @@ public class CreateReservationHandlerTest {
         assertTrue(response.getBody().contains("tableNumber must be a valid number"));
     }
 
+    /**
+     * Reservation in the past
+     */
+    @Test
+    void shouldReturn400WhenReservationStartTimeIsInThePast() throws Exception {
+        String yesterday = LocalDate.now().minusDays(1).format(DateTimeFormatter.ISO_LOCAL_DATE);
+        ReservationRequest req = new ReservationRequest(LOCATION_ID, TABLE_NUMBER, yesterday, "2", RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation time cannot be in the past"));
+    }
+
     @Test
     void shouldReturn404WhenTableNotFound() throws Exception {
         ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
@@ -787,4 +804,3 @@ public class CreateReservationHandlerTest {
         assertEquals(200, response.getStatusCode());
     }
 }
-
