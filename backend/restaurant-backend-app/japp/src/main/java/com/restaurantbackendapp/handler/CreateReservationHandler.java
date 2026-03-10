@@ -23,6 +23,7 @@ import javax.inject.Inject;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -91,6 +92,11 @@ public class CreateReservationHandler implements RouteHandler {
             } catch (NumberFormatException e) {
                 return createSimpleResponse(400,
                         Map.of("message", "tableNumber must be a valid number"), objectMapper, HEADERS);
+            }
+
+            if (isDateInPast(req.date, req.timeFrom)) {
+                return createSimpleResponse(400,
+                        Map.of("message", "Reservation time cannot be in the past"), objectMapper, HEADERS);
             }
 
             RestaurantTable table = getTable(req.locationId, req.tableNumber);
@@ -252,6 +258,22 @@ public class CreateReservationHandler implements RouteHandler {
         }
 
         return false;
+    }
+
+    /**
+     * Check if a date is in the past
+     *
+     * @param date     Date to check
+     * @param timeFrom Time to check
+     * @return True if the date and time has already passed, false otherwise
+     */
+    private static boolean isDateInPast(String date, String timeFrom) {
+        OffsetDateTime requestedStart = OffsetDateTime.of(
+                LocalDate.parse(date),
+                LocalTime.parse(timeFrom),
+                ZoneOffset.UTC
+        );
+        return requestedStart.isBefore(OffsetDateTime.now(ZoneOffset.UTC));
     }
 
     /**
