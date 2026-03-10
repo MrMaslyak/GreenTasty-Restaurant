@@ -12,7 +12,7 @@ import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.request.ReservationRequest;
-import com.restaurantbackendapp.model.response.ReservationResponse;
+import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.util.JWTUtil;
@@ -121,7 +121,7 @@ public class CreateReservationHandler implements RouteHandler {
             saveReservation(reservation);
 
             // 5. Return response
-            ReservationResponse response = new ReservationResponse(
+            CreateReservationResponse response = new CreateReservationResponse(
                     reservationId,
                     customerId,
                     reservation.waiterId,

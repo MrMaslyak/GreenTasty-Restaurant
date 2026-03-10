@@ -1,0 +1,13 @@
+package com.restaurantbackendapp.model.response;
+
+public record CreateReservationResponse(
+        String reservationId,
+        String customerId,
+        String waiterId,
+        String tableId,
+        String date,
+        String time,
+        Integer guests,
+        String status
+) {
+}

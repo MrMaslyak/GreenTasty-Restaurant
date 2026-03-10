@@ -6,7 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
-import com.restaurantbackendapp.model.response.ReservationResponse;
+import com.restaurantbackendapp.model.response.UpdateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -113,8 +113,13 @@ public class UpdateReservationHandler implements RouteHandler {
             persistUpdate(reservationId, fields);
 
             String status = DynamoDbAttributeHelper.getStringOrEmpty(existing, "status");
-            ReservationResponse response = new ReservationResponse(
-                    reservationId, customerId, waiterId, tableId,
+
+            Integer tableNumber = getTableNumber(tableId);
+            String locationId = getLocationId(reservationId);
+            String locationAddress = getLocationAddress(locationId);
+
+            UpdateReservationResponse response = new UpdateReservationResponse(
+                    reservationId, locationAddress, customerId, waiterId, tableId, tableNumber,
                     fields.date(), fields.timeFrom() + "-" + fields.timeTo(),
                     Integer.parseInt(fields.guests()), status
             );
@@ -125,6 +130,32 @@ public class UpdateReservationHandler implements RouteHandler {
             return createSimpleResponse(500,
                     Map.of("message", "Internal server error"), objectMapper, HEADERS);
         }
+    }
+
+    private String getLocationId(String reservationId) {
+        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
+                .tableName(TABLE_PREFIX + "-Reservations")
+                .key(Map.of("reservationId", AttributeValue.builder().s(reservationId).build()))
+                .build());
+
+        Map<String, AttributeValue> item = response.item();
+        if (item == null || item.isEmpty()) {
+            return "";
+        }
+        return item.getOrDefault("locationId", AttributeValue.builder().s("").build()).s();
+    }
+
+    private String getLocationAddress(String locationId) {
+        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
+                .tableName(TABLE_PREFIX + "-Locations")
+                .key(Map.of("locationId", AttributeValue.builder().s(locationId).build()))
+                .build());
+
+        Map<String, AttributeValue> item = response.item();
+        if (item == null || item.isEmpty()) {
+            return "";
+        }
+        return item.getOrDefault("address", AttributeValue.builder().s("").build()).s();
     }
 
     // ── helpers ────────────────────────────────────────────────────────────────
@@ -222,7 +253,7 @@ public class UpdateReservationHandler implements RouteHandler {
                             ":tid",      AttributeValue.builder().s(tableId).build(),
                             ":date",     AttributeValue.builder().s(newDate).build(),
                             ":selfId",   AttributeValue.builder().s(currentReservationId).build(),
-                            ":cancelled",AttributeValue.builder().s("CANCELLED").build()
+                            ":cancelled",AttributeValue.builder().s("Cancelled").build()
                     ))
                     .build();
 
@@ -239,6 +270,17 @@ public class UpdateReservationHandler implements RouteHandler {
             }
         } catch (Exception ignored) {}
         return false;
+    }
+
+    private Integer getTableNumber(String tableId) {
+        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
+                .tableName(TABLE_PREFIX + "-Tables")
+                .key(Map.of("tableId", AttributeValue.builder().s(tableId).build()))
+                .build());
+        if (response.hasItem()) {
+            return DynamoDbAttributeHelper.getIntegerOrNull(response.item(), "tableNumber");
+        }
+        return null;
     }
 
     private int parseMinutes(String time) {

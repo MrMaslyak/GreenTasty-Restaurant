@@ -1,10 +1,12 @@
 package com.restaurantbackendapp.model.response;
 
-public record ReservationResponse(
+public record UpdateReservationResponse(
         String reservationId,
+        String locationAddress,
         String customerId,
         String waiterId,
         String tableId,
+        Integer tableNumber,
         String date,
         String time,
         Integer guests,

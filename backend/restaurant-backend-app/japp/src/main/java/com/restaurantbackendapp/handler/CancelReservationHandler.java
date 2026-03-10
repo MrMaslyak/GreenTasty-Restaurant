@@ -96,6 +96,9 @@ public class CancelReservationHandler implements RouteHandler {
             if (!callerEmail.equals(reservation.customerId) && !callerEmail.equals(reservation.waiterId)) {
                 return createSimpleResponse(403, Map.of("message", "Access denied"), objectMapper, HEADERS);
             }
+            if (!reservation.status.equals("Reserved")) {
+                return createSimpleResponse(400, Map.of("message", "Only reservations with status 'Reserved' can be cancelled"), objectMapper, HEADERS);
+            }
             if (DateTime.now().isAfter(DateTime.parse(reservation.startTime).minusMinutes(30))) {
                 return createSimpleResponse(400, Map.of("message", "Cancellation is not allowed less than 30 minutes before reservation time"), objectMapper, HEADERS);
             }
@@ -111,7 +114,7 @@ public class CancelReservationHandler implements RouteHandler {
                     .key(key)
                     .updateExpression("SET #s = :status")
                     .expressionAttributeNames(Map.of("#s", "status"))
-                    .expressionAttributeValues(Map.of(":status", DynamoDbMapper.str("CANCELLED")))
+                    .expressionAttributeValues(Map.of(":status", DynamoDbMapper.str("Cancelled")))
                     .build();
 
             dynamoDB.updateItem(updateItemRequest);
