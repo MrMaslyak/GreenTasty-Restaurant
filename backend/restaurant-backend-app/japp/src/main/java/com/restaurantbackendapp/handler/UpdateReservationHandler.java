@@ -113,8 +113,11 @@ public class UpdateReservationHandler implements RouteHandler {
             persistUpdate(reservationId, fields);
 
             String status = DynamoDbAttributeHelper.getStringOrEmpty(existing, "status");
+
+            Integer tableNumber = getTableNumber(tableId);
+
             ReservationResponse response = new ReservationResponse(
-                    reservationId, customerId, waiterId, tableId,
+                    reservationId, customerId, waiterId, tableId, tableNumber,
                     fields.date(), fields.timeFrom() + "-" + fields.timeTo(),
                     Integer.parseInt(fields.guests()), status
             );
@@ -222,7 +225,7 @@ public class UpdateReservationHandler implements RouteHandler {
                             ":tid",      AttributeValue.builder().s(tableId).build(),
                             ":date",     AttributeValue.builder().s(newDate).build(),
                             ":selfId",   AttributeValue.builder().s(currentReservationId).build(),
-                            ":cancelled",AttributeValue.builder().s("CANCELLED").build()
+                            ":cancelled",AttributeValue.builder().s("Cancelled").build()
                     ))
                     .build();
 
@@ -239,6 +242,17 @@ public class UpdateReservationHandler implements RouteHandler {
             }
         } catch (Exception ignored) {}
         return false;
+    }
+
+    private Integer getTableNumber(String tableId) {
+        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
+                .tableName(TABLE_PREFIX + "-Tables")
+                .key(Map.of("tableId", AttributeValue.builder().s(tableId).build()))
+                .build());
+        if (response.hasItem()) {
+            return DynamoDbAttributeHelper.getIntegerOrNull(response.item(), "tableNumber");
+        }
+        return null;
     }
 
     private int parseMinutes(String time) {

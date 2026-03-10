@@ -113,7 +113,7 @@ public class CreateReservationHandler implements RouteHandler {
                     req.guestsNumber != null ? Integer.parseInt(req.guestsNumber) : null,
                     req.date + "T" + req.timeFrom + ":00Z",
                     req.date + "T" + req.timeTo + ":00Z",
-                    "RESERVED",
+                    "Reserved",
                     false,
                     "Customer",
                     DynamoDbMapper.now()
@@ -126,6 +126,7 @@ public class CreateReservationHandler implements RouteHandler {
                     customerId,
                     reservation.waiterId,
                     reservation.tableId,
+                    table.tableNumber,
                     req.date,
                     req.timeFrom + "-" + req.timeTo,
                     reservation.guestsCount,

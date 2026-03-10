@@ -5,6 +5,7 @@ public record ReservationResponse(
         String customerId,
         String waiterId,
         String tableId,
+        Integer tableNumber,
         String date,
         String time,
         Integer guests,
