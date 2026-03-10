@@ -125,7 +125,7 @@ public class CancelReservationHandler implements RouteHandler {
                     reservation.guestsCount,
                     reservation.startTime,
                     reservation.endTime,
-                    "CANCELLED",
+                    "Cancelled",
                     reservation.isAnonymous,
                     reservation.createdBy,
                     reservation.createdAt
