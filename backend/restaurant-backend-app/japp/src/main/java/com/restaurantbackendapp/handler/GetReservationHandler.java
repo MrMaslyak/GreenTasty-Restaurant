@@ -162,6 +162,7 @@ public class GetReservationHandler implements RouteHandler {
                         reservationId,
                         status,
                         locationAddress,
+                        locationId,
                         date,
                         timeSlot,
                         guestsNumber,
