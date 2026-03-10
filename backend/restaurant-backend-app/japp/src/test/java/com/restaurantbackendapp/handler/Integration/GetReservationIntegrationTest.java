@@ -333,7 +333,7 @@ class GetReservationIntegrationTest {
 
     @Test
     @Order(9)
-    @DisplayName("Should return 400 when Authorization header is missing")
+    @DisplayName("Should return 401 when Authorization header is missing")
     void shouldReturn400WhenTokenMissing() {
 
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
@@ -342,15 +342,15 @@ class GetReservationIntegrationTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
         
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Missing or invalid token"));
+        assertEquals(401, response.getStatusCode());
+        assertTrue(response.getBody().contains("Expired or invalid token"));
 
-        System.out.println("Test passed: 400 returned for missing token");
+        System.out.println("Test passed: 401 returned for missing token");
     }
 
     @Test
     @Order(10)
-    @DisplayName("Should return 400 when token is malformed")
+    @DisplayName("Should return 401 when token is malformed")
     void shouldReturn400WhenTokenMalformed() {
         
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
@@ -358,10 +358,10 @@ class GetReservationIntegrationTest {
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
         
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Missing or invalid token"));
+        assertEquals(401, response.getStatusCode());
+        assertTrue(response.getBody().contains("Expired or invalid token"));
 
-        System.out.println("Test passed: 400 returned for malformed token");
+        System.out.println("Test passed: 401 returned for malformed token");
     }
 
     // ===== RESPONSE VALIDATION =====
