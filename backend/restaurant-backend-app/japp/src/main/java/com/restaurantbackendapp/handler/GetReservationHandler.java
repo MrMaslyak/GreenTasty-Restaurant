@@ -16,6 +16,7 @@ import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.util.JWTUtil;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
+import software.amazon.awssdk.services.sts.model.ExpiredTokenException;
 
 import javax.inject.Inject;
 import java.util.ArrayList;
@@ -190,10 +191,11 @@ public class GetReservationHandler implements RouteHandler {
                 ));
             }
             return createSimpleResponse(200, reservations, objectMapper, HEADERS);
-        } catch (NullPointerException | InvalidTokenException e) {
-            return createSimpleResponse(400, Map.of("message", "Missing or invalid token"), objectMapper, HEADERS);
-        }
-        catch (Exception e){
+        } catch (NullPointerException e) {
+            return createSimpleResponse(400, Map.of("message", "Missing token"), objectMapper, HEADERS);
+        } catch (InvalidTokenException | ExpiredTokenException e) {
+            return createSimpleResponse(401, Map.of("message", "Expired or invalid token"), objectMapper, HEADERS);
+        } catch (Exception e){
             context.getLogger().log("ERROR: " + e.getClass() + " -> " + e.getMessage());
             return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HEADERS);
         }
