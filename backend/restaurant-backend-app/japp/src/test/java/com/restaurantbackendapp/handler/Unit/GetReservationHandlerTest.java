@@ -37,6 +37,7 @@ public class GetReservationHandlerTest {
     private static final String TBL_ORDERS       = TABLE_PREFIX + "-Orders";
     private static final String TBL_FEEDBACK      = TABLE_PREFIX + "-Feedback";
     private static final String TBL_LOCATIONS     = TABLE_PREFIX + "-Locations";
+    private static final String TBL_TABLES        = TABLE_PREFIX + "-Tables";
 
     @Mock private DynamoDbClient dynamoDB;
     @Mock private Context        context;
@@ -63,11 +64,13 @@ public class GetReservationHandlerTest {
      * @param orderItems       items to return for the Orders table scan
      * @param feedbackItems    items to return for the Feedback table scan
      * @param locationItems    items to return for the Locations table scan
+     * @param tableItems       items to return for the Tables table scan
      */
     private void stubScans(List<Map<String, AttributeValue>> reservationItems,
                            List<Map<String, AttributeValue>> orderItems,
                            List<Map<String, AttributeValue>> feedbackItems,
-                           List<Map<String, AttributeValue>> locationItems) {
+                           List<Map<String, AttributeValue>> locationItems,
+                           List<Map<String, AttributeValue>> tableItems) {
         when(dynamoDB.scan(any(ScanRequest.class))).thenAnswer(inv -> {
             ScanRequest req = inv.getArgument(0);
             String table = req.tableName();
@@ -79,6 +82,8 @@ public class GetReservationHandlerTest {
                 return ScanResponse.builder().items(feedbackItems).build();
             } else if (TBL_LOCATIONS.equals(table)) {
                 return ScanResponse.builder().items(locationItems).build();
+            } else if (TBL_TABLES.equals(table)) {
+                return ScanResponse.builder().items(tableItems).build();
             }
             return ScanResponse.builder().items(List.of()).build();
         });
@@ -91,13 +96,14 @@ public class GetReservationHandlerTest {
     }
 
     private Map<String, AttributeValue> createReservationItem(String reservationId, String customerId,
-                                                              String locationId, String waiterId,
+                                                              String locationId, String tableId, String waiterId,
                                                               String status, String startTime,
                                                               String endTime, int guestsCount) {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("reservationId", DynamoDbMapper.str(reservationId));
         item.put("customerId",    DynamoDbMapper.str(customerId));
         item.put("locationId",    DynamoDbMapper.str(locationId));
+        item.put("tableId",       DynamoDbMapper.str(tableId));
         item.put("waiterId",      DynamoDbMapper.str(waiterId));
         item.put("status",        DynamoDbMapper.str(status));
         item.put("startTime",     DynamoDbMapper.str(startTime));
@@ -140,6 +146,13 @@ public class GetReservationHandlerTest {
         return item;
     }
 
+    private Map<String, AttributeValue> createTableItem(String tableId, int tableNumber) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("tableId",      DynamoDbMapper.str(tableId));
+        item.put("tableNumber",  DynamoDbMapper.num(String.valueOf(tableNumber)));
+        return item;
+    }
+
     // ─── HAPPY PATH ──────────────────────────────────────────────────────────────
 
     @Test
@@ -150,11 +163,12 @@ public class GetReservationHandlerTest {
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
             stubScans(
-                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "waiter-1",
+                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "table-1", "waiter-1",
                             "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)),
                     List.of(createOrderItem("order-001", "res-001")),
                     List.of(),
-                    List.of(createLocationItem("loc-1", "123 Main St"))
+                    List.of(createLocationItem("loc-1", "123 Main St")),
+                    List.of(createTableItem("table-1", 1))
             );
 
             APIGatewayProxyResponseEvent response =
@@ -185,7 +199,7 @@ public class GetReservationHandlerTest {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
-            stubScans(List.of(), List.of(), List.of(), List.of());
+            stubScans(List.of(), List.of(), List.of(), List.of(), List.of());
 
             APIGatewayProxyResponseEvent response =
                     handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
@@ -206,9 +220,9 @@ public class GetReservationHandlerTest {
 
             stubScans(
                     List.of(
-                            createReservationItem("res-001", TEST_EMAIL, "loc-1", "waiter-1",
+                            createReservationItem("res-001", TEST_EMAIL, "loc-1", "table-1", "waiter-1",
                                     "Active",    "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2),
-                            createReservationItem("res-002", TEST_EMAIL, "loc-2", "waiter-2",
+                            createReservationItem("res-002", TEST_EMAIL, "loc-2", "table-2", "waiter-2",
                                     "Completed", "2026-05-15T14:00:00", "2026-05-15T15:30:00", 4)
                     ),
                     List.of(),
@@ -216,6 +230,10 @@ public class GetReservationHandlerTest {
                     List.of(
                             createLocationItem("loc-1", "123 Main St"),
                             createLocationItem("loc-2", "456 Oak Ave")
+                    ),
+                    List.of(
+                            createTableItem("table-1", 1),
+                            createTableItem("table-2", 2)
                     )
             );
 
@@ -237,7 +255,7 @@ public class GetReservationHandlerTest {
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
             stubScans(
-                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "waiter-1",
+                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "table-1", "waiter-1",
                             "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 3)),
                     List.of(
                             createOrderItem("order-001", "res-001"),
@@ -245,7 +263,8 @@ public class GetReservationHandlerTest {
                             createOrderItem("order-003", "res-001")
                     ),
                     List.of(),
-                    List.of(createLocationItem("loc-1", "123 Main St"))
+                    List.of(createLocationItem("loc-1", "123 Main St")),
+                    List.of(createTableItem("table-1", 1))
             );
 
             APIGatewayProxyResponseEvent response =
@@ -266,12 +285,13 @@ public class GetReservationHandlerTest {
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
             stubScans(
-                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "waiter-1",
+                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "table-1", "waiter-1",
                             "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)),
                     List.of(),
                     List.of(createFeedbackItem("fb-001", "res-001", "loc-1", "Great!", 5,
                             "John", "Doe", false, true, "CUISINE_EXPERIENCE")),
-                    List.of(createLocationItem("loc-1", "123 Main St"))
+                    List.of(createLocationItem("loc-1", "123 Main St")),
+                    List.of(createTableItem("table-1", 1))
             );
 
             APIGatewayProxyResponseEvent response =
@@ -297,11 +317,12 @@ public class GetReservationHandlerTest {
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
             stubScans(
-                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-unknown", "waiter-1",
+                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-unknown", "table-1", "waiter-1",
                             "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)),
                     List.of(),
                     List.of(),
-                    List.of()  // empty Locations → address should fall back to ""
+                    List.of(),  // empty Locations → address should fall back to ""
+                    List.of(createTableItem("table-1", 1))
             );
 
             APIGatewayProxyResponseEvent response =
@@ -322,11 +343,12 @@ public class GetReservationHandlerTest {
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
             stubScans(
-                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "waiter-1",
+                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "table-1", "waiter-1",
                             "Active", "2026-06-01T09:30:00", "2026-06-01T11:00:00", 2)),
                     List.of(),
                     List.of(),
-                    List.of(createLocationItem("loc-1", "123 Main St"))
+                    List.of(createLocationItem("loc-1", "123 Main St")),
+                    List.of(createTableItem("table-1", 1))
             );
 
             APIGatewayProxyResponseEvent response =
@@ -445,7 +467,7 @@ public class GetReservationHandlerTest {
     }
 
     @Test
-    @DisplayName("Should scan all four expected DynamoDB tables for a non-empty result")
+    @DisplayName("Should scan all expected DynamoDB tables for a non-empty result")
     void shouldUseCorrectTableNames() throws Exception {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
@@ -458,13 +480,18 @@ public class GetReservationHandlerTest {
                 scannedTables.add(req.tableName());
                 if (TBL_RESERVATIONS.equals(req.tableName())) {
                     return ScanResponse.builder().items(List.of(
-                            createReservationItem("res-001", TEST_EMAIL, "loc-1", "waiter-1",
+                            createReservationItem("res-001", TEST_EMAIL, "loc-1", "table-1", "waiter-1",
                                     "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)
                     )).build();
                 }
                 if (TBL_LOCATIONS.equals(req.tableName())) {
                     return ScanResponse.builder().items(List.of(
                             createLocationItem("loc-1", "Main St")
+                    )).build();
+                }
+                if (TBL_TABLES.equals(req.tableName())) {
+                    return ScanResponse.builder().items(List.of(
+                            createTableItem("table-1", 1)
                     )).build();
                 }
                 return ScanResponse.builder().items(List.of()).build();
@@ -476,6 +503,7 @@ public class GetReservationHandlerTest {
             assertTrue(scannedTables.contains(TBL_ORDERS),       "Orders table must be scanned");
             assertTrue(scannedTables.contains(TBL_FEEDBACK),     "Feedback table must be scanned");
             assertTrue(scannedTables.contains(TBL_LOCATIONS),    "Locations table must be scanned");
+            assertTrue(scannedTables.contains(TBL_TABLES),       "Tables table must be scanned");
         }
     }
 

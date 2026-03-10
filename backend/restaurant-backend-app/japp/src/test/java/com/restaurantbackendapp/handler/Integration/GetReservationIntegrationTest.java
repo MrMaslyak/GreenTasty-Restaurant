@@ -37,6 +37,7 @@ class GetReservationIntegrationTest {
     private static final String OTHER_EMAIL = "other-user@example.com";
     private static final String TEST_LOCATION_ID = "inttest-loc-001";
     private static final String TEST_WAITER_ID = "inttest-waiter-001";
+    private static final String TEST_TABLE_ID = "inttest-table-001";
 
     // IDs assigned per test run
     private String reservationId1;
@@ -76,6 +77,7 @@ class GetReservationIntegrationTest {
 
             // Insert a shared location used by all tests
             insertLocation(TEST_LOCATION_ID, "100 Integration Test Blvd");
+            insertTable(TEST_TABLE_ID, 1);
 
             System.out.println("setUp completed. TABLE_PREFIX=" + tablePrefix);
         } catch (Exception e) {
@@ -88,6 +90,7 @@ class GetReservationIntegrationTest {
     static void tearDown() {
         try {
             deleteLocation(TEST_LOCATION_ID);
+            deleteTable(TEST_TABLE_ID);
         } catch (Exception ignored) {}
         dynamoDB.close();
         System.out.println("tearDown completed");
@@ -102,9 +105,9 @@ class GetReservationIntegrationTest {
             reservationId1 = "inttest-res-" + UUID.randomUUID().toString().substring(0, 8);
             reservationId2 = "inttest-res-" + UUID.randomUUID().toString().substring(0, 8);
 
-            insertReservation(reservationId1, TEST_EMAIL, TEST_LOCATION_ID, TEST_WAITER_ID,
+            insertReservation(reservationId1, TEST_EMAIL, TEST_LOCATION_ID, TEST_TABLE_ID, TEST_WAITER_ID,
                     "Active", "2026-08-01T10:00:00", "2026-08-01T11:30:00", 2);
-            insertReservation(reservationId2, TEST_EMAIL, TEST_LOCATION_ID, TEST_WAITER_ID,
+            insertReservation(reservationId2, TEST_EMAIL, TEST_LOCATION_ID, TEST_TABLE_ID, TEST_WAITER_ID,
                     "Completed", "2026-07-15T14:00:00", "2026-07-15T15:30:00", 4);
 
             // Orders for reservationId1
@@ -280,7 +283,7 @@ class GetReservationIntegrationTest {
     @DisplayName("Should not return reservations belonging to another user")
     void shouldNotReturnOtherUsersReservations() throws Exception {
         String otherResId = "inttest-res-other-" + UUID.randomUUID().toString().substring(0, 8);
-        insertReservation(otherResId, OTHER_EMAIL, TEST_LOCATION_ID, TEST_WAITER_ID,
+        insertReservation(otherResId, OTHER_EMAIL, TEST_LOCATION_ID, TEST_TABLE_ID, TEST_WAITER_ID,
                 "Active", "2026-08-10T12:00:00", "2026-08-10T13:30:00", 1);
 
         try {
@@ -443,12 +446,13 @@ class GetReservationIntegrationTest {
     }
 
     private void insertReservation(String reservationId, String customerId, String locationId,
-                                   String waiterId, String status, String startTime,
+                                   String tableId, String waiterId, String status, String startTime,
                                    String endTime, int guestsCount) {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("reservationId", AttributeValue.builder().s(reservationId).build());
         item.put("customerId", AttributeValue.builder().s(customerId).build());
         item.put("locationId", AttributeValue.builder().s(locationId).build());
+        item.put("tableId", AttributeValue.builder().s(tableId).build());
         item.put("waiterId", AttributeValue.builder().s(waiterId).build());
         item.put("status", AttributeValue.builder().s(status).build());
         item.put("startTime", AttributeValue.builder().s(startTime).build());
@@ -509,6 +513,23 @@ class GetReservationIntegrationTest {
         dynamoDB.deleteItem(DeleteItemRequest.builder()
                 .tableName(tablePrefix + "-Feedback")
                 .key(Map.of("feedbackId", AttributeValue.builder().s(feedbackId).build()))
+                .build());
+    }
+
+    private static void insertTable(String tableId, int tableNumber) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("tableId", AttributeValue.builder().s(tableId).build());
+        item.put("tableNumber", AttributeValue.builder().n(String.valueOf(tableNumber)).build());
+        dynamoDB.putItem(PutItemRequest.builder()
+                .tableName(tablePrefix + "-Tables")
+                .item(item)
+                .build());
+    }
+
+    private static void deleteTable(String tableId) {
+        dynamoDB.deleteItem(DeleteItemRequest.builder()
+                .tableName(tablePrefix + "-Tables")
+                .key(Map.of("tableId", AttributeValue.builder().s(tableId).build()))
                 .build());
     }
 
