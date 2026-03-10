@@ -12,7 +12,7 @@ import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.request.ReservationRequest;
-import com.restaurantbackendapp.model.response.ReservationResponse;
+import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.util.JWTUtil;
@@ -120,16 +120,12 @@ public class CreateReservationHandler implements RouteHandler {
             );
             saveReservation(reservation);
 
-            String locationAddress = getLocationAddress(reservation.locationId);
-
             // 5. Return response
-            ReservationResponse response = new ReservationResponse(
+            CreateReservationResponse response = new CreateReservationResponse(
                     reservationId,
-                    locationAddress,
                     customerId,
                     reservation.waiterId,
                     reservation.tableId,
-                    table.tableNumber,
                     req.date,
                     req.timeFrom + "-" + req.timeTo,
                     reservation.guestsCount,
@@ -182,19 +178,6 @@ public class CreateReservationHandler implements RouteHandler {
                 item.containsKey("tableNumber") ? Integer.parseInt(item.get("tableNumber").n()) : null,
                 item.containsKey("waiterId") ? item.get("waiterId").s() : null
         );
-    }
-
-    private String getLocationAddress(String locationId) {
-        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
-                .tableName(TABLE_PREFIX + "-Locations")
-                .key(Map.of("locationId", AttributeValue.builder().s(locationId).build()))
-                .build());
-
-        Map<String, AttributeValue> item = response.item();
-        if (item == null || item.isEmpty()) {
-            return "";
-        }
-        return item.getOrDefault("address", AttributeValue.builder().s("").build()).s();
     }
 
     private void saveReservation(Reservation reservation) {

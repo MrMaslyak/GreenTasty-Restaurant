@@ -6,7 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
-import com.restaurantbackendapp.model.response.ReservationResponse;
+import com.restaurantbackendapp.model.response.UpdateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -118,7 +118,7 @@ public class UpdateReservationHandler implements RouteHandler {
             String locationId = getLocationId(reservationId);
             String locationAddress = getLocationAddress(locationId);
 
-            ReservationResponse response = new ReservationResponse(
+            UpdateReservationResponse response = new UpdateReservationResponse(
                     reservationId, locationAddress, customerId, waiterId, tableId, tableNumber,
                     fields.date(), fields.timeFrom() + "-" + fields.timeTo(),
                     Integer.parseInt(fields.guests()), status
