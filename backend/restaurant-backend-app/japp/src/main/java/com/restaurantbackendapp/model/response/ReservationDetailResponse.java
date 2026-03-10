@@ -16,4 +16,8 @@ public record ReservationDetailResponse(
     public String getReservationId() {
         return reservationId;
     }
+
+    public String waiterId() {
+        return waiter;
+    }
 }

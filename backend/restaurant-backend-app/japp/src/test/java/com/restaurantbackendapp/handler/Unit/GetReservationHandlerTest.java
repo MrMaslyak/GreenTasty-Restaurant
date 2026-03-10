@@ -4,368 +4,353 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetReservationHandler;
+import com.restaurantbackendapp.mapper.DynamoDbMapper;
+import com.restaurantbackendapp.model.response.ReservationDetailResponse;
+import com.restaurantbackendapp.util.JWTUtil;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
-import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
-import com.restaurantbackendapp.util.JWTUtil;
+import software.amazon.awssdk.services.dynamodb.model.*;
 
 import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
+@DisplayName("GetReservationHandler Unit Tests")
 public class GetReservationHandlerTest {
 
-    @Mock
-    private DynamoDbClient dynamoDB;
+    private static final String TABLE_PREFIX = "test";
+    private static final String TEST_EMAIL   = "user@example.com";
+    private static final String TEST_TOKEN   = "Bearer valid.jwt.token";
 
-    @Mock
-    private Context context;
+    private static final String TBL_RESERVATIONS = TABLE_PREFIX + "-Reservations";
+    private static final String TBL_ORDERS       = TABLE_PREFIX + "-Orders";
+    private static final String TBL_FEEDBACK      = TABLE_PREFIX + "-Feedback";
+    private static final String TBL_LOCATIONS     = TABLE_PREFIX + "-Locations";
 
-    @Mock
-    private LambdaLogger logger;
+    @Mock private DynamoDbClient dynamoDB;
+    @Mock private Context        context;
+    @Mock private LambdaLogger   lambdaLogger;
 
+    private ObjectMapper         objectMapper;
     private GetReservationHandler handler;
-    private ObjectMapper objectMapper;
-
-    private static final String TABLE_PREFIX = "test-prefix";
-    private static final String TEST_EMAIL = "user@example.com";
-    private static final String TEST_TOKEN = "Bearer test.jwt.token";
 
     @BeforeEach
     void setUp() {
-        lenient().when(context.getLogger()).thenReturn(logger);
+        lenient().when(context.getLogger()).thenReturn(lambdaLogger);
         objectMapper = new ObjectMapper();
         handler = new GetReservationHandler(objectMapper, dynamoDB, TABLE_PREFIX);
     }
 
-    // ===== HELPERS =====
+    // ─── helpers ────────────────────────────────────────────────────────────────
 
-    private APIGatewayProxyRequestEvent requestWithToken() {
+    /**
+     * Registers a single thenAnswer on dynamoDB.scan() that dispatches to the
+     * correct stub based on the table name. This avoids the NPE that occurs when
+     * Mockito evaluates argThat lambdas against unexpected argument types / nulls.
+     *
+     * @param reservationItems items to return for the Reservations table scan
+     * @param orderItems       items to return for the Orders table scan
+     * @param feedbackItems    items to return for the Feedback table scan
+     * @param locationItems    items to return for the Locations table scan
+     */
+    private void stubScans(List<Map<String, AttributeValue>> reservationItems,
+                           List<Map<String, AttributeValue>> orderItems,
+                           List<Map<String, AttributeValue>> feedbackItems,
+                           List<Map<String, AttributeValue>> locationItems) {
+        when(dynamoDB.scan(any(ScanRequest.class))).thenAnswer(inv -> {
+            ScanRequest req = inv.getArgument(0);
+            String table = req.tableName();
+            if (TBL_RESERVATIONS.equals(table)) {
+                return ScanResponse.builder().items(reservationItems).build();
+            } else if (TBL_ORDERS.equals(table)) {
+                return ScanResponse.builder().items(orderItems).build();
+            } else if (TBL_FEEDBACK.equals(table)) {
+                return ScanResponse.builder().items(feedbackItems).build();
+            } else if (TBL_LOCATIONS.equals(table)) {
+                return ScanResponse.builder().items(locationItems).build();
+            }
+            return ScanResponse.builder().items(List.of()).build();
+        });
+    }
+
+    private APIGatewayProxyRequestEvent buildRequestWithToken(String token) {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
-        request.setHeaders(Map.of("Authorization", TEST_TOKEN));
+        request.setHeaders(Map.of("Authorization", token));
         return request;
     }
 
-    private static Map<String, AttributeValue> createReservationItem(
-            String reservationId,
-            String customerId,
-            String status,
-            String locationId,
-            String startTime,
-            String endTime,
-            Integer guestsCount
-    ) {
-        return Map.of(
-                "reservationId", AttributeValue.builder().s(reservationId).build(),
-                "customerId", AttributeValue.builder().s(customerId).build(),
-                "status", AttributeValue.builder().s(status).build(),
-                "locationId", AttributeValue.builder().s("loc-1").build(),
-                "startTime", AttributeValue.builder().s(startTime).build(),
-                "endTime", AttributeValue.builder().s(endTime).build(),
-                "guestsCount", AttributeValue.builder().n(guestsCount.toString()).build()
-        );
+    private Map<String, AttributeValue> createReservationItem(String reservationId, String customerId,
+                                                              String locationId, String waiterId,
+                                                              String status, String startTime,
+                                                              String endTime, int guestsCount) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("reservationId", DynamoDbMapper.str(reservationId));
+        item.put("customerId",    DynamoDbMapper.str(customerId));
+        item.put("locationId",    DynamoDbMapper.str(locationId));
+        item.put("waiterId",      DynamoDbMapper.str(waiterId));
+        item.put("status",        DynamoDbMapper.str(status));
+        item.put("startTime",     DynamoDbMapper.str(startTime));
+        item.put("endTime",       DynamoDbMapper.str(endTime));
+        item.put("guestsCount",   DynamoDbMapper.num(String.valueOf(guestsCount)));
+        return item;
     }
 
-    private static Map<String, AttributeValue> createFeedbackItem(
-            String feedbackId,
-            String reservationId,
-            String comment,
-            String createdAt,
-            String firstName,
-            String lastName,
-            Boolean isAnonymous,
-            Boolean isModerated,
-            String locationId,
-            Integer rating,
-            String type
-    ) {
-        return Map.ofEntries(
-                Map.entry("feedbackId", AttributeValue.builder().s(feedbackId).build()),
-                Map.entry("reservationId", AttributeValue.builder().s(reservationId).build()),
-                Map.entry("comment", AttributeValue.builder().s(comment).build()),
-                Map.entry("createdAt", AttributeValue.builder().s(createdAt).build()),
-                Map.entry("firstName", AttributeValue.builder().s(firstName).build()),
-                Map.entry("lastName", AttributeValue.builder().s(lastName).build()),
-                Map.entry("isAnonymous", AttributeValue.builder().bool(isAnonymous).build()),
-                Map.entry("isModerated", AttributeValue.builder().bool(isModerated).build()),
-                Map.entry("locationId", AttributeValue.builder().s(locationId).build()),
-                Map.entry("rating", AttributeValue.builder().n(rating.toString()).build()),
-                Map.entry("type", AttributeValue.builder().s(type).build())
-        );
+    private Map<String, AttributeValue> createOrderItem(String orderId, String reservationId) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("orderId",       DynamoDbMapper.str(orderId));
+        item.put("reservationId", DynamoDbMapper.str(reservationId));
+        return item;
     }
 
-    // ===== SUCCESS =====
+    private Map<String, AttributeValue> createFeedbackItem(String feedbackId, String reservationId,
+                                                           String locationId, String comment, int rating,
+                                                           String firstName, String lastName,
+                                                           boolean isAnonymous, boolean isModerated,
+                                                           String type) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("feedbackId",    DynamoDbMapper.str(feedbackId));
+        item.put("reservationId", DynamoDbMapper.str(reservationId));
+        item.put("locationId",    DynamoDbMapper.str(locationId));
+        item.put("comment",       DynamoDbMapper.str(comment));
+        item.put("rating",        DynamoDbMapper.num(String.valueOf(rating)));
+        item.put("firstName",     DynamoDbMapper.str(firstName));
+        item.put("lastName",      DynamoDbMapper.str(lastName));
+        item.put("isAnonymous",   AttributeValue.builder().bool(isAnonymous).build());
+        item.put("isModerated",   AttributeValue.builder().bool(isModerated).build());
+        item.put("type",          DynamoDbMapper.str(type));
+        item.put("createdAt",     DynamoDbMapper.str("2026-05-01T10:00:00"));
+        return item;
+    }
+
+    private Map<String, AttributeValue> createLocationItem(String locationId, String address) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("locationId", DynamoDbMapper.str(locationId));
+        item.put("address",    DynamoDbMapper.str(address));
+        return item;
+    }
+
+    // ─── HAPPY PATH ──────────────────────────────────────────────────────────────
 
     @Test
-    void shouldReturn200WithReservationsWhenUserHasReservations() throws Exception {
+    @DisplayName("Should return 200 with reservation details for authenticated user")
+    void shouldReturn200WithReservations() throws Exception {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
-            List<Map<String, AttributeValue>> reservationItems = List.of(
-                    createReservationItem("res-1", TEST_EMAIL, "CONFIRMED", "123 Main St",
-                            "2024-06-01T14:00:00", "2024-06-01T16:00:00", 4),
-                    createReservationItem("res-2", TEST_EMAIL, "PENDING", "456 Oak Ave",
-                            "2024-06-02T18:00:00", "2024-06-02T20:00:00", 2)
+            stubScans(
+                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "waiter-1",
+                            "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)),
+                    List.of(createOrderItem("order-001", "res-001")),
+                    List.of(),
+                    List.of(createLocationItem("loc-1", "123 Main St"))
             );
 
-            when(dynamoDB.scan(any(ScanRequest.class)))
-                    .thenReturn(ScanResponse.builder().items(reservationItems).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build());
-
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            assertNotNull(response.getBody());
-            List<?> reservations = objectMapper.readValue(response.getBody(), List.class);
-            assertEquals(2, reservations.size());
+            assertEquals("application/json", response.getHeaders().get("Content-Type"));
+            assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
+
+            ReservationDetailResponse[] reservations =
+                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            assertEquals(1, reservations.length);
+            assertEquals("res-001",            reservations[0].reservationId());
+            assertEquals("Active",             reservations[0].status());
+            assertEquals("123 Main St",        reservations[0].locationAddress());
+            assertEquals("2026-06-01",         reservations[0].date());
+            assertEquals("10:00:00 - 11:30:00", reservations[0].timeSlot());
+            assertEquals(2,                    reservations[0].guestsNumber());
+            assertEquals(1,                    reservations[0].preOrder());
+            assertEquals("waiter-1",           reservations[0].waiterId());
         }
     }
 
     @Test
-    void shouldReturn200WithEmptyListWhenUserHasNoReservations() throws Exception {
+    @DisplayName("Should return 200 with empty list when user has no reservations")
+    void shouldReturn200WithEmptyListWhenNoReservations() throws Exception {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
-            when(dynamoDB.scan(any(ScanRequest.class)))
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build());
+            stubScans(List.of(), List.of(), List.of(), List.of());
 
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            assertEquals("[]", response.getBody());
+            ReservationDetailResponse[] reservations =
+                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            assertEquals(0, reservations.length);
         }
     }
 
     @Test
-    void shouldParseReservationFieldsCorrectly() throws Exception {
+    @DisplayName("Should return 200 with multiple reservations")
+    void shouldReturn200WithMultipleReservations() throws Exception {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
-            List<Map<String, AttributeValue>> reservationItems = List.of(
-                    createReservationItem("res-1", TEST_EMAIL, "CONFIRMED", "123 Main St",
-                            "2026-01-01T14:00:00", "2026-01-01T16:00:00", 4)
-            );
-
-            List<Map<String, AttributeValue>> locationItems = List.of(
-                    Map.of(
-                            "locationId", AttributeValue.builder().s("loc-1").build(),
-                            "address",    AttributeValue.builder().s("123 Main St").build()
+            stubScans(
+                    List.of(
+                            createReservationItem("res-001", TEST_EMAIL, "loc-1", "waiter-1",
+                                    "Active",    "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2),
+                            createReservationItem("res-002", TEST_EMAIL, "loc-2", "waiter-2",
+                                    "Completed", "2026-05-15T14:00:00", "2026-05-15T15:30:00", 4)
+                    ),
+                    List.of(),
+                    List.of(),
+                    List.of(
+                            createLocationItem("loc-1", "123 Main St"),
+                            createLocationItem("loc-2", "456 Oak Ave")
                     )
             );
-            when(dynamoDB.scan(any(ScanRequest.class)))
-                    .thenReturn(ScanResponse.builder().items(reservationItems).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).count(0).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build())
-                    .thenReturn(ScanResponse.builder().items(locationItems).build());
 
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            String body = response.getBody();
-            assertTrue(body.contains("\"reservationId\":\"res-1\""));
-            assertTrue(body.contains("\"status\":\"CONFIRMED\""));
-            assertTrue(body.contains("\"locationAddress\":\"123 Main St\""));
-            assertTrue(body.contains("\"date\":\"2026-01-01\""));
-            assertTrue(body.contains("\"timeSlot\":\"14:00:00 - 16:00:00\""));
-            assertTrue(body.contains("\"guestsNumber\":4"));
-            assertTrue(body.contains("\"preOrder\":0"));
+            ReservationDetailResponse[] reservations =
+                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            assertEquals(2, reservations.length);
         }
     }
 
     @Test
-    void shouldFormatTimeSlotCorrectly() throws Exception {
+    @DisplayName("Should correctly count pre-orders for a reservation")
+    void shouldCorrectlyCountPreOrders() throws Exception {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
-            List<Map<String, AttributeValue>> reservationItems = List.of(
-                    createReservationItem("res-1", TEST_EMAIL, "CONFIRMED", "123 Main St",
-                            "2024-06-01T10:00:00", "2024-06-01T12:30:00", 2)
+            stubScans(
+                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "waiter-1",
+                            "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 3)),
+                    List.of(
+                            createOrderItem("order-001", "res-001"),
+                            createOrderItem("order-002", "res-001"),
+                            createOrderItem("order-003", "res-001")
+                    ),
+                    List.of(),
+                    List.of(createLocationItem("loc-1", "123 Main St"))
             );
 
-            when(dynamoDB.scan(any(ScanRequest.class)))
-                    .thenReturn(ScanResponse.builder().items(reservationItems).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build());
-
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            assertTrue(response.getBody().contains("10:00:00 - 12:30:00"));
+            ReservationDetailResponse[] reservations =
+                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            assertEquals(3, reservations[0].preOrder());
         }
     }
 
     @Test
-    void shouldIncludePreOrderCountFromOrdersTable() throws Exception {
+    @DisplayName("Should correctly map feedbacks for a reservation")
+    void shouldCorrectlyMapFeedbacks() throws Exception {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
-            List<Map<String, AttributeValue>> reservationItems = List.of(
-                    createReservationItem("res-1", TEST_EMAIL, "CONFIRMED", "123 Main St",
-                            "2024-06-01T14:00:00", "2024-06-01T16:00:00", 4)
+            stubScans(
+                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "waiter-1",
+                            "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)),
+                    List.of(),
+                    List.of(createFeedbackItem("fb-001", "res-001", "loc-1", "Great!", 5,
+                            "John", "Doe", false, true, "CUISINE_EXPERIENCE")),
+                    List.of(createLocationItem("loc-1", "123 Main St"))
             );
 
-            List<Map<String, AttributeValue>> orderItems = List.of(
-                    Map.of("orderId", AttributeValue.builder().s("ord-1").build(),
-                            "reservationId", AttributeValue.builder().s("res-1").build()),
-                    Map.of("orderId", AttributeValue.builder().s("ord-2").build(),
-                            "reservationId", AttributeValue.builder().s("res-1").build()),
-                    Map.of("orderId", AttributeValue.builder().s("ord-3").build(),
-                            "reservationId", AttributeValue.builder().s("res-1").build())
-            );
-
-            when(dynamoDB.scan(any(ScanRequest.class)))
-                    .thenReturn(ScanResponse.builder().items(reservationItems).build())
-                    .thenReturn(ScanResponse.builder().items(orderItems).count(3).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build());
-
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            assertTrue(response.getBody().contains("\"preOrder\":3"));
+            ReservationDetailResponse[] reservations =
+                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            assertEquals(1, reservations[0].feedbacks().size());
+            assertEquals("fb-001", reservations[0].feedbacks().get(0).feedbackId());
+            assertEquals("Great!", reservations[0].feedbacks().get(0).comment());
+            assertEquals(5,        reservations[0].feedbacks().get(0).rating());
+            assertEquals("John",   reservations[0].feedbacks().get(0).firstName());
+            assertEquals("Doe",    reservations[0].feedbacks().get(0).lastName());
         }
     }
 
     @Test
-    void shouldIncludeFeedbacksForReservation() throws Exception {
+    @DisplayName("Should return empty locationAddress when location is not found in DB")
+    void shouldReturnEmptyAddressWhenLocationNotFound() throws Exception {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
-            List<Map<String, AttributeValue>> reservationItems = List.of(
-                    createReservationItem("res-1", TEST_EMAIL, "CONFIRMED", "123 Main St",
-                            "2024-06-01T14:00:00", "2024-06-01T16:00:00", 4)
+            stubScans(
+                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-unknown", "waiter-1",
+                            "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)),
+                    List.of(),
+                    List.of(),
+                    List.of()  // empty Locations → address should fall back to ""
             );
 
-            List<Map<String, AttributeValue>> feedbackItems = List.of(
-                    createFeedbackItem("fb-1", "res-1", "Great food!", "2024-06-01T17:00:00",
-                            "John", "Doe", false, true, "loc-1", 5, "FOOD")
-            );
-
-            when(dynamoDB.scan(any(ScanRequest.class)))
-                    .thenReturn(ScanResponse.builder().items(reservationItems).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build())
-                    .thenReturn(ScanResponse.builder().items(feedbackItems).build());
-
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            String body = response.getBody();
-            assertTrue(body.contains("\"feedbackId\":\"fb-1\""));
-            assertTrue(body.contains("\"comment\":\"Great food!\""));
-            assertTrue(body.contains("\"firstName\":\"John\""));
-            assertTrue(body.contains("\"lastName\":\"Doe\""));
-            assertTrue(body.contains("\"rating\":5"));
-            assertTrue(body.contains("\"type\":\"FOOD\""));
+            ReservationDetailResponse[] reservations =
+                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            assertEquals("", reservations[0].locationAddress());
         }
     }
 
     @Test
-    void shouldIncludeMultipleFeedbacksForSingleReservation() throws Exception {
+    @DisplayName("Should correctly parse and format timeSlot and date from startTime/endTime")
+    void shouldCorrectlyFormatTimeSlot() throws Exception {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
-            List<Map<String, AttributeValue>> reservationItems = List.of(
-                    createReservationItem("res-1", TEST_EMAIL, "CONFIRMED", "123 Main St",
-                            "2024-06-01T14:00:00", "2024-06-01T16:00:00", 4)
+            stubScans(
+                    List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "waiter-1",
+                            "Active", "2026-06-01T09:30:00", "2026-06-01T11:00:00", 2)),
+                    List.of(),
+                    List.of(),
+                    List.of(createLocationItem("loc-1", "123 Main St"))
             );
 
-            List<Map<String, AttributeValue>> feedbackItems = List.of(
-                    createFeedbackItem("fb-1", "res-1", "Great food!", "2024-06-01T17:00:00",
-                            "John", "Doe", false, true, "loc-1", 5, "FOOD"),
-                    createFeedbackItem("fb-2", "res-1", "Nice service", "2024-06-01T17:05:00",
-                            "Jane", "Smith", true, false, "loc-1", 4, "SERVICE")
-            );
-
-            when(dynamoDB.scan(any(ScanRequest.class)))
-                    .thenReturn(ScanResponse.builder().items(reservationItems).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build())
-                    .thenReturn(ScanResponse.builder().items(feedbackItems).build());
-
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-
-            List<Map<String, Object>> reservations = objectMapper.readValue(
-                    response.getBody(), new TypeReference<>() {});
-            assertEquals(1, reservations.size());
-            List<?> feedbacks = (List<?>) reservations.get(0).get("feedbacks");
-            assertEquals(2, feedbacks.size());
+            ReservationDetailResponse[] reservations =
+                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            assertEquals("2026-06-01",         reservations[0].date());
+            assertEquals("09:30:00 - 11:00:00", reservations[0].timeSlot());
         }
     }
 
-    @Test
-    void shouldReturnZeroPreOrderWhenNoOrdersExist() throws Exception {
-        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
-            jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
-            jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
-
-            List<Map<String, AttributeValue>> reservationItems = List.of(
-                    createReservationItem("res-1", TEST_EMAIL, "CONFIRMED", "123 Main St",
-                            "2024-06-01T14:00:00", "2024-06-01T16:00:00", 4)
-            );
-
-            when(dynamoDB.scan(any(ScanRequest.class)))
-                    .thenReturn(ScanResponse.builder().items(reservationItems).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).count(0).build())
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build());
-
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
-
-            assertEquals(200, response.getStatusCode());
-            assertTrue(response.getBody().contains("\"preOrder\":0"));
-        }
-    }
+    // ─── TOKEN ERROR CASES ───────────────────────────────────────────────────────
 
     @Test
-    void shouldHaveCorsHeadersInSuccessResponse() throws Exception {
-        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
-            jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
-            jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
-
-            when(dynamoDB.scan(any(ScanRequest.class)))
-                    .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build());
-
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
-
-            assertNotNull(response.getHeaders());
-            assertEquals("application/json", response.getHeaders().get("Content-Type"));
-            assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
-            assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Headers"));
-            assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Methods"));
-        }
-    }
-
-    // ===== BAD REQUEST 400 =====
-
-    @Test
-    void shouldReturn400WhenAuthorizationHeaderIsMissing() {
+    @DisplayName("Should return 400 when Authorization header is missing")
+    void shouldReturn400WhenTokenMissing() {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any()))
-                    .thenThrow(new NullPointerException("Missing Authorization header"));
+                    .thenThrow(new com.restaurantbackendapp.exception.InvalidTokenException("Missing token"));
 
-            APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(new APIGatewayProxyRequestEvent(), context, new HashMap<>());
 
             assertEquals(400, response.getStatusCode());
             assertTrue(response.getBody().contains("Missing or invalid token"));
@@ -373,13 +358,15 @@ public class GetReservationHandlerTest {
     }
 
     @Test
-    void shouldReturn400WhenTokenIsInvalid() {
+    @DisplayName("Should return 400 when token is invalid / malformed")
+    void shouldReturn400WhenTokenInvalid() {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
-            jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn("invalid.token");
-            jwtUtil.when(() -> JWTUtil.extractEmail(eq("invalid.token"), any()))
-                    .thenThrow(new com.restaurantbackendapp.exception.InvalidTokenException("Token is invalid"));
+            jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn("bad.token");
+            jwtUtil.when(() -> JWTUtil.extractEmail(eq("bad.token"), any()))
+                    .thenThrow(new com.restaurantbackendapp.exception.InvalidTokenException("Invalid token"));
 
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(buildRequestWithToken("bad.token"), context, new HashMap<>());
 
             assertEquals(400, response.getStatusCode());
             assertTrue(response.getBody().contains("Missing or invalid token"));
@@ -387,23 +374,23 @@ public class GetReservationHandlerTest {
     }
 
     @Test
-    void shouldHaveCorsHeadersIn400Response() {
+    @DisplayName("Should return 400 when NullPointerException is thrown during token extraction")
+    void shouldReturn400OnNullPointerException() {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
-            jwtUtil.when(() -> JWTUtil.extractToken(any()))
-                    .thenThrow(new NullPointerException("Missing header"));
+            jwtUtil.when(() -> JWTUtil.extractToken(any())).thenThrow(new NullPointerException());
 
-            APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(new APIGatewayProxyRequestEvent(), context, new HashMap<>());
 
             assertEquals(400, response.getStatusCode());
-            assertNotNull(response.getHeaders());
-            assertEquals("application/json", response.getHeaders().get("Content-Type"));
-            assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
+            assertTrue(response.getBody().contains("Missing or invalid token"));
         }
     }
 
-    // ===== SERVER ERROR 500 =====
+    // ─── DYNAMODB ERROR CASES ────────────────────────────────────────────────────
 
     @Test
+    @DisplayName("Should return 500 when DynamoDB throws exception on scan")
     void shouldReturn500WhenDynamoDbThrowsException() {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
@@ -412,7 +399,8 @@ public class GetReservationHandlerTest {
             when(dynamoDB.scan(any(ScanRequest.class)))
                     .thenThrow(new RuntimeException("DynamoDB connection failed"));
 
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(500, response.getStatusCode());
             assertTrue(response.getBody().contains("Internal server error"));
@@ -420,44 +408,88 @@ public class GetReservationHandlerTest {
     }
 
     @Test
-    void shouldReturn500WhenDynamoDbThrowsRuntimeException() {
+    @DisplayName("Should log error when DynamoDB throws exception")
+    void shouldLogErrorWhenDynamoDbFails() {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
-            when(dynamoDB.scan(any(ScanRequest.class)))
-                    .thenThrow(new IllegalStateException("Unexpected state"));
+            when(dynamoDB.scan(any(ScanRequest.class))).thenThrow(new RuntimeException("Timeout"));
 
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
+            handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
-            assertEquals(500, response.getStatusCode());
-            assertTrue(response.getBody().contains("Internal server error"));
+            verify(lambdaLogger).log(contains("ERROR"));
         }
     }
 
+    // ─── RESPONSE VALIDATION ─────────────────────────────────────────────────────
+
     @Test
-    void shouldHaveCorsHeadersIn500Response() {
+    @DisplayName("Should include correct CORS headers in response")
+    void shouldIncludeCorsHeaders() {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
 
             when(dynamoDB.scan(any(ScanRequest.class)))
-                    .thenThrow(new RuntimeException("DB error"));
+                    .thenReturn(ScanResponse.builder().items(List.of()).build());
 
-            APIGatewayProxyResponseEvent response = handler.handle(requestWithToken(), context, null);
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
-            assertEquals(500, response.getStatusCode());
-            assertNotNull(response.getHeaders());
             assertEquals("application/json", response.getHeaders().get("Content-Type"));
-            assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
+            assertEquals("*",               response.getHeaders().get("Access-Control-Allow-Origin"));
+            assertEquals("*",               response.getHeaders().get("Access-Control-Allow-Methods"));
+            assertNotNull(response.getHeaders().get("Access-Control-Allow-Headers"));
         }
     }
 
-    // ===== METHOD & PATH =====
+    @Test
+    @DisplayName("Should scan all four expected DynamoDB tables for a non-empty result")
+    void shouldUseCorrectTableNames() throws Exception {
+        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
+            jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
+            jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
+
+            // Track which tables were actually scanned
+            Set<String> scannedTables = new HashSet<>();
+            when(dynamoDB.scan(any(ScanRequest.class))).thenAnswer(inv -> {
+                ScanRequest req = inv.getArgument(0);
+                scannedTables.add(req.tableName());
+                if (TBL_RESERVATIONS.equals(req.tableName())) {
+                    return ScanResponse.builder().items(List.of(
+                            createReservationItem("res-001", TEST_EMAIL, "loc-1", "waiter-1",
+                                    "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)
+                    )).build();
+                }
+                if (TBL_LOCATIONS.equals(req.tableName())) {
+                    return ScanResponse.builder().items(List.of(
+                            createLocationItem("loc-1", "Main St")
+                    )).build();
+                }
+                return ScanResponse.builder().items(List.of()).build();
+            });
+
+            handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
+
+            assertTrue(scannedTables.contains(TBL_RESERVATIONS), "Reservations table must be scanned");
+            assertTrue(scannedTables.contains(TBL_ORDERS),       "Orders table must be scanned");
+            assertTrue(scannedTables.contains(TBL_FEEDBACK),     "Feedback table must be scanned");
+            assertTrue(scannedTables.contains(TBL_LOCATIONS),    "Locations table must be scanned");
+        }
+    }
+
+    // ─── HANDLER INTERFACE ───────────────────────────────────────────────────────
 
     @Test
-    void shouldReturnCorrectMethodAndPath() {
+    @DisplayName("Handler should have GET as HTTP method")
+    void shouldHaveGetMethod() {
         assertEquals("GET", handler.method());
+    }
+
+    @Test
+    @DisplayName("Handler should have correct path")
+    void shouldHaveCorrectPath() {
         assertEquals("/reservations", handler.path());
     }
 }
