@@ -453,7 +453,7 @@
       "team": "5"
     }
   },
-  "team-5-swagger-bucket": {
+  "tm5-team-5-swagger-bucket-dev": {
     "resource_type": "s3_bucket",
     "location": "eu-north-1",
     "public_access_block": {
