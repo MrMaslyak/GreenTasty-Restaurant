@@ -141,6 +141,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
             String tableId = DynamoDbAttributeHelper.getStringOrEmpty(item, "tableId");
             String locationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "locationId");
             Integer capacity = DynamoDbAttributeHelper.getIntegerOrNull(item, "capacity");
+            Integer number = DynamoDbAttributeHelper.getIntegerOrNull(item, "tableNumber");
 
             // Skip tables that do not meet capacity criteria
             if (guests != null && capacity != null && capacity < guests) {
@@ -165,6 +166,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
 
             tables.add(new TableResponse(
                     tableId,
+                    number,
                     locationId,
                     locationAddress,
                     locationImgUrl,
@@ -225,10 +227,12 @@ public class GetAvailableTablesHandler implements RouteHandler {
         List<TableResponse> tables = new ArrayList<>(response.items().size());
         for (var item : response.items()) {
             String tableId = DynamoDbAttributeHelper.getStringOrEmpty(item, "tableId");
+            Integer number = DynamoDbAttributeHelper.getIntegerOrNull(item, "tableNumber");
             Integer capacity = DynamoDbAttributeHelper.getIntegerOrNull(item, "capacity");
 
             tables.add(new TableResponse(
                     tableId,
+                    number,
                     locationId,
                     location.address(),
                     location.imageUrl(),
@@ -421,6 +425,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
 
             tablesWithSlots.add(new TableResponse(
                     table.tableId(),
+                    table.tableNumber(),
                     table.locationId(),
                     table.locationAddress(),
                     table.locationImgUrl(),

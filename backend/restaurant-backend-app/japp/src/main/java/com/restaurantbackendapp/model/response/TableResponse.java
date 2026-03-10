@@ -4,6 +4,7 @@ import java.util.List;
 
 public record TableResponse(
         String tableId,
+        Integer tableNumber,
         String locationId,
         String locationAddress,
         String locationImgUrl,
