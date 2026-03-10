@@ -102,7 +102,7 @@ public class GetReservationHandler implements RouteHandler {
 
                 ScanResponse scanOrderResponse = dynamoDB.scan(scanOrderRequest);
 
-                Integer preOrder = scanOrderResponse.count();
+                Integer preOrder = scanOrderResponse.items().size();
 
                 ScanRequest scanFeedbackRequest = ScanRequest.builder()
                         .tableName(TABLE_PREFIX + "-" + TABLE_NAME_FEEDBACKS)
