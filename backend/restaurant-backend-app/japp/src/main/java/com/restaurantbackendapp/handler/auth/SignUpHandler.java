@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.CognitoClientId;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.di.annotation.UserPoolId;
@@ -196,7 +197,12 @@ public class SignUpHandler implements RouteHandler {
             context.getLogger().log("ERROR: " + e.getMessage());
             System.out.println(e.getMessage());
             return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
-        } catch (UsernameExistsException e) {
+        } catch (UnrecognizedPropertyException e){
+            context.getLogger().log("ERROR: " + e.getMessage());
+            System.out.println(e.getMessage());
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+        }
+        catch (UsernameExistsException e) {
             context.getLogger().log("ERROR: " + e.getMessage());
             System.out.println(e.getMessage());
             return createSimpleResponse(409, Map.of("message", e.getMessage()), objectMapper, HEADERS);

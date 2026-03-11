@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.CognitoClientId;
 import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
@@ -80,6 +81,9 @@ public class RefreshTokenHandler implements RouteHandler {
             return createSimpleResponse(200, responseBody, objectMapper, HEADERS);
 
         } catch (IllegalArgumentException e) {
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+        } catch (UnrecognizedPropertyException e){
+            context.getLogger().log("ERROR: " + e.getMessage());
             return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (NotAuthorizedException e) {
             // if the token has expired or is invalid

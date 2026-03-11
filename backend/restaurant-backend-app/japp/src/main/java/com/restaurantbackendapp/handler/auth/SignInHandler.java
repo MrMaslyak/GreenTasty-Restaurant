@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.CognitoClientId;
 import com.restaurantbackendapp.di.annotation.UserPoolId;
 import com.restaurantbackendapp.model.request.SignInRequest;
@@ -104,6 +105,9 @@ public class SignInHandler implements RouteHandler {
             return createSimpleResponse(200, responseBody, objectMapper, HEADERS);
         } catch (IllegalArgumentException e) {
             // Validator returns descriptive error messages by design
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+        } catch (UnrecognizedPropertyException e){
+            context.getLogger().log("ERROR: " + e.getMessage());
             return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (UserNotFoundException e) {
             return createSimpleResponse(404, Map.of("message", "User not found"), objectMapper, HEADERS);
