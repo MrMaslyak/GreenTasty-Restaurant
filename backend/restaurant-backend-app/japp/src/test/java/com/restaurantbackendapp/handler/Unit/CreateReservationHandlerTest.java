@@ -803,4 +803,16 @@ public class CreateReservationHandlerTest {
 
         assertEquals(200, response.getStatusCode());
     }
+
+    @Test
+    void shouldReturn400WhenUnknownFieldProvided() {
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setHeaders(Map.of("Authorization", "Bearer " + token));
+        request.setBody("{\"locationId\":\"loc-1\",\"tableNumber\":\"5\",\"date\":\"" + RESERVATION_DATE + "\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\",\"unknownField\":\"oops\"}");
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+    }
 }

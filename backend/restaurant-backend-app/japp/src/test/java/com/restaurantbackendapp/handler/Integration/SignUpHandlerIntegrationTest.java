@@ -178,6 +178,22 @@ class SignUpHandlerIntegrationTest {
         assertTrue(isUserInCognitoGroup(TEST_EMAIL_ADMIN, "ADMIN"));
     }
 
+    // ===== UNKNOWN FIELD 400 =====
+
+    @Test
+    @Order(4)
+    void shouldReturn400WhenUnknownFieldProvided() {
+        var request = new APIGatewayProxyRequestEvent().withBody(
+                "{\"firstName\":\"" + FIRST_NAME + "\",\"lastName\":\"" + LAST_NAME + "\"," +
+                        "\"email\":\"" + TEST_EMAIL_CUSTOMER + "\",\"password\":\"" + VALID_PASSWORD + "\"," +
+                        "\"unknownField\":\"oops\"}"
+        );
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+    }
+
     // ===== DUPLICATE EMAIL =====
 
     @Test

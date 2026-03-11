@@ -245,6 +245,18 @@ public class SignInHandlerIntegrationTest {
 
     @Test
     @Order(11)
+    void shouldReturn400WhenUnknownFieldProvided() {
+        var request = new APIGatewayProxyRequestEvent().withBody(
+                "{\"email\":\"" + TEST_EMAIL_CUSTOMER + "\",\"password\":\"" + VALID_PASSWORD + "\",\"unknownField\":\"oops\"}"
+        );
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+    }
+
+    @Test
+    @Order(12)
     void shouldReturn400WhenBodyIsNull() {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent().withBody(null);
 
