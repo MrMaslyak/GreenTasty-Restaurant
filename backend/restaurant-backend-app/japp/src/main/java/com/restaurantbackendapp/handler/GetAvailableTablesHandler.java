@@ -14,6 +14,7 @@ import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.model.response.TableResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.AvailabilityScheduler;
+import com.restaurantbackendapp.util.DateUtils;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.util.S3Service;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -90,6 +91,11 @@ public class GetAvailableTablesHandler implements RouteHandler {
                 query = TableAvailabilityQueryParser.parse(queryParams, WORK_START_HOUR, WORK_END_HOUR, TIME_TO_EAT_MIN);
             } catch (IllegalArgumentException e) {
                 return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+            }
+
+            if (query.date() != null && query.from() != null && DateUtils.isDateInPast(query.date(), query.from())) {
+                return createSimpleResponse(400,
+                        Map.of("message", "Date and time cannot be in the past."), objectMapper, HEADERS);
             }
 
             List<TableResponse> tables;
