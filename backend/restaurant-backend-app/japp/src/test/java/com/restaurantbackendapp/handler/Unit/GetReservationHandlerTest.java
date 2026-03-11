@@ -365,17 +365,17 @@ public class GetReservationHandlerTest {
     // ─── TOKEN ERROR CASES ───────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("Should return 400 when Authorization header is missing")
+    @DisplayName("Should return 401 when Authorization header is missing")
     void shouldReturn400WhenTokenMissing() {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any()))
-                    .thenThrow(new com.restaurantbackendapp.exception.InvalidTokenException("Missing token"));
+                    .thenThrow(new com.restaurantbackendapp.exception.InvalidTokenException("Authorization header is required"));
 
             APIGatewayProxyResponseEvent response =
                     handler.handle(new APIGatewayProxyRequestEvent(), context, new HashMap<>());
 
-            assertEquals(400, response.getStatusCode());
-            assertTrue(response.getBody().contains("Missing or invalid token"));
+            assertEquals(401, response.getStatusCode());
+            assertTrue(response.getBody().contains("Expired or invalid token"));
         }
     }
 
@@ -390,8 +390,8 @@ public class GetReservationHandlerTest {
             APIGatewayProxyResponseEvent response =
                     handler.handle(buildRequestWithToken("bad.token"), context, new HashMap<>());
 
-            assertEquals(400, response.getStatusCode());
-            assertTrue(response.getBody().contains("Missing or invalid token"));
+            assertEquals(401, response.getStatusCode());
+            assertTrue(response.getBody().contains("Expired or invalid token"));
         }
     }
 
@@ -405,7 +405,7 @@ public class GetReservationHandlerTest {
                     handler.handle(new APIGatewayProxyRequestEvent(), context, new HashMap<>());
 
             assertEquals(400, response.getStatusCode());
-            assertTrue(response.getBody().contains("Missing or invalid token"));
+            assertTrue(response.getBody().contains("Missing token"));
         }
     }
 
