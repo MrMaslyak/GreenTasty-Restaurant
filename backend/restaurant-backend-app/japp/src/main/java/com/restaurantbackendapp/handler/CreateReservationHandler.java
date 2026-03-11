@@ -15,6 +15,7 @@ import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.request.ReservationRequest;
 import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
+import com.restaurantbackendapp.util.DateUtils;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.util.JWTUtil;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -81,6 +82,7 @@ public class CreateReservationHandler implements RouteHandler {
             }
 
             // 2. Parse request body
+            //TODO: parse and validate query fields
             ReservationRequest req = objectMapper.readValue(request.getBody(), ReservationRequest.class);
 
             if (req.locationId == null || req.tableNumber == null ||
@@ -95,7 +97,7 @@ public class CreateReservationHandler implements RouteHandler {
                         Map.of("message", "tableNumber must be a valid number"), objectMapper, HEADERS);
             }
 
-            if (isDateInPast(req.date, req.timeFrom)) {
+            if (DateUtils.isDateInPast(req.date, req.timeFrom)) {
                 return createSimpleResponse(400,
                         Map.of("message", "Reservation time cannot be in the past"), objectMapper, HEADERS);
             }
@@ -268,22 +270,6 @@ public class CreateReservationHandler implements RouteHandler {
         }
 
         return false;
-    }
-
-    /**
-     * Check if a date is in the past
-     *
-     * @param date     Date to check
-     * @param timeFrom Time to check
-     * @return True if the date and time has already passed, false otherwise
-     */
-    private static boolean isDateInPast(String date, String timeFrom) {
-        OffsetDateTime requestedStart = OffsetDateTime.of(
-                LocalDate.parse(date),
-                LocalTime.parse(timeFrom),
-                ZoneOffset.UTC
-        );
-        return requestedStart.isBefore(OffsetDateTime.now(ZoneOffset.UTC));
     }
 
     /**

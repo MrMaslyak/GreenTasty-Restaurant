@@ -121,6 +121,22 @@ public class GetAvailableTablesHandlerTest {
     }
 
     @Test
+    void shouldReturn400WhenDateAndTimeAreInThePast() {
+        LocalDate pastDate = LocalDate.now().minusDays(1);
+
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(Map.of(
+                "date", pastDate.format(DateTimeFormatter.ISO_LOCAL_DATE),
+                "time", "12:00"
+        ));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Date and time cannot be in the past."));
+    }
+
+    @Test
     void shouldReturn400WhenDateFormatIsInvalid() {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setQueryStringParameters(Map.of("date", "01-01-2026"));
@@ -227,10 +243,11 @@ public class GetAvailableTablesHandlerTest {
     @Test
     void shouldApplyCombinedLocationGuestsDateAndTimeFilters() {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        LocalDate date = LocalDate.now().plusDays(1);
         request.setQueryStringParameters(Map.of(
                 "locationId", "loc-1",
                 "guests", "4",
-                "date", "2026-01-01",
+                "date", date.toString(),
                 "time", "12:00"
         ));
 
@@ -244,8 +261,11 @@ public class GetAvailableTablesHandlerTest {
                         createTableItem("table-2", "loc-1", 6)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build());
+
+        String startTime = date.atTime(12, 30).format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'"));
+        String endTime = date.atTime(13, 15).format(DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss'Z'"));
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
-                createReservationItem("table-2", "2026-01-01T12:30:00Z", "2026-01-01T13:15:00Z", "Active")
+                createReservationItem("table-2", startTime, endTime, "Active")
         )).build());
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
@@ -258,9 +278,10 @@ public class GetAvailableTablesHandlerTest {
     @Test
     void shouldKeepTableWhenReservationDoesNotOverlapRequestedSlot() {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        LocalDate date = LocalDate.now().plusDays(1);
         request.setQueryStringParameters(Map.of(
                 "locationId", "loc-1",
-                "date", "2026-01-01",
+                "date", date.toString(),
                 "time", "12:00"
         ));
 
@@ -285,9 +306,10 @@ public class GetAvailableTablesHandlerTest {
     @Test
     void shouldIgnoreMalformedReservationTimestampsDuringAvailabilityCheck() {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        LocalDate date = LocalDate.now().plusDays(1);
         request.setQueryStringParameters(Map.of(
                 "locationId", "loc-1",
-                "date", "2026-01-01",
+                "date", date.toString(),
                 "time", "12:00"
         ));
 
