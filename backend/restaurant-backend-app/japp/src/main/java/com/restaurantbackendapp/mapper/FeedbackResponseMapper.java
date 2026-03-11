@@ -14,7 +14,6 @@ public class FeedbackResponseMapper {
         int dbRating = getRateSafely(item);
         String dbComment = DynamoDbAttributeHelper.getStringOrEmpty(item, "comment");
         String dbCreatedAt = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdAt");
-        String dbType = DynamoDbAttributeHelper.getStringOrEmpty(item, "type");
 
         boolean isAnonymous = item.containsKey("isAnonymous") &&
                 item.get("isAnonymous").bool() != null &&
@@ -28,9 +27,7 @@ public class FeedbackResponseMapper {
                 dbComment,
                 userName,
                 userAvatarUrl,
-                dbCreatedAt,
-                dbType
-        );
+                dbCreatedAt);
     }
 
     private static int getRateSafely(Map<String, AttributeValue> item) {
