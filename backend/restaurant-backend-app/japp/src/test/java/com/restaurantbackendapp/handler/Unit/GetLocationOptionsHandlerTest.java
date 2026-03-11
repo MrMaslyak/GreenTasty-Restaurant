@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.locations.GetLocationOptionsHandler;
 import com.restaurantbackendapp.model.response.LocationBriefResponse;
@@ -358,7 +359,15 @@ public class GetLocationOptionsHandlerTest {
 
     private List<LocationBriefResponse> parseLocationList(String body) {
         try {
-            return Arrays.asList(objectMapper.readValue(body, LocationBriefResponse[].class));
+            // Tell Jackson exactly what shape the JSON is now
+            Map<String, List<LocationBriefResponse>> responseMap = objectMapper.readValue(
+                    body,
+                    new TypeReference<Map<String, List<LocationBriefResponse>>>() {}
+            );
+
+            // Extract and return just the list
+            return responseMap.get("locations");
+
         } catch (IOException e) {
             fail("Failed to parse response: " + e.getMessage());
             return Collections.emptyList();
