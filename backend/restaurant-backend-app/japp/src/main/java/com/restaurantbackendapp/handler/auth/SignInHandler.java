@@ -107,8 +107,14 @@ public class SignInHandler implements RouteHandler {
             // Validator returns descriptive error messages by design
             return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (UnrecognizedPropertyException e){
+            String unknownField = e.getPropertyName();
+            String userMessage = String.format(
+                    "Unknown field \"%s\" in the query. Allowed fields: %s.",
+                    unknownField,
+                    String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
+            );
             context.getLogger().log("ERROR: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HEADERS);
         } catch (UserNotFoundException e) {
             return createSimpleResponse(404, Map.of("message", "User not found"), objectMapper, HEADERS);
         } catch (NotAuthorizedException e) {

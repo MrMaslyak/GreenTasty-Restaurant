@@ -158,9 +158,14 @@ public class UpdateReservationHandler implements RouteHandler {
             return createSimpleResponse(200, response, objectMapper, HEADERS);
 
         } catch (UnrecognizedPropertyException e){
+            String unknownField = e.getPropertyName();
+            String userMessage = String.format(
+                    "Unknown field \"%s\" in the query. Allowed fields: %s.",
+                    unknownField,
+                    String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
+            );
             context.getLogger().log("ERROR: " + e.getMessage());
-            System.out.println(e.getMessage());
-            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HEADERS);
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
             return createSimpleResponse(500,
