@@ -10,6 +10,7 @@ import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminUserGlobalSignOutRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.NotAuthorizedException;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.RevokeTokenRequest;
 
 import javax.inject.Inject;
 import java.util.Base64;
@@ -54,9 +55,7 @@ public class SignOutHandler implements RouteHandler {
     @Override
     public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
         try {
-            // Take ID Token from header Authorization
             Map<String, String> headers = request.getHeaders();
-
             String authHeader = headers == null ? null :
                     headers.entrySet().stream()
                             .filter(e -> "authorization".equalsIgnoreCase(e.getKey()))
@@ -68,14 +67,25 @@ public class SignOutHandler implements RouteHandler {
                 return createSimpleResponse(401, Map.of("message", "Authorization header is required"), objectMapper, HEADERS);
             }
 
-            String idToken = authHeader.startsWith("Bearer ")
-                    ? authHeader.substring(7)
-                    : authHeader;
-
-            // Decode JWT payload
+            String idToken = authHeader.startsWith("Bearer ") ? authHeader.substring(7) : authHeader;
             String username = extractUsernameFromJwt(idToken);
 
-            // adminUserGlobalSignOut
+            String refreshToken = null;
+            if (request.getBody() != null && !request.getBody().isBlank()) {
+                Map<String, String> body = objectMapper.readValue(request.getBody(), Map.class);
+                refreshToken = body.get("refreshToken");
+            }
+            String appClientId = System.getenv("COGNITO_CLIENT_ID");
+
+            if (refreshToken != null && !refreshToken.isBlank()) {
+                cognitoClient.revokeToken(
+                        RevokeTokenRequest.builder()
+                                .token(refreshToken)
+                                .clientId(appClientId)
+                                .build()
+                );
+            }
+
             cognitoClient.adminUserGlobalSignOut(
                     AdminUserGlobalSignOutRequest.builder()
                             .userPoolId(userPoolId)
