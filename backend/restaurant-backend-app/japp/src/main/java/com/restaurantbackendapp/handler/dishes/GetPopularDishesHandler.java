@@ -86,7 +86,7 @@ public class GetPopularDishesHandler implements RouteHandler {
                     .map(item -> DishResponseMapper.fromAttributeValue(item, s3Service))
                     .toList();
 
-            return createSimpleResponse(200, dishes, objectMapper, HEADERS);
+            return createSimpleResponse(200, Map.of("dishes", dishes), objectMapper, HEADERS);
 
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
