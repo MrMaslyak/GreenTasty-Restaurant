@@ -120,19 +120,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
-                }
-              }
-            }
           }
         }
       }
@@ -203,19 +190,6 @@
               }
             }
           },
-          "404": {
-            "description": "User not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "User not found"
-                }
-              }
-            }
-          },
           "422": {
             "description": "User not authorized (e.g. wrong password)",
             "content": {
@@ -225,19 +199,6 @@
                 },
                 "example": {
                   "message": "User not authorized"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Server-side sign in error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Server-side sign in error"
                 }
               }
             }
@@ -318,19 +279,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
-                }
-              }
-            }
           }
         }
       }
@@ -374,19 +322,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
-                }
-              }
-            }
           }
         }
       }
@@ -412,33 +347,20 @@
                 },
                 "example": [
                   {
-                    "id": "dish-12345",
+                    "id": "dish-002",
                     "name": "Grilled Salmon",
                     "price": 25.5,
                     "weight": 350,
                     "imageUrl": "https://s3.amazonaws.com/your-bucket/salmon.png?X-Amz-Algorithm=..."
                   },
                   {
-                    "id": "dish-67890",
+                    "id": "dish-002",
                     "name": "Caesar Salad",
                     "price": 12.0,
                     "weight": 250,
                     "imageUrl": "https://s3.amazonaws.com/your-bucket/salad.png?X-Amz-Algorithm=..."
                   }
                 ]
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
-                }
               }
             }
           }
@@ -463,19 +385,6 @@
                   "items": {
                     "$ref": "#/components/schemas/LocationResponse"
                   }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
                 }
               }
             }
@@ -504,19 +413,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
-                }
-              }
-            }
           }
         }
       }
@@ -538,7 +434,7 @@
             "schema": {
               "type": "string"
             },
-            "example": "672846d5c951184d705b65d7"
+            "example": "loc-001"
           }
         ],
         "responses": {
@@ -567,19 +463,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
-                }
-              }
-            }
           }
         }
       }
@@ -601,7 +484,7 @@
             "schema": {
               "type": "string"
             },
-            "example": "a5d95674-e4aa-43be-8d50-7f26bcc17da0"
+            "example": "loc-001"
           },
           {
             "name": "type",
@@ -678,19 +561,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
-                }
-              }
-            }
           }
         }
       }
@@ -712,7 +582,7 @@
             "schema": {
               "type": "string"
             },
-            "example": "672846d5c951184d705b65d7"
+            "example": "loc-001"
           },
           {
             "name": "date",
@@ -769,10 +639,14 @@
                 },
                 "examples": {
                   "Invalid Time": {
-                    "value": { "message": "Time must be within a single day." }
+                    "value": {
+                      "message": "Time must be within a single day."
+                    }
                   },
                   "Outside Hours": {
-                    "value": { "message": "Start time must be after 10 and before 22." }
+                    "value": {
+                      "message": "Start time must be after 10 and before 22."
+                    }
                   }
                 }
               }
@@ -786,20 +660,7 @@
                   "$ref": "#/components/schemas/MessageResponse"
                 },
                 "example": {
-                  "message": "Location with ID 672846d5c951184d705b65d7 not found."
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
+                  "message": "Location with ID loc-0012 not found."
                 }
               }
             }
@@ -823,7 +684,7 @@
                 "$ref": "#/components/schemas/ReservationRequest"
               },
               "example": {
-                "locationId": "672846d5c951184d705b65d7",
+                "locationId": "loc-001",
                 "tableNumber": "1",
                 "date": "2026-03-11",
                 "guestsNumber": "4",
@@ -854,10 +715,14 @@
                 },
                 "examples": {
                   "Missing Fields": {
-                    "value": { "message": "Missing required fields" }
+                    "value": {
+                      "message": "Missing required fields"
+                    }
                   },
                   "Invalid Number": {
-                    "value": { "message": "tableNumber must be a valid number" }
+                    "value": {
+                      "message": "tableNumber must be a valid number"
+                    }
                   }
                 }
               }
@@ -901,19 +766,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -954,19 +806,6 @@
                 },
                 "example": {
                   "message": "Missing or invalid token"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
                 }
               }
             }
@@ -1060,19 +899,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
-                }
-              }
-            }
           }
         },
         "security": [
@@ -1107,13 +933,6 @@
                 "$ref": "#/components/schemas/ReservationPatchRequest"
               },
               "examples": {
-                "Update time only": {
-                  "summary": "Update time only",
-                  "value": {
-                    "timeFrom": "13:30",
-                    "timeTo": "15:00"
-                  }
-                },
                 "Update all allowed fields": {
                   "summary": "Update all allowed fields",
                   "value": {
@@ -1211,19 +1030,6 @@
                 },
                 "example": {
                   "message": "This table is already booked for the selected time"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal server error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal server error"
                 }
               }
             }
@@ -1353,85 +1159,6 @@
           }
         }
       },
-
-      "FeedbackResponse": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "rate": {
-            "type": "integer"
-          },
-          "comment": {
-            "type": "string"
-          },
-          "userName": {
-            "type": "string"
-          },
-          "userAvatarUrl": {
-            "type": "string"
-          },
-          "date": {
-            "type": "string"
-          },
-          "type": {
-            "type": "string"
-          },
-          "locationId": {
-            "type": "string"
-          }
-        }
-      },
-      "PageFeedbackResponse": {
-        "type": "object",
-        "properties": {
-          "totalPages": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "totalElements": {
-            "type": "integer",
-            "format": "int64"
-          },
-          "size": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "content": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FeedbackResponse"
-            }
-          },
-          "number": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "sort": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SortObject"
-            }
-          },
-          "first": {
-            "type": "boolean"
-          },
-          "last": {
-            "type": "boolean"
-          },
-          "numberOfElements": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageable": {
-            "$ref": "#/components/schemas/PageableObject"
-          },
-          "empty": {
-            "type": "boolean"
-          }
-        }
-      },
       "LocationResponse": {
         "type": "object",
         "properties": {
@@ -1502,6 +1229,15 @@
       "PageFeedbackListResponse": {
         "type": "object",
         "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackByLocationResponse"
+            }
+          },
+          "pageable": {
+            "$ref": "#/components/schemas/PageableObject"
+          },
           "totalPages": {
             "type": "integer",
             "format": "int32"
@@ -1510,15 +1246,15 @@
             "type": "integer",
             "format": "int32"
           },
+          "last": {
+            "type": "boolean"
+          },
+          "first": {
+            "type": "boolean"
+          },
           "size": {
             "type": "integer",
             "format": "int32"
-          },
-          "content": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/FeedbackByLocationResponse"
-            }
           },
           "number": {
             "type": "integer",
@@ -1530,18 +1266,9 @@
               "$ref": "#/components/schemas/SortObject"
             }
           },
-          "first": {
-            "type": "boolean"
-          },
-          "last": {
-            "type": "boolean"
-          },
           "numberOfElements": {
             "type": "integer",
             "format": "int32"
-          },
-          "pageable": {
-            "$ref": "#/components/schemas/PageableObject"
           },
           "empty": {
             "type": "boolean"
@@ -1555,6 +1282,14 @@
             "type": "integer",
             "format": "int32"
           },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
           "sort": {
             "type": "array",
             "items": {
@@ -1563,14 +1298,6 @@
           },
           "paged": {
             "type": "boolean"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageNumber": {
-            "type": "integer",
-            "format": "int32"
           },
           "unpaged": {
             "type": "boolean"
@@ -1583,13 +1310,13 @@
           "direction": {
             "type": "string"
           },
-          "nullHandling": {
+          "property": {
             "type": "string"
           },
           "ascending": {
             "type": "boolean"
           },
-          "property": {
+          "nullHandling": {
             "type": "string"
           },
           "ignoreCase": {
@@ -1603,16 +1330,17 @@
           "tableId": {
             "type": "string"
           },
+          "tableNumber": {
+            "type": "integer"
+          },
           "locationId": {
             "type": "string"
           },
           "locationAddress": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "locationImgUrl": {
-            "type": "string",
-            "nullable": true
+            "type": "string"
           },
           "capacity": {
             "type": "integer"
@@ -1628,12 +1356,24 @@
       "ReservationRequest": {
         "type": "object",
         "properties": {
-          "locationId": { "type": "string" },
-          "tableNumber": { "type": "string" },
-          "date": { "type": "string" },
-          "guestsNumber": { "type": "string" },
-          "timeFrom": { "type": "string" },
-          "timeTo": { "type": "string" }
+          "locationId": {
+            "type": "string"
+          },
+          "tableNumber": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "guestsNumber": {
+            "type": "string"
+          },
+          "timeFrom": {
+            "type": "string"
+          },
+          "timeTo": {
+            "type": "string"
+          }
         },
         "required": [
           "locationId",
@@ -1646,14 +1386,32 @@
       "ReservationResponse": {
         "type": "object",
         "properties": {
-          "reservationId": { "type": "string" },
-          "customerId": { "type": "string" },
-          "waiterId": { "type": "string", "nullable": true },
-          "tableId": { "type": "string" },
-          "date": { "type": "string" },
-          "time": { "type": "string" },
-          "guests": { "type": "integer", "nullable": true },
-          "status": { "type": "string" }
+          "reservationId": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "waiterId": {
+            "type": "string",
+            "nullable": true
+          },
+          "tableId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "guests": {
+            "type": "integer",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          }
         }
       },
       "ReservationPatchRequest": {
@@ -1710,29 +1468,65 @@
       "FeedbackInformation": {
         "type": "object",
         "properties": {
-          "feedbackId": { "type": "string" },
-          "comment": { "type": "string" },
-          "createdAt": { "type": "string" },
-          "firstName": { "type": "string" },
-          "isAnonymous": { "type": "boolean" },
-          "isModerated": { "type": "boolean" },
-          "lastName": { "type": "string" },
-          "locationId": { "type": "string" },
-          "rating": { "type": "integer" },
-          "type": { "type": "string" }
+          "feedbackId": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "isAnonymous": {
+            "type": "boolean"
+          },
+          "isModerated": {
+            "type": "boolean"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "rating": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          }
         }
       },
       "ReservationDetailResponse": {
         "type": "object",
         "properties": {
-          "reservationId": { "type": "string" },
-          "status": { "type": "string" },
-          "locationAddress": { "type": "string" },
-          "date": { "type": "string" },
-          "timeSlot": { "type": "string" },
-          "guestsNumber": { "type": "integer" },
-          "preOrder": { "type": "integer" },
-          "waiter": { "type": "string" },
+          "reservationId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "locationAddress": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "timeSlot": {
+            "type": "string"
+          },
+          "guestsNumber": {
+            "type": "integer"
+          },
+          "preOrder": {
+            "type": "integer"
+          },
+          "waiter": {
+            "type": "string"
+          },
           "feedbacks": {
             "type": "array",
             "items": {
@@ -1744,18 +1538,42 @@
       "CancelledReservationResponse": {
         "type": "object",
         "properties": {
-          "reservationId": { "type": "string" },
-          "customerId": { "type": "string" },
-          "waiterId": { "type": "string" },
-          "tableId": { "type": "string" },
-          "locationId": { "type": "string" },
-          "guestsCount": { "type": "integer" },
-          "startTime": { "type": "string" },
-          "endTime": { "type": "string" },
-          "status": { "type": "string" },
-          "isAnonymous": { "type": "boolean" },
-          "createdBy": { "type": "string" },
-          "createdAt": { "type": "string" }
+          "reservationId": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "waiterId": {
+            "type": "string"
+          },
+          "tableId": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "guestsCount": {
+            "type": "integer"
+          },
+          "startTime": {
+            "type": "string"
+          },
+          "endTime": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "isAnonymous": {
+            "type": "boolean"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
         }
       }
     },
