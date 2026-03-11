@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetReservationHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
@@ -138,6 +139,23 @@ class GetReservationIntegrationTest {
         }
     }
 
+    private ReservationDetailResponse[] parseReservationsResponse(String body) {
+        try {
+            // Tell Jackson to expect the {"reservations": [...]} wrapper
+            Map<String, ReservationDetailResponse[]> responseMap = objectMapper.readValue(
+                    body,
+                    new TypeReference<Map<String, ReservationDetailResponse[]>>() {}
+            );
+
+            // Extract and return just the array
+            return responseMap.get("reservations");
+
+        } catch (Exception e) {
+            fail("Failed to parse reservations response: " + e.getMessage());
+            return new ReservationDetailResponse[0]; // Prevents NullPointerExceptions later
+        }
+    }
+
     // ===== HAPPY PATH =====
 
     @Test
@@ -152,8 +170,7 @@ class GetReservationIntegrationTest {
 
         
         assertEquals(200, response.getStatusCode());
-        ReservationDetailResponse[] reservations = objectMapper.readValue(
-                response.getBody(), ReservationDetailResponse[].class);
+        ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
         assertEquals(2, reservations.length, "Should return exactly 2 reservations for test user");
         System.out.println("Test passed: found " + reservations.length + " reservations");
@@ -169,8 +186,7 @@ class GetReservationIntegrationTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
         assertEquals(200, response.getStatusCode());
-        ReservationDetailResponse[] reservations = objectMapper.readValue(
-                response.getBody(), ReservationDetailResponse[].class);
+        ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
         for (ReservationDetailResponse res : reservations) {
             assertEquals("100 Integration Test Blvd", res.locationAddress());
@@ -188,8 +204,7 @@ class GetReservationIntegrationTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
         assertEquals(200, response.getStatusCode());
-        ReservationDetailResponse[] reservations = objectMapper.readValue(
-                response.getBody(), ReservationDetailResponse[].class);
+        ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
         Optional<ReservationDetailResponse> res1 = Arrays.stream(reservations)
                 .filter(r -> reservationId1.equals(r.reservationId()))
@@ -219,8 +234,7 @@ class GetReservationIntegrationTest {
 
         
         assertEquals(200, response.getStatusCode());
-        ReservationDetailResponse[] reservations = objectMapper.readValue(
-                response.getBody(), ReservationDetailResponse[].class);
+        ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
         Optional<ReservationDetailResponse> res1 = Arrays.stream(reservations)
                 .filter(r -> reservationId1.equals(r.reservationId()))
@@ -247,8 +261,7 @@ class GetReservationIntegrationTest {
 
         
         assertEquals(200, response.getStatusCode());
-        ReservationDetailResponse[] reservations = objectMapper.readValue(
-                response.getBody(), ReservationDetailResponse[].class);
+        ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
         Optional<ReservationDetailResponse> res1 = Arrays.stream(reservations)
                 .filter(r -> reservationId1.equals(r.reservationId()))
@@ -271,8 +284,7 @@ class GetReservationIntegrationTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
         assertEquals(200, response.getStatusCode());
-        ReservationDetailResponse[] reservations = objectMapper.readValue(
-                response.getBody(), ReservationDetailResponse[].class);
+        ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
         assertEquals(0, reservations.length);
 
         System.out.println("Test passed: empty list returned for user with no reservations");
@@ -292,8 +304,7 @@ class GetReservationIntegrationTest {
             APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            ReservationDetailResponse[] reservations = objectMapper.readValue(
-                    response.getBody(), ReservationDetailResponse[].class);
+            ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
             boolean containsOtherRes = Arrays.stream(reservations)
                     .anyMatch(r -> otherResId.equals(r.reservationId()));
@@ -316,8 +327,7 @@ class GetReservationIntegrationTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
         
         assertEquals(200, response.getStatusCode());
-        ReservationDetailResponse[] reservations = objectMapper.readValue(
-                response.getBody(), ReservationDetailResponse[].class);
+        ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
         Optional<ReservationDetailResponse> res2 = Arrays.stream(reservations)
                 .filter(r -> reservationId2.equals(r.reservationId()))
@@ -382,23 +392,6 @@ class GetReservationIntegrationTest {
         assertEquals("*", response.getHeaders().get("Access-Control-Allow-Methods"));
 
         System.out.println("Test passed: CORS headers present");
-    }
-
-    @Test
-    @Order(12)
-    @DisplayName("Should return response body as a valid JSON array")
-    void shouldReturnValidJsonArray() throws Exception {
-        
-        APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
-        assertEquals(200, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().startsWith("["), "Body should be a JSON array");
-        assertTrue(response.getBody().endsWith("]"), "Body should be a JSON array");
-        assertDoesNotThrow(() ->
-                objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class));
-
-        System.out.println("Test passed: response is valid JSON array");
     }
 
     // ===== HELPER METHODS =====

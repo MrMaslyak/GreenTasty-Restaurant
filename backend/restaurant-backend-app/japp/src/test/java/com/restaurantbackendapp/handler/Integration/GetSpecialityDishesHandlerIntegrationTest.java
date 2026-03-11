@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.dishes.GetSpecialityDishesHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
@@ -146,6 +147,22 @@ class GetSpecialityDishesHandlerIntegrationTest {
         }
     }
 
+    private DishResponse[] parseDishesResponse(String body) {
+        try {
+            // Map the wrapper object {"dishes": [...]} using TypeReference
+            Map<String, DishResponse[]> responseMap = objectMapper.readValue(
+                    body,
+                    new TypeReference<Map<String, DishResponse[]>>() {}
+            );
+
+            return responseMap.get("dishes");
+
+        } catch (Exception e) {
+            fail("Failed to parse dishes response: " + e.getMessage());
+            return new DishResponse[0];
+        }
+    }
+
     // ===== SUCCESS CASES =====
 
     @Test
@@ -163,7 +180,7 @@ class GetSpecialityDishesHandlerIntegrationTest {
         assertNotNull(response.getBody());
         assertEquals("application/json", response.getHeaders().get("Content-Type"));
 
-        DishResponse[] dishes = objectMapper.readValue(response.getBody(), DishResponse[].class);
+        DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(2, dishes.length, "Should return 2 speciality dishes for location1");
 
         // Verify all returned dishes are specialities
@@ -193,7 +210,7 @@ class GetSpecialityDishesHandlerIntegrationTest {
 
         // Assert
         assertEquals(200, response.getStatusCode());
-        DishResponse[] dishes = objectMapper.readValue(response.getBody(), DishResponse[].class);
+        DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(1, dishes.length, "Should return 1 speciality dish for location2");
         assertEquals("Kobe Beef Steak", dishes[0].name());
         assertEquals(95.0, dishes[0].price());
@@ -212,7 +229,7 @@ class GetSpecialityDishesHandlerIntegrationTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", locationId1));
 
         // Assert
-        DishResponse[] dishes = objectMapper.readValue(response.getBody(), DishResponse[].class);
+        DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(2, dishes.length, "Should only return speciality dishes, not regular ones");
 
         // Verify none of the returned dishes are the regular pasta
@@ -234,7 +251,7 @@ class GetSpecialityDishesHandlerIntegrationTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", locationId1));
 
         // Assert
-        DishResponse[] dishes = objectMapper.readValue(response.getBody(), DishResponse[].class);
+        DishResponse[] dishes = parseDishesResponse(response.getBody());
 
         // Verify all attributes are properly mapped
         for (DishResponse dish : dishes) {
@@ -276,7 +293,7 @@ class GetSpecialityDishesHandlerIntegrationTest {
 
             // Assert
             assertEquals(200, response.getStatusCode());
-            DishResponse[] dishes = objectMapper.readValue(response.getBody(), DishResponse[].class);
+            DishResponse[] dishes = parseDishesResponse(response.getBody());
             assertEquals(0, dishes.length, "Should return empty array when no speciality dishes");
 
             System.out.println("Test passed: Empty array returned when no speciality dishes");
@@ -325,28 +342,6 @@ class GetSpecialityDishesHandlerIntegrationTest {
         assertNotNull(response.getHeaders().get("Access-Control-Allow-Headers"));
 
         System.out.println("Test passed: CORS headers present");
-    }
-
-    @Test
-    @Order(8)
-    @DisplayName("Should return valid JSON array format")
-    void shouldReturnValidJsonArray() throws Exception {
-        // Arrange
-        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
-
-        // Act
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", locationId1));
-
-        // Assert
-        assertEquals(200, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().startsWith("["), "Response should be a JSON array");
-        assertTrue(response.getBody().endsWith("]"), "Response should be a JSON array");
-
-        // Verify it can be parsed as valid JSON
-        assertDoesNotThrow(() -> objectMapper.readValue(response.getBody(), DishResponse[].class));
-
-        System.out.println("Test passed: Valid JSON array returned");
     }
 
     // ===== HANDLER INTERFACE TESTS =====
