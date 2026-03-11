@@ -6,6 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.response.UpdateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
@@ -83,13 +84,22 @@ public class UpdateReservationHandler implements RouteHandler {
 
             String customerId = DynamoDbAttributeHelper.getStringOrEmpty(existing, "customerId");
             String waiterId = DynamoDbAttributeHelper.getStringOrEmpty(existing, "waiterId");
+            String status = DynamoDbAttributeHelper.getStringOrEmpty(existing, "status");
+            
 
             if (!hasAccess(callerId, customerId, waiterId)) {
                 return createSimpleResponse(403,
                         Map.of("message", "Access denied"), objectMapper, HEADERS);
             }
 
+            if (!"Reserved".equals(status)) {
+                return createSimpleResponse(400,
+                        Map.of("message", "Only reservations with status 'Reserved' can be modified"),
+                        objectMapper, HEADERS);
+            }
+
             UpdateFields fields = resolveFields(request.getBody(), existing);
+            
 
             if (!isValidDuration(fields.timeFrom(), fields.timeTo())) {
                 return createSimpleResponse(400,
@@ -110,18 +120,39 @@ public class UpdateReservationHandler implements RouteHandler {
                         objectMapper, HEADERS);
             }
 
+            RestaurantTable table = getTable(tableId);
+
+            if (table == null) {
+                return createSimpleResponse(404,
+                        Map.of("message", "Table not found"), objectMapper, HEADERS);
+            }
+
+            Integer guestsNumber;
+            try {
+                guestsNumber = Integer.parseInt(fields.guests());
+
+                if (guestsNumber < 1) {
+                    return createSimpleResponse(400,
+                            Map.of("message", "guests must be at least 1"), objectMapper, HEADERS);
+                }
+            } catch (NumberFormatException e) {
+                return createSimpleResponse(400,
+                        Map.of("message", "guests must be a valid number"), objectMapper, HEADERS);
+            }
+            if (table.capacity < Integer.parseInt(fields.guests())) {
+                return createSimpleResponse(400,
+                        Map.of("message", "Table capacity is not enough for the selected guests"),
+                        objectMapper, HEADERS);
+            }
+
+            String locationAddress = getLocationAddress(table.locationId);
+
             persistUpdate(reservationId, fields);
 
-            String status = DynamoDbAttributeHelper.getStringOrEmpty(existing, "status");
-
-            Integer tableNumber = getTableNumber(tableId);
-            String locationId = getLocationId(reservationId);
-            String locationAddress = getLocationAddress(locationId);
-
             UpdateReservationResponse response = new UpdateReservationResponse(
-                    reservationId, locationAddress, customerId, waiterId, tableId, tableNumber,
+                    reservationId, locationAddress, customerId, waiterId, tableId, table.tableNumber,
                     fields.date(), fields.timeFrom() + "-" + fields.timeTo(),
-                    Integer.parseInt(fields.guests()), status
+                    guestsNumber, status
             );
             return createSimpleResponse(200, response, objectMapper, HEADERS);
 
@@ -130,19 +161,6 @@ public class UpdateReservationHandler implements RouteHandler {
             return createSimpleResponse(500,
                     Map.of("message", "Internal server error"), objectMapper, HEADERS);
         }
-    }
-
-    private String getLocationId(String reservationId) {
-        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
-                .tableName(TABLE_PREFIX + "-Reservations")
-                .key(Map.of("reservationId", AttributeValue.builder().s(reservationId).build()))
-                .build());
-
-        Map<String, AttributeValue> item = response.item();
-        if (item == null || item.isEmpty()) {
-            return "";
-        }
-        return item.getOrDefault("locationId", AttributeValue.builder().s("").build()).s();
     }
 
     private String getLocationAddress(String locationId) {
@@ -202,7 +220,7 @@ public class UpdateReservationHandler implements RouteHandler {
 
         JsonNode node = objectMapper.readTree(body);
         return new UpdateFields(
-                node.has("date")         ? node.get("date").asText()         : existingDate,
+                existingDate,
                 node.has("timeFrom")     ? node.get("timeFrom").asText()     : existingTimeFrom,
                 node.has("timeTo")       ? node.get("timeTo").asText()       : existingTimeTo,
                 node.has("guestsNumber") ? node.get("guestsNumber").asText() : existingGuests
@@ -240,7 +258,7 @@ public class UpdateReservationHandler implements RouteHandler {
     }
 
     private boolean hasConflict(String currentReservationId, String tableId,
-                                String newDate, String timeFrom, String timeTo) {
+                                String date, String timeFrom, String timeTo) {
         try {
             ScanRequest scanRequest = ScanRequest.builder()
                     .tableName(TABLE_PREFIX + "-Reservations")
@@ -251,7 +269,7 @@ public class UpdateReservationHandler implements RouteHandler {
                     .expressionAttributeNames(Map.of("#s", "status"))
                     .expressionAttributeValues(Map.of(
                             ":tid",      AttributeValue.builder().s(tableId).build(),
-                            ":date",     AttributeValue.builder().s(newDate).build(),
+                            ":date",     AttributeValue.builder().s(date).build(),
                             ":selfId",   AttributeValue.builder().s(currentReservationId).build(),
                             ":cancelled",AttributeValue.builder().s("Cancelled").build()
                     ))
@@ -272,16 +290,24 @@ public class UpdateReservationHandler implements RouteHandler {
         return false;
     }
 
-    private Integer getTableNumber(String tableId) {
+    private RestaurantTable getTable(String tableId) {
         GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
                 .tableName(TABLE_PREFIX + "-Tables")
                 .key(Map.of("tableId", AttributeValue.builder().s(tableId).build()))
                 .build());
         if (response.hasItem()) {
-            return DynamoDbAttributeHelper.getIntegerOrNull(response.item(), "tableNumber");
+            Map<String, AttributeValue> item = response.item();
+            return new RestaurantTable(
+                    DynamoDbAttributeHelper.getStringOrEmpty(item, "tableId"),
+                    DynamoDbAttributeHelper.getStringOrEmpty(item, "locationId"),
+                    DynamoDbAttributeHelper.getIntegerOrNull(item, "capacity"),
+                    DynamoDbAttributeHelper.getIntegerOrNull(item, "tableNumber"),
+                    DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId")
+            );
         }
         return null;
     }
+
 
     private int parseMinutes(String time) {
         if (time == null || !time.contains(":")) return 0;
