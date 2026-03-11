@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.dishes.GetPopularDishesHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
@@ -128,6 +129,22 @@ class GetPopularDishesIntegrationTest {
         }
     }
 
+    private DishResponse[] parseDishesResponse(String body) {
+        try {
+            // Map the wrapper object {"dishes": [...]}
+            Map<String, DishResponse[]> responseMap = objectMapper.readValue(
+                    body,
+                    new TypeReference<Map<String, DishResponse[]>>() {}
+            );
+
+            return responseMap.get("dishes");
+
+        } catch (Exception e) {
+            fail("Failed to parse dishes response: " + e.getMessage());
+            return new DishResponse[0];
+        }
+    }
+
     // ===== HAPPY PATH =====
 
     @Test
@@ -139,7 +156,7 @@ class GetPopularDishesIntegrationTest {
 
         
         assertEquals(200, response.getStatusCode());
-        DishResponse[] dishes = objectMapper.readValue(response.getBody(), DishResponse[].class);
+        DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(4, dishes.length, "Should return exactly top 4 popular dishes");
 
         System.out.println("Test passed: 4 popular dishes returned");
@@ -154,7 +171,7 @@ class GetPopularDishesIntegrationTest {
 
         
         assertEquals(200, response.getStatusCode());
-        DishResponse[] dishes = objectMapper.readValue(response.getBody(), DishResponse[].class);
+        DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(4, dishes.length);
 
         // Verify top 4 by name (orderCount: 50, 40, 30, 20)
@@ -177,7 +194,7 @@ class GetPopularDishesIntegrationTest {
 
         
         assertEquals(200, response.getStatusCode());
-        DishResponse[] dishes = objectMapper.readValue(response.getBody(), DishResponse[].class);
+        DishResponse[] dishes = parseDishesResponse(response.getBody());
 
         boolean containsUnpopular = Arrays.stream(dishes)
                 .anyMatch(d -> "Unpopular Soup".equals(d.name()));
@@ -195,7 +212,7 @@ class GetPopularDishesIntegrationTest {
 
         
         assertEquals(200, response.getStatusCode());
-        DishResponse[] dishes = objectMapper.readValue(response.getBody(), DishResponse[].class);
+        DishResponse[] dishes = parseDishesResponse(response.getBody());
 
         for (DishResponse dish : dishes) {
             assertNotNull(dish.id(),       "id must not be null");
@@ -229,7 +246,7 @@ class GetPopularDishesIntegrationTest {
 
         
         assertEquals(200, response.getStatusCode());
-        DishResponse[] dishes = objectMapper.readValue(response.getBody(), DishResponse[].class);
+        DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(0, dishes.length, "Should return empty array when nothing qualifies");
 
         System.out.println("Test passed: empty array returned when no popular dishes exist");
@@ -249,7 +266,7 @@ class GetPopularDishesIntegrationTest {
 
         
         assertEquals(200, response.getStatusCode());
-        DishResponse[] dishes = objectMapper.readValue(response.getBody(), DishResponse[].class);
+        DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(2, dishes.length, "Should return only 2 popular dishes");
 
         System.out.println("Test passed: fewer than 4 returned when less qualify");
@@ -267,7 +284,7 @@ class GetPopularDishesIntegrationTest {
 
         
         assertEquals(200, response.getStatusCode());
-        DishResponse[] dishes = objectMapper.readValue(response.getBody(), DishResponse[].class);
+        DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(4, dishes.length, "Should return exactly 4 when exactly 4 qualify");
 
         System.out.println("Test passed: exactly 4 returned when exactly 4 qualify");
@@ -291,23 +308,6 @@ class GetPopularDishesIntegrationTest {
         assertNotNull(response.getHeaders().get("Access-Control-Allow-Headers"));
 
         System.out.println("Test passed: CORS headers correct");
-    }
-
-    @Test
-    @Order(9)
-    @DisplayName("Should return valid JSON array format")
-    void shouldReturnValidJsonArray() throws Exception {
-        
-        APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
-
-        
-        assertEquals(200, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().startsWith("["), "Body should be a JSON array");
-        assertTrue(response.getBody().endsWith("]"),   "Body should be a JSON array");
-        assertDoesNotThrow(() -> objectMapper.readValue(response.getBody(), DishResponse[].class));
-
-        System.out.println("Test passed: valid JSON array returned");
     }
 
     // ===== HANDLER INTERFACE =====

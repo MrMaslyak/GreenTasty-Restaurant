@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetAvailableTablesHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
@@ -117,6 +118,22 @@ class GetAvailableTablesHandlerIntegrationTest {
         }
     }
 
+    private TableResponse[] parseTablesResponse(String body) {
+        try {
+            // Map the wrapper object {"tables": [...]}
+            Map<String, TableResponse[]> responseMap = objectMapper.readValue(
+                    body,
+                    new TypeReference<Map<String, TableResponse[]>>() {}
+            );
+
+            return responseMap.get("tables");
+
+        } catch (Exception e) {
+            fail("Failed to parse tables response: " + e.getMessage());
+            return new TableResponse[0]; // Prevents NullPointerExceptions later in the test
+        }
+    }
+
     @Test
     void shouldReturnAvailableTablesForFutureDateTimeAndExcludeBookedOnes() throws Exception {
         String locationId = createLocation();
@@ -139,7 +156,7 @@ class GetAvailableTablesHandlerIntegrationTest {
         assertEquals("application/json", response.getHeaders().get("Content-Type"));
         assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
 
-        TableResponse[] body = objectMapper.readValue(response.getBody(), TableResponse[].class);
+        TableResponse[] body = parseTablesResponse(response.getBody());
         assertEquals(1, body.length);
         assertEquals(table2, body[0].tableId());
         assertEquals(locationId, body[0].locationId());
@@ -163,7 +180,7 @@ class GetAvailableTablesHandlerIntegrationTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
 
         assertEquals(200, response.getStatusCode());
-        TableResponse[] body = objectMapper.readValue(response.getBody(), TableResponse[].class);
+        TableResponse[] body = parseTablesResponse(response.getBody());
         assertEquals(1, body.length);
         assertEquals(table2, body[0].tableId());
     }
@@ -189,7 +206,7 @@ class GetAvailableTablesHandlerIntegrationTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
 
         assertEquals(200, response.getStatusCode());
-        TableResponse[] body = objectMapper.readValue(response.getBody(), TableResponse[].class);
+        TableResponse[] body = parseTablesResponse(response.getBody());
         assertEquals(1, body.length);
         assertEquals(table2, body[0].tableId());
     }
@@ -209,7 +226,7 @@ class GetAvailableTablesHandlerIntegrationTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
 
         assertEquals(200, response.getStatusCode());
-        TableResponse[] body = objectMapper.readValue(response.getBody(), TableResponse[].class);
+        TableResponse[] body = parseTablesResponse(response.getBody());
         assertEquals(2, body.length);
         assertEquals(table1, body[0].tableId());
         assertEquals(table2, body[1].tableId());
