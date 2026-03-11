@@ -48,7 +48,7 @@
           "Auth"
         ],
         "summary": "Register a new user account",
-        "description": "Creates a new user account in the system. Validates input fields (firstName, lastName, email, and password), checks if the email is already registered, and creates the user in AWS Cognito. The user's role (CUSTOMER, WAITER, or ADMIN) is automatically determined by checking if their email exists in the StaffEmailList table. Users are automatically confirmed and assigned to the appropriate group. Validation rules: firstName, lastName, email, and password are all required; email must be in valid email format; password must meet Cognito requirements.",
+        "description": "Creates a new user account in the system. Validates input fields (firstName, lastName, email, and password), checks if the email is already registered, and creates the user in AWS Cognito. The user's role (CUSTOMER, WAITER, or ADMIN) is automatically determined by checking if their email exists in the StaffEmailList table.",
         "operationId": "signup",
         "requestBody": {
           "description": "User parameters",
@@ -130,7 +130,7 @@
           "Auth"
         ],
         "summary": "Authenticate user and obtain tokens",
-        "description": "Authenticates a user with their email and password using AWS Cognito. On successful authentication, returns three tokens (idToken, accessToken, refreshToken) along with the user's full name and assigned role (CUSTOMER, WAITER, or ADMIN). The role is determined by the user's group membership in Cognito. Validation: email and password are required and validated for non-empty values. Response includes tokens for API authorization and user metadata for UI display.",
+        "description": "Authenticates a user with their email and password using AWS Cognito. On successful authentication, returns three tokens (idToken, accessToken, refreshToken) along with the user's full name and assigned role (CUSTOMER, WAITER, or ADMIN).",
         "operationId": "login",
         "requestBody": {
           "description": "User parameters",
@@ -144,7 +144,7 @@
                   "summary": "Valid SignInRequest",
                   "value": {
                     "email": "jhon_smith@example.com",
-                    "password": "Y2kjqKHX"
+                    "password": "Y2kjqKHXs32.d"
                   }
                 },
                 "Modified value": {
@@ -190,6 +190,19 @@
               }
             }
           },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "User not found"
+                }
+              }
+            }
+          },
           "422": {
             "description": "User not authorized (e.g. wrong password)",
             "content": {
@@ -212,7 +225,7 @@
           "Auth"
         ],
         "summary": "Refresh access and ID tokens",
-        "description": "Exchanges a valid refresh token for new access and ID tokens. Use this endpoint when your access token is about to expire. The refresh token itself does not expire and can be reused multiple times. Validation: refreshToken is required and must not be blank. Returns new tokens that can be used for subsequent API requests.",
+        "description": "Exchanges a valid refresh token for new access and ID tokens. Use this endpoint when your access token is about to expire.",
         "operationId": "refreshToken",
         "requestBody": {
           "description": "Refresh token parameter",
@@ -289,7 +302,7 @@
           "Auth"
         ],
         "summary": "Sign out the authenticated user",
-        "description": "Invalidates all tokens for the authenticated user across all devices and sessions. Requires a valid Authorization header containing the user's ID token. The token is extracted from the Authorization header (with or without 'Bearer ' prefix). After signing out, the user must sign in again to obtain new tokens. This operation performs a global sign-out on the AWS Cognito user pool.",
+        "description": "Invalidates all tokens for the authenticated user across all devices and sessions.",
         "operationId": "signOut",
         "security": [
           {
@@ -332,7 +345,7 @@
           "Dishes"
         ],
         "summary": "Retrieve the most popular dishes",
-        "description": "Returns up to 4 of the most popular dishes based on order count. Only dishes with an order count of 10 or higher are included in the results. Results are sorted in descending order by order count (most popular first). Each dish includes its ID, name, price, weight (in grams), and a presigned S3 URL to the dish image.",
+        "description": "Returns up to 4 of the most popular dishes based on order count. Only dishes with an order count of 10 or higher are included.",
         "operationId": "getPopularDishes",
         "responses": {
           "200": {
@@ -340,27 +353,27 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DishResponse"
+                  "type": "object",
+                  "properties": {
+                    "dishes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DishResponse"
+                      }
+                    }
                   }
                 },
-                "example": [
-                  {
-                    "id": "dish-002",
-                    "name": "Grilled Salmon",
-                    "price": 25.5,
-                    "weight": 350,
-                    "imageUrl": "https://s3.amazonaws.com/your-bucket/salmon.png?X-Amz-Algorithm=..."
-                  },
-                  {
-                    "id": "dish-002",
-                    "name": "Caesar Salad",
-                    "price": 12.0,
-                    "weight": 250,
-                    "imageUrl": "https://s3.amazonaws.com/your-bucket/salad.png?X-Amz-Algorithm=..."
-                  }
-                ]
+                "example": {
+                  "dishes": [
+                    {
+                      "id": "dish-002",
+                      "name": "Grilled Salmon",
+                      "price": 25.5,
+                      "weight": 350,
+                      "imageUrl": "https://s3.amazonaws.com/your-bucket/salmon.png?X-Amz-Algorithm=..."
+                    }
+                  ]
+                }
               }
             }
           }
@@ -373,7 +386,7 @@
           "Locations"
         ],
         "summary": "Retrieve all restaurant locations",
-        "description": "Returns a list of all restaurant locations with complete details including ID, address, description, total table capacity, average occupancy percentage, image URL, and overall rating. This endpoint is used to display location information to customers for browsing and selecting restaurants.",
+        "description": "Returns a list of all restaurant locations with complete details including ID, address, description, total table capacity, average occupancy percentage, image URL, and overall rating.",
         "operationId": "getLocations",
         "responses": {
           "200": {
@@ -381,9 +394,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LocationResponse"
+                  "type": "object",
+                  "properties": {
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LocationResponse"
+                      }
+                    }
                   }
                 }
               }
@@ -398,7 +416,7 @@
           "Locations"
         ],
         "summary": "Retrieve location options for dropdown selection",
-        "description": "Returns a simplified list of all restaurant locations containing only essential fields: ID and address. This endpoint is optimized for use in dropdown/select menus where displaying full location details is unnecessary. The response is lightweight and suitable for client-side filtering and selection.",
+        "description": "Returns a simplified list of all restaurant locations containing only essential fields: ID and address.",
         "operationId": "getLocationOptions",
         "responses": {
           "200": {
@@ -406,9 +424,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LocationBriefResponse"
+                  "type": "object",
+                  "properties": {
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LocationBriefResponse"
+                      }
+                    }
                   }
                 }
               }
@@ -423,7 +446,7 @@
           "Locations"
         ],
         "summary": "Retrieve speciality dishes for a specific location",
-        "description": "Returns all dishes marked as specialities (isSpecial=true) for a given restaurant location. Speciality dishes are curated menu items unique to each location. Each dish includes ID, name, price, weight (in grams), and a presigned S3 URL to the dish image.",
+        "description": "Returns all dishes marked as specialities (isSpecial=true) for a given restaurant location.",
         "operationId": "getSpecialityDishes",
         "parameters": [
           {
@@ -443,9 +466,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DishResponse"
+                  "type": "object",
+                  "properties": {
+                    "dishes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DishResponse"
+                      }
+                    }
                   }
                 }
               }
@@ -473,7 +501,7 @@
           "Locations"
         ],
         "summary": "Retrieve paginated feedbacks for a location",
-        "description": "Returns a paginated list of customer feedbacks for a specific restaurant location, filtered by feedback type. Two feedback types are supported: CUISINE_EXPERIENCE (for food/menu feedback) and SERVICE_QUALITY (for service-related feedback). Results support multi-field sorting and pagination. Path parameter 'id' is the location ID. Query parameter 'type' is required and must be either CUISINE_EXPERIENCE or SERVICE_QUALITY. Optional query parameters: page (0-based index, default 0), size (results per page, default 20), and sort (array of sort criteria in format 'property,direction', e.g., 'rate,desc').",
+        "description": "Returns a paginated list of customer feedbacks for a specific restaurant location, filtered by feedback type (CUISINE_EXPERIENCE or SERVICE_QUALITY).",
         "operationId": "getFeedbacks",
         "parameters": [
           {
@@ -517,18 +545,18 @@
           {
             "name": "size",
             "in": "query",
-            "description": "The size of the page to be returned. Default is 20.",
+            "description": "The size of the page to be returned. Default is 4.",
             "required": false,
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "default": 20
+              "default": 4
             }
           },
           {
             "name": "sort",
             "in": "query",
-            "description": "Sorting criteria in the format: property,direction (e.g., rate,desc).",
+            "description": "Sorting criteria in the format: property,direction (rate,desc|asc / date,desc|asc).",
             "required": false,
             "schema": {
               "type": "array",
@@ -557,7 +585,7 @@
                   "$ref": "#/components/schemas/MessageResponse"
                 },
                 "example": {
-                  "message": "Missing or invalid 'type' query parameter. Must be CUISINE_EXPERIENCE or SERVICE_QUALITY"
+                  "message": "Missing or invalid 'type' query parameter."
                 }
               }
             }
@@ -571,7 +599,7 @@
           "Bookings"
         ],
         "summary": "Search for available tables for reservation",
-        "description": "Returns a list of available tables matching the search criteria. Supports filtering by location, date, time, and number of guests. All query parameters are optional. When date and time are provided, the endpoint checks table availability and includes available time slots (15-minute intervals) for each table. Validation: date must be in YYYY-MM-DD format; time must be in HH:mm format and between 10:00-22:00 (restaurant hours); guests must be a positive integer. Time slot duration is automatically set to 90 minutes. Returns empty list if no tables match the criteria.",
+        "description": "Returns a list of available tables matching the search criteria. Supports filtering by location, date, time, and number of guests. All query parameters are optional. When date and time are provided, the endpoint checks table availability and includes available time slots (15-minute intervals) for each table.",
         "operationId": "getTables",
         "parameters": [
           {
@@ -622,9 +650,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TableResponse"
+                  "type": "object",
+                  "properties": {
+                    "tables": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TableResponse"
+                      }
+                    }
                   }
                 }
               }
@@ -674,7 +707,7 @@
           "Bookings"
         ],
         "summary": "Create a table reservation",
-        "description": "Books a table for the authenticated customer. Extracts the customer ID from the Authorization token and validates all required reservation fields. The system checks for booking conflicts with existing reservations (including cleanup time). Required fields: locationId, tableNumber (as string, must be convertible to integer), date (YYYY-MM-DD), timeFrom (HH:mm), timeTo (HH:mm). Optional field: guestsNumber. Validates that the table exists at the specified location and that the requested time slot is available. Returns the created reservation with ID, customer info, table ID, and status. Requires valid Authorization header with user token.",
+        "description": "Books a table for the authenticated customer. Extracts the customer ID from the Authorization token and validates all required reservation fields. The system checks for booking conflicts with existing reservations.",
         "operationId": "bookTable",
         "requestBody": {
           "description": "Reservation request parameters",
@@ -701,7 +734,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReservationResponse"
+                  "$ref": "#/components/schemas/CreateReservationResponse"
                 }
               }
             }
@@ -749,7 +782,7 @@
                   "$ref": "#/components/schemas/MessageResponse"
                 },
                 "example": {
-                  "message": "Table not found for locationId: 672846d5c951184d705b65d7 and tableNumber: 1"
+                  "message": "Table not found for locationId: loc-001 and tableNumber: 1"
                 }
               }
             }
@@ -781,7 +814,7 @@
           "Reservations"
         ],
         "summary": "Retrieve all reservations for the authenticated user",
-        "description": "Returns a list of all active and past reservations for the authenticated customer. Extracts the customer ID from the Authorization token. Each reservation includes: ID, status (Reserved/Cancelled), location address, date, time slot (formatted as HH:mm - HH:mm), number of guests, pre-order count (number of dishes ordered), waiter name, and associated feedback items with details. Feedback items include rating, comment, date, user information, and type. Requires valid Authorization header with user token.",
+        "description": "Returns a list of all active and past reservations for the authenticated customer. Extracts the customer ID from the Authorization token.",
         "operationId": "getReservations",
         "responses": {
           "200": {
@@ -789,9 +822,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ReservationDetailResponse"
+                  "type": "object",
+                  "properties": {
+                    "reservations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReservationDetailResponse"
+                      }
+                    }
                   }
                 }
               }
@@ -805,7 +843,20 @@
                   "$ref": "#/components/schemas/MessageResponse"
                 },
                 "example": {
-                  "message": "Missing or invalid token"
+                  "message": "Missing token"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Expired or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Expired or invalid token"
                 }
               }
             }
@@ -819,100 +870,12 @@
       }
     },
     "/reservations/{id}": {
-      "delete": {
-        "tags": [
-          "Reservations"
-        ],
-        "summary": "Cancel an existing reservation",
-        "description": "Cancels a reservation by changing its status to CANCELLED. The customer can only cancel their own reservations, but waiters can also cancel reservations assigned to them. Cancellation is only allowed if more than 30 minutes remain before the reservation start time. Path parameter 'id' is the reservation ID. Returns the updated reservation with status=CANCELLED. Requires valid Authorization header with user token.",
-        "operationId": "deleteReservation",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "description": "ID of the reservation to cancel",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Reservation cancelled successfully",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CancelledReservationResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Too late to cancel",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Cancellation is not allowed less than 30 minutes before reservation time"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Unauthorized"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Access denied (trying to delete someone else's reservation)",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Access denied"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Reservation not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Reservation not found"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "tm5-user-pool-authorizer": []
-          }
-        ]
-      },
       "patch": {
         "tags": [
           "Reservations"
         ],
         "summary": "Update an existing reservation (partial)",
-        "description": "Partially updates an existing reservation. The customer can only modify their own reservations, but waiters can also modify reservations assigned to them. All fields in the request body are optional; only provided fields are updated. Supports updating date, timeFrom, timeTo, and guestsNumber. Validation: reservation duration must be exactly 90 minutes (timeTo - timeFrom must equal 90 minutes); modification is not allowed if less than 30 minutes remain before the reservation start time; the updated time slot must not conflict with other reservations for the same table. Path parameter 'id' is the reservation ID. Returns the updated reservation details. Requires valid Authorization header with user token.",
+        "description": "Partially updates an existing reservation. The customer can only modify their own reservations. All fields in the request body are optional; only provided fields are updated.",
         "operationId": "updateReservation",
         "parameters": [
           {
@@ -953,7 +916,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReservationPatchResponse"
+                  "$ref": "#/components/schemas/UpdateReservationResponse"
                 }
               }
             }
@@ -1030,6 +993,94 @@
                 },
                 "example": {
                   "message": "This table is already booked for the selected time"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Reservations"
+        ],
+        "summary": "Cancel an existing reservation",
+        "description": "Cancels a reservation by changing its status to CANCELLED.",
+        "operationId": "deleteReservation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID of the reservation to cancel",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reservation cancelled successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelledReservationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Too late to cancel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Cancellation is not allowed less than 30 minutes before reservation time"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Unauthorized"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Access denied"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Reservation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Reservation not found"
                 }
               }
             }
@@ -1220,9 +1271,6 @@
           },
           "date": {
             "type": "string"
-          },
-          "type": {
-            "type": "string"
           }
         }
       },
@@ -1235,30 +1283,12 @@
               "$ref": "#/components/schemas/FeedbackByLocationResponse"
             }
           },
-          "pageable": {
-            "$ref": "#/components/schemas/PageableObject"
-          },
           "totalPages": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "totalElements": {
             "type": "integer",
             "format": "int32"
           },
           "last": {
             "type": "boolean"
-          },
-          "first": {
-            "type": "boolean"
-          },
-          "size": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "number": {
-            "type": "integer",
-            "format": "int32"
           },
           "sort": {
             "type": "array",
@@ -1269,38 +1299,6 @@
           "numberOfElements": {
             "type": "integer",
             "format": "int32"
-          },
-          "empty": {
-            "type": "boolean"
-          }
-        }
-      },
-      "PageableObject": {
-        "type": "object",
-        "properties": {
-          "offset": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageSize": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "pageNumber": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "sort": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SortObject"
-            }
-          },
-          "paged": {
-            "type": "boolean"
-          },
-          "unpaged": {
-            "type": "boolean"
           }
         }
       },
@@ -1383,7 +1381,7 @@
           "timeTo"
         ]
       },
-      "ReservationResponse": {
+      "CreateReservationResponse": {
         "type": "object",
         "properties": {
           "reservationId": {
@@ -1435,10 +1433,13 @@
           }
         }
       },
-      "ReservationPatchResponse": {
+      "UpdateReservationResponse": {
         "type": "object",
         "properties": {
           "reservationId": {
+            "type": "string"
+          },
+          "locationAddress": {
             "type": "string"
           },
           "customerId": {
@@ -1449,6 +1450,9 @@
           },
           "tableId": {
             "type": "string"
+          },
+          "tableNumber": {
+            "type": "integer"
           },
           "date": {
             "type": "string"
@@ -1511,6 +1515,12 @@
           },
           "locationAddress": {
             "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "tableNumber": {
+            "type": "integer"
           },
           "date": {
             "type": "string"
