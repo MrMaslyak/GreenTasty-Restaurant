@@ -142,6 +142,17 @@ public class SignInHandlerTest {
         assertEquals(400, response.getStatusCode());
     }
 
+    @Test
+    void shouldReturn400WhenUnknownFieldProvided() {
+        var request = new APIGatewayProxyRequestEvent().withBody(
+                "{\"email\":\"john@example.com\",\"password\":\"Test123!\",\"unknownField\":\"oops\"}"
+        );
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+    }
+
     // ===== INVALID CREDENTIALS 422 =====
 
     @Test

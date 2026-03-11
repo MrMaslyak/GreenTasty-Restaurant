@@ -235,7 +235,7 @@ class CreateReservationHandlerIntegrationTest {
         assertEquals(RESERVATION_DATE, responseBody.get("date"));
         assertEquals("12:00-13:30", responseBody.get("time"));
         assertEquals(2, responseBody.get("guests"));
-        assertEquals("RESERVED", responseBody.get("status"));
+        assertEquals("Reserved", responseBody.get("status"));
 
         Map<String, AttributeValue> saved = getReservationFromDynamoDB(reservationId);
         assertNotNull(saved);
@@ -310,6 +310,17 @@ class CreateReservationHandlerIntegrationTest {
         assertTrue(response.getBody().contains("Reservation time cannot be in the past"));
     }
 
+    @Test
+    void shouldReturn400WhenUnknownFieldProvided() throws Exception {
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        APIGatewayProxyRequestEvent request = buildRequest(token,
+                "{\"locationId\":\"loc-1\",\"tableNumber\":\"1\",\"date\":\"" + RESERVATION_DATE + "\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\",\"unknownField\":\"oops\"}");
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+    }
+
     // ===== CONFLICTS =====
 
     @Test
@@ -338,7 +349,7 @@ class CreateReservationHandlerIntegrationTest {
                 locationId,
                 CONFLICT_DATE + "T12:00:00Z",
                 CONFLICT_DATE + "T13:30:00Z",
-                "RESERVED"
+                "Reserved"
         );
 
         String body = requestBody(locationId, tableNumber, CONFLICT_DATE, "2", "12:30", "14:00");
@@ -367,7 +378,7 @@ class CreateReservationHandlerIntegrationTest {
                 locationId,
                 BOUNDARY_DATE + "T12:00:00Z",
                 BOUNDARY_DATE + "T13:30:00Z",
-                "RESERVED"
+                "Reserved"
         );
 
         String body = requestBody(locationId, tableNumber, BOUNDARY_DATE, "2", "13:45", "15:15");

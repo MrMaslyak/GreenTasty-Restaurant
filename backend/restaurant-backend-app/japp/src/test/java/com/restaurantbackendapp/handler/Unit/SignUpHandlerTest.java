@@ -177,6 +177,17 @@ public class SignUpHandlerTest {
         assertEquals(400, response.getStatusCode());
     }
 
+    @Test
+    void shouldReturn400WhenUnknownFieldProvided() {
+        var request = new APIGatewayProxyRequestEvent().withBody(
+                "{\"firstName\":\"John\",\"lastName\":\"Smith\",\"email\":\"" + TEST_EMAIL_CUSTOMER + "\",\"password\":\"Test123!\",\"unknownField\":\"oops\"}"
+        );
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+    }
+
     // ===== EMAIL EXISTS 409 =====
 
     @Test
