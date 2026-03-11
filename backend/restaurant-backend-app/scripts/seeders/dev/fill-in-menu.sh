@@ -118,7 +118,7 @@ add_menu_item "dish-015" "Panna Cotta"     "DESSERT"     "7"  "160" true \
   "2" "dishes/dish_7.png" false ""
 
 echo "--- Speciality Dishes per Location (isSpecial=true) ---"
-# loc-001: 48 Rustaveli Avenue
+# loc-001: 48 Rustaveli Avenue & 22 Chavchavadze Avenue combined
 add_menu_item "dish-sp-101" "Rustaveli Lamb Stew"        "MAIN_COURSE" "32" "480" true \
   '{"S": "lamb"}, {"S": "potato"}, {"S": "onion"}, {"S": "tomato"}, {"S": "Georgian spices"}' \
   "8" "dishes/dish_1.png" true "loc-001"
@@ -131,7 +131,19 @@ add_menu_item "dish-sp-103" "Adjarian Khachapuri"        "APPETIZER"   "15" "400
   '{"S": "dough"}, {"S": "sulguni cheese"}, {"S": "egg"}, {"S": "butter"}' \
   "9" "dishes/dish_3.png" true "loc-001"
 
-# loc-002: 14 Baratashvili Street
+add_menu_item "dish-sp-401" "Chavchavadze Duck Breast"   "MAIN_COURSE" "38" "420" true \
+  '{"S": "duck breast"}, {"S": "cherry sauce"}, {"S": "thyme"}, {"S": "orange zest"}' \
+  "9" "dishes/dish_2.png" true "loc-001"
+
+add_menu_item "dish-sp-402" "Smoked Salmon Tartare"      "APPETIZER"   "18" "200" true \
+  '{"S": "smoked salmon"}, {"S": "capers"}, {"S": "red onion"}, {"S": "dill"}, {"S": "cream cheese"}' \
+  "6" "dishes/dish_3.png" true "loc-001"
+
+add_menu_item "dish-sp-403" "Lavender Panna Cotta"       "DESSERT"     "9"  "160" true \
+  '{"S": "cream"}, {"S": "lavender"}, {"S": "honey"}, {"S": "berry compote"}' \
+  "3" "dishes/dish_4.png" true "loc-001"
+
+# loc-002: 14 Baratashvili Street & 7 Kostava Street combined
 add_menu_item "dish-sp-201" "Baratashvili Grilled Trout" "MAIN_COURSE" "29" "420" true \
   '{"S": "trout"}, {"S": "tarragon"}, {"S": "walnut sauce"}, {"S": "lemon"}' \
   "7" "dishes/dish_4.png" true "loc-002"
@@ -144,7 +156,19 @@ add_menu_item "dish-sp-203" "Honey-Walnut Baklava"       "DESSERT"     "9"  "180
   '{"S": "phyllo dough"}, {"S": "walnut"}, {"S": "honey"}, {"S": "cinnamon"}' \
   "4" "dishes/dish_6.png" true "loc-002"
 
-# loc-003: 9 Abashidze Street
+add_menu_item "dish-sp-501" "Kostava Truffle Tagliatelle" "MAIN_COURSE" "33" "380" true \
+  '{"S": "tagliatelle"}, {"S": "black truffle"}, {"S": "parmesan"}, {"S": "cream"}' \
+  "7" "dishes/dish_5.png" true "loc-002"
+
+add_menu_item "dish-sp-502" "Burrata & Heirloom Tomato"  "APPETIZER"   "16" "220" true \
+  '{"S": "burrata"}, {"S": "heirloom tomato"}, {"S": "basil oil"}, {"S": "sea salt"}' \
+  "5" "dishes/dish_6.png" true "loc-002"
+
+add_menu_item "dish-sp-503" "Matcha Souffle"             "DESSERT"     "11" "170" true \
+  '{"S": "matcha"}, {"S": "egg whites"}, {"S": "sugar"}, {"S": "cream"}' \
+  "4" "dishes/dish_7.png" true "loc-002"
+
+# loc-003: 9 Abashidze Street & 33 Pekini Avenue combined
 add_menu_item "dish-sp-301" "Abashidze Mtsvadi"          "MAIN_COURSE" "36" "500" true \
   '{"S": "pork"}, {"S": "onion"}, {"S": "tkemali"}, {"S": "pomegranate"}' \
   "11" "dishes/dish_7.png" true "loc-003"
@@ -157,44 +181,17 @@ add_menu_item "dish-sp-303" "Gozinaki Cheesecake"        "DESSERT"     "10" "200
   '{"S": "cream cheese"}, {"S": "gozinaki"}, {"S": "honey"}, {"S": "walnut"}' \
   "5" "dishes/dish_1.png" true "loc-003"
 
-# loc-004: 22 Chavchavadze Avenue
-add_menu_item "dish-sp-401" "Chavchavadze Duck Breast"   "MAIN_COURSE" "38" "420" true \
-  '{"S": "duck breast"}, {"S": "cherry sauce"}, {"S": "thyme"}, {"S": "orange zest"}' \
-  "9" "dishes/dish_2.png" true "loc-004"
-
-add_menu_item "dish-sp-402" "Smoked Salmon Tartare"      "APPETIZER"   "18" "200" true \
-  '{"S": "smoked salmon"}, {"S": "capers"}, {"S": "red onion"}, {"S": "dill"}, {"S": "cream cheese"}' \
-  "6" "dishes/dish_3.png" true "loc-004"
-
-add_menu_item "dish-sp-403" "Lavender Panna Cotta"       "DESSERT"     "9"  "160" true \
-  '{"S": "cream"}, {"S": "lavender"}, {"S": "honey"}, {"S": "berry compote"}' \
-  "3" "dishes/dish_4.png" true "loc-004"
-
-# loc-005: 7 Kostava Street
-add_menu_item "dish-sp-501" "Kostava Truffle Tagliatelle" "MAIN_COURSE" "33" "380" true \
-  '{"S": "tagliatelle"}, {"S": "black truffle"}, {"S": "parmesan"}, {"S": "cream"}' \
-  "7" "dishes/dish_5.png" true "loc-005"
-
-add_menu_item "dish-sp-502" "Burrata & Heirloom Tomato"  "APPETIZER"   "16" "220" true \
-  '{"S": "burrata"}, {"S": "heirloom tomato"}, {"S": "basil oil"}, {"S": "sea salt"}' \
-  "5" "dishes/dish_6.png" true "loc-005"
-
-add_menu_item "dish-sp-503" "Matcha Souffle"             "DESSERT"     "11" "170" true \
-  '{"S": "matcha"}, {"S": "egg whites"}, {"S": "sugar"}, {"S": "cream"}' \
-  "4" "dishes/dish_7.png" true "loc-005"
-
-# loc-006: 33 Pekini Avenue
 add_menu_item "dish-sp-601" "Pekini Slow-Roast Pork Ribs" "MAIN_COURSE" "40" "600" true \
   '{"S": "pork ribs"}, {"S": "BBQ sauce"}, {"S": "garlic"}, {"S": "smoked paprika"}' \
-  "10" "dishes/dish_8.png" true "loc-006"
+  "10" "dishes/dish_8.png" true "loc-003"
 
 add_menu_item "dish-sp-602" "Stuffed Vine Leaves"        "APPETIZER"   "14" "280" true \
   '{"S": "vine leaves"}, {"S": "rice"}, {"S": "minced meat"}, {"S": "herbs"}, {"S": "lemon"}' \
-  "7" "dishes/dish_1.png" true "loc-006"
+  "7" "dishes/dish_1.png" true "loc-003"
 
 add_menu_item "dish-sp-603" "Rose & Pistachio Tart"      "DESSERT"     "12" "190" true \
   '{"S": "pastry"}, {"S": "pistachio cream"}, {"S": "rose water"}, {"S": "raspberry"}' \
-  "4" "dishes/dish_2.png" true "loc-006"
+  "4" "dishes/dish_2.png" true "loc-003"
 
 echo ""
 echo "Done!"
