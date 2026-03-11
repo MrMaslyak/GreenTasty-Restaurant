@@ -2,6 +2,7 @@ package com.restaurantbackendapp.mapper;
 
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.util.S3Service;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,7 +14,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @DisplayName("FeedbackResponseMapper Tests")
@@ -23,11 +25,16 @@ public class FeedbackResponseMapperTest {
     @Mock
     private S3Service s3Service;
 
+    @BeforeEach
+    void setUp() {
+        // Default S3Service mock behavior - return empty string for any URL generation
+        lenient().when(s3Service.generateSignedUrl(anyString())).thenReturn("https://s3.example.com/signed-url");
+    }
+
     @Test
     @DisplayName("Should map DynamoDB item with all attributes to FeedbackByLocationResponse")
     void testMapCompleteItem() {
-
-        when(s3Service.generateSignedUrl(any())).thenReturn("https://example.com/avatar.jpg");
+        when(s3Service.generateSignedUrl("https://example.com/avatar.jpg")).thenReturn("https://s3.example.com/signed-avatar.jpg");
 
         // Arrange
         Map<String, AttributeValue> item = new HashMap<>();
@@ -35,7 +42,6 @@ public class FeedbackResponseMapperTest {
         item.put("rating", AttributeValue.builder().n("5").build());
         item.put("comment", AttributeValue.builder().s("Excellent experience").build());
         item.put("createdAt", AttributeValue.builder().s("2026-03-07").build());
-        item.put("type", AttributeValue.builder().s("CUISINE_EXPERIENCE").build());
         item.put("firstName", AttributeValue.builder().s("John Doe").build());
         item.put("avatarUrl", AttributeValue.builder().s("https://example.com/avatar.jpg").build());
         item.put("isAnonymous", AttributeValue.builder().bool(false).build());
@@ -48,9 +54,8 @@ public class FeedbackResponseMapperTest {
         assertEquals(5, response.rate());
         assertEquals("Excellent experience", response.comment());
         assertEquals("2026-03-07", response.date());
-        assertEquals("CUISINE_EXPERIENCE", response.type());
         assertEquals("John Doe", response.userName());
-        assertEquals("https://example.com/avatar.jpg", response.userAvatarUrl());
+        assertEquals("https://s3.example.com/signed-avatar.jpg", response.userAvatarUrl());
     }
 
     @Test
@@ -62,7 +67,6 @@ public class FeedbackResponseMapperTest {
         item.put("rating", AttributeValue.builder().n("4").build());
         item.put("comment", AttributeValue.builder().s("Great service").build());
         item.put("createdAt", AttributeValue.builder().s("2026-03-06").build());
-        item.put("type", AttributeValue.builder().s("SERVICE_QUALITY").build());
         item.put("isAnonymous", AttributeValue.builder().bool(true).build());
         // firstName and avatarUrl are not included for anonymous
 
@@ -85,7 +89,6 @@ public class FeedbackResponseMapperTest {
         item.put("feedbackId", AttributeValue.builder().s("fb789").build());
         item.put("comment", AttributeValue.builder().s("Comment without rating").build());
         item.put("createdAt", AttributeValue.builder().s("2026-03-05").build());
-        item.put("type", AttributeValue.builder().s("CUISINE_EXPERIENCE").build());
         item.put("firstName", AttributeValue.builder().s("Jane Smith").build());
         item.put("avatarUrl", AttributeValue.builder().s("https://example.com/jane.jpg").build());
         item.put("isAnonymous", AttributeValue.builder().bool(false).build());
@@ -105,7 +108,6 @@ public class FeedbackResponseMapperTest {
         item.put("feedbackId", AttributeValue.builder().s("fb999").build());
         item.put("rating", AttributeValue.builder().n("3").build());
         item.put("createdAt", AttributeValue.builder().s("2026-03-04").build());
-        item.put("type", AttributeValue.builder().s("SERVICE_QUALITY").build());
         item.put("firstName", AttributeValue.builder().s("Mike Wilson").build());
         item.put("avatarUrl", AttributeValue.builder().s("https://example.com/mike.jpg").build());
         item.put("isAnonymous", AttributeValue.builder().bool(false).build());
@@ -126,7 +128,6 @@ public class FeedbackResponseMapperTest {
         item.put("rating", AttributeValue.builder().n("2").build());
         item.put("comment", AttributeValue.builder().s("Not satisfied").build());
         item.put("createdAt", AttributeValue.builder().s("2026-03-03").build());
-        item.put("type", AttributeValue.builder().s("CUISINE_EXPERIENCE").build());
         item.put("isAnonymous", AttributeValue.builder().bool(false).build());
         // firstName is missing
 
@@ -140,15 +141,13 @@ public class FeedbackResponseMapperTest {
     @Test
     @DisplayName("Should handle missing avatarUrl attribute")
     void testMapMissingAvatarUrl() {
-
-        when(s3Service.generateSignedUrl(any())).thenReturn("");
+        when(s3Service.generateSignedUrl("")).thenReturn("");
         // Arrange
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("feedbackId", AttributeValue.builder().s("fb222").build());
         item.put("rating", AttributeValue.builder().n("5").build());
         item.put("comment", AttributeValue.builder().s("Perfect!").build());
         item.put("createdAt", AttributeValue.builder().s("2026-03-02").build());
-        item.put("type", AttributeValue.builder().s("SERVICE_QUALITY").build());
         item.put("firstName", AttributeValue.builder().s("Sarah Johnson").build());
         item.put("isAnonymous", AttributeValue.builder().bool(false).build());
         // avatarUrl is missing
@@ -169,7 +168,6 @@ public class FeedbackResponseMapperTest {
         item.put("rating", AttributeValue.builder().n("not-a-number").build()); // Invalid
         item.put("comment", AttributeValue.builder().s("Comment").build());
         item.put("createdAt", AttributeValue.builder().s("2026-03-01").build());
-        item.put("type", AttributeValue.builder().s("CUISINE_EXPERIENCE").build());
         item.put("firstName", AttributeValue.builder().s("Test User").build());
         item.put("avatarUrl", AttributeValue.builder().s("avatar.jpg").build());
         item.put("isAnonymous", AttributeValue.builder().bool(false).build());
@@ -190,7 +188,6 @@ public class FeedbackResponseMapperTest {
         item.put("rating", AttributeValue.builder().n("4").build());
         item.put("comment", AttributeValue.builder().s("Good").build());
         item.put("createdAt", AttributeValue.builder().s("2026-02-28").build());
-        item.put("type", AttributeValue.builder().s("SERVICE_QUALITY").build());
         item.put("firstName", AttributeValue.builder().s("Alex Lee").build());
         item.put("avatarUrl", AttributeValue.builder().s("avatar.jpg").build());
         item.put("isAnonymous", AttributeValue.builder().bool(null).build()); // Null bool
@@ -212,7 +209,6 @@ public class FeedbackResponseMapperTest {
         item.put("rating", AttributeValue.builder().n("3").build());
         item.put("comment", AttributeValue.builder().s("OK").build());
         item.put("createdAt", AttributeValue.builder().s("2026-02-27").build());
-        item.put("type", AttributeValue.builder().s("CUISINE_EXPERIENCE").build());
         item.put("firstName", AttributeValue.builder().s("Emma Brown").build());
         item.put("avatarUrl", AttributeValue.builder().s("avatar.jpg").build());
         // isAnonymous is completely missing
@@ -228,7 +224,7 @@ public class FeedbackResponseMapperTest {
     @DisplayName("Should handle all missing optional attributes")
     void testMapMinimalItem() {
 
-        when(s3Service.generateSignedUrl(any())).thenReturn("");
+        when(s3Service.generateSignedUrl(anyString())).thenReturn("");
 
         // Arrange
         Map<String, AttributeValue> item = new HashMap<>();
@@ -244,7 +240,6 @@ public class FeedbackResponseMapperTest {
         assertEquals("", response.userName());
         assertEquals("", response.userAvatarUrl());
         assertEquals("", response.date());
-        assertEquals("", response.type());
     }
 
     @Test
@@ -260,7 +255,6 @@ public class FeedbackResponseMapperTest {
             item.put("rating", AttributeValue.builder().n(String.valueOf(expectedRating)).build());
             item.put("comment", AttributeValue.builder().s("Rating " + expectedRating).build());
             item.put("createdAt", AttributeValue.builder().s("2026-03-07").build());
-            item.put("type", AttributeValue.builder().s("CUISINE_EXPERIENCE").build());
             item.put("firstName", AttributeValue.builder().s("User").build());
             item.put("avatarUrl", AttributeValue.builder().s("avatar.jpg").build());
             item.put("isAnonymous", AttributeValue.builder().bool(false).build());

@@ -6,6 +6,4 @@ public record FeedbackByLocationResponse(
         String comment,
         String userName,
         String userAvatarUrl,
-        String date,
-        String type
-) {}
+        String date) {}
