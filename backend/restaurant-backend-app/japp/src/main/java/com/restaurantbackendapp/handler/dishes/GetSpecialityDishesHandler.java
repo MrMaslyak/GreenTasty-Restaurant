@@ -88,7 +88,7 @@ public class GetSpecialityDishesHandler implements RouteHandler {
                 dishes.add(dish);
             }
 
-            return createSimpleResponse(200, Map.of("disehs", dishes), objectMapper, HEADERS);
+            return createSimpleResponse(200, Map.of("dishes", dishes), objectMapper, HEADERS);
 
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
