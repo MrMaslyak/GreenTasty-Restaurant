@@ -53,6 +53,133 @@ public class GetAvailableTablesHandlerTest {
         handler = new GetAvailableTablesHandler(TABLE_PREFIX, new ObjectMapper(), dynamoDB, s3Service);
     }
 
+    // === Validation and non-conflict tests ===
+    @Test
+    void shouldReturn400WhenGuestsIsBlank() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(Map.of("guests", ""));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Guests parameter must be not blank."));
+    }
+
+    @Test
+    void shouldReturn400WhenLocationIdIsBlank() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(Map.of("locationId", ""));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Invalid ID format for locationId."));
+    }
+
+    @Test
+    void shouldReturn400WhenDateIsBlank() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(Map.of("date", ""));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Date must be not blank."));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeIsBlank() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(Map.of("time", ""));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Time must be not blank."));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeBeforeWorkingHours() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(Map.of("time", "09:00"));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Start time must be after 10 and before 22."));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeAfterWorkingHours() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(Map.of("time", "21:30"));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("End time must be after 10 and before 22."));
+    }
+
+    @Test
+    void shouldReturn400WhenDateFormatIsInvalid() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(Map.of("date", "01-01-2026"));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Invalid datetime format"));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeFormatIsInvalid() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(Map.of("time", "9am"));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Invalid datetime format"));
+    }
+
+    @Test
+    void shouldReturnTableWithEmptySlotsWhenTimeslotQueryFails() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(Map.of("locationId", "loc-1"));
+
+        when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder()
+                .item(createLocationItem("loc-1", "Main street", "https://img"))
+                .build());
+        when(dynamoDB.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(List.of(
+                        createTableItem("table-1", "loc-1", 4)
+                )).build())
+                .thenThrow(new RuntimeException("boom"));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(200, response.getStatusCode());
+        assertTrue(response.getBody().contains("table-1"));
+        assertTrue(response.getBody().contains("\"availableSlots\":[]"));
+    }
+
+    @Test
+    void shouldReturnTableEvenWhenLocationIsMissingInAllTablesScan() {
+        when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
+                createTableItem("table-1", "missing-loc", 2)
+        )).build());
+        when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder().build());
+        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of()).build());
+
+        APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
+
+        assertEquals(200, response.getStatusCode());
+        assertTrue(response.getBody().contains("table-1"));
+        assertTrue(response.getBody().contains("\"locationAddress\":null"));
+        assertTrue(response.getBody().contains("\"locationImgUrl\":null"));
+    }
+
+    // === Conflict tests ===
     @Test
     void shouldReturnAllTablesWhenNoFiltersProvided() {
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
@@ -291,8 +418,13 @@ public class GetAvailableTablesHandlerTest {
                         createTableItem("table-3", "loc-1", 4)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build());
+        // Reservation within the one-month range (2 weeks from today)
+        LocalDateTime reservationStart = LocalDate.now().plusWeeks(2).atTime(12, 0);
+        LocalDateTime reservationEnd = reservationStart.plusMinutes(TIME_TO_EAT_MIN);
+        String startStr = reservationStart.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        String endStr = reservationEnd.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
-                createReservationItem("table-1", "2026-03-10T12:00:00Z", "2026-03-10T13:30:00Z", "Active")
+                createReservationItem("table-1", startStr, endStr, "Active")
         )).build());
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
@@ -322,11 +454,11 @@ public class GetAvailableTablesHandlerTest {
                         createTableItem("table-1", "loc-1", 4)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build());
-        // Reservation is on beyond one month, so table-1 should be available
-        LocalDateTime reservationStart = LocalDate.now().plusMonths(2).atStartOfDay().plusHours(10);
+        // Reservation is beyond one month, table-1 should be available
+        LocalDateTime reservationStart = LocalDate.now().plusMonths(2).atTime(10, 0);
         LocalDateTime reservationEnd = reservationStart.plusMinutes(TIME_TO_EAT_MIN);
-        String startStr = reservationStart.format(DateTimeFormatter.ISO_LOCAL_DATE);
-        String endStr = reservationEnd.format(DateTimeFormatter.ISO_LOCAL_DATE);
+        String startStr = reservationStart.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        String endStr = reservationEnd.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
                 createReservationItem("table-1", startStr, endStr, "Active")
         )).build());
@@ -357,9 +489,13 @@ public class GetAvailableTablesHandlerTest {
                         createTableItem("table-1", "loc-1", 4)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build());
-        // No overlap
+        // Reservation within one-month range but at a different time (no overlap with 12:00)
+        LocalDateTime reservationStart = LocalDate.now().plusWeeks(1).atTime(14, 0);
+        LocalDateTime reservationEnd = reservationStart.plusMinutes(TIME_TO_EAT_MIN);
+        String startStr = reservationStart.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+        String endStr = reservationEnd.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
         when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
-                createReservationItem("table-1", "2026-03-10T14:00:00Z", "2026-03-10T15:30:00Z", "Active")
+                createReservationItem("table-1", startStr, endStr, "Active")
         )).build());
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
