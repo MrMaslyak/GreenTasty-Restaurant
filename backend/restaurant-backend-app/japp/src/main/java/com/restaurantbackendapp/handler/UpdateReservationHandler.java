@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.response.UpdateReservationResponse;
@@ -156,6 +157,10 @@ public class UpdateReservationHandler implements RouteHandler {
             );
             return createSimpleResponse(200, response, objectMapper, HEADERS);
 
+        } catch (UnrecognizedPropertyException e){
+            context.getLogger().log("ERROR: " + e.getMessage());
+            System.out.println(e.getMessage());
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
             return createSimpleResponse(500,

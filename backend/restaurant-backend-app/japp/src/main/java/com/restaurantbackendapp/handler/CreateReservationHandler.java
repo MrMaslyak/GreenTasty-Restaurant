@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
@@ -139,6 +140,10 @@ public class CreateReservationHandler implements RouteHandler {
             );
             return createSimpleResponse(200, response, objectMapper, HEADERS);
 
+        }catch (UnrecognizedPropertyException e){
+            context.getLogger().log("ERROR: " + e.getMessage());
+            System.out.println(e.getMessage());
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (ItemNotFoundException e) {
             return createSimpleResponse(404,
                     Map.of("message", e.getMessage()), objectMapper, HEADERS);
