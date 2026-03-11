@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.locations.GetLocationOptionsHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
@@ -263,28 +264,6 @@ class GetLocationOptionsHandlerIntegrationTest {
     }
 
     @Test
-    @Order(6)
-    @DisplayName("Should return valid JSON array")
-    void shouldReturnValidJsonArray() {
-        // Arrange
-        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
-
-        // Act
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
-
-        // Assert
-        assertEquals(200, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().startsWith("["), "Response should be a JSON array");
-        assertTrue(response.getBody().endsWith("]"), "Response should be a JSON array");
-
-        // Verify it can be parsed as a valid JSON array
-        assertDoesNotThrow(() -> parseLocationList(response.getBody()));
-
-        System.out.println("Test passed: Response is valid JSON array");
-    }
-
-    @Test
     @Order(7)
     @DisplayName("Should handle request with null query parameters")
     void shouldHandleNullQueryParameters() {
@@ -483,7 +462,12 @@ class GetLocationOptionsHandlerIntegrationTest {
 
     private List<LocationBriefResponse> parseLocationList(String body) {
         try {
-            return List.of(objectMapper.readValue(body, LocationBriefResponse[].class));
+            // Tell Jackson to expect the {"locations": [...]} wrapper
+            Map<String, List<LocationBriefResponse>> responseMap = objectMapper.readValue(
+                    body,
+                    new TypeReference<Map<String, List<LocationBriefResponse>>>() {}
+            );
+            return responseMap.get("locations");
         } catch (Exception e) {
             System.out.println("Failed to parse response: " + e.getMessage());
             e.printStackTrace();
