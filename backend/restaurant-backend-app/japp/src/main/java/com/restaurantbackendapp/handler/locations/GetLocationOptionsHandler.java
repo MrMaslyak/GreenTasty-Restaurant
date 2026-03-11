@@ -71,7 +71,7 @@ public class GetLocationOptionsHandler implements RouteHandler {
                 locations.add(new LocationBriefResponse(id, address));
             }
 
-            return createSimpleResponse(200, locations, objectMapper, HEADERS);
+            return createSimpleResponse(200, Map.of("locations", locations), objectMapper, HEADERS);
 
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());

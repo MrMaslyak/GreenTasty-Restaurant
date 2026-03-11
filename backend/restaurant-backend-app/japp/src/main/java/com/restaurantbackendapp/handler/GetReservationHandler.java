@@ -190,7 +190,7 @@ public class GetReservationHandler implements RouteHandler {
                         feedbacks
                 ));
             }
-            return createSimpleResponse(200, reservations, objectMapper, HEADERS);
+            return createSimpleResponse(200, Map.of("reservations", reservations), objectMapper, HEADERS);
         } catch (NullPointerException e) {
             return createSimpleResponse(400, Map.of("message", "Missing token"), objectMapper, HEADERS);
         } catch (InvalidTokenException | ExpiredTokenException e) {

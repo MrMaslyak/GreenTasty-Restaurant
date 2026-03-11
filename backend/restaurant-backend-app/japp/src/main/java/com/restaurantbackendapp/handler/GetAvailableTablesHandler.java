@@ -113,7 +113,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
             // Populate available timeslots for each table
             tables = populateAvailableTimeslots(tables, query.date(), query.from());
             tables.sort(Comparator.comparing(t -> t.tableId() != null ? t.tableId() : ""));
-            return createSimpleResponse(200, tables, objectMapper, HEADERS);
+            return createSimpleResponse(200, Map.of("tables", tables), objectMapper, HEADERS);
 
         } catch (DateTimeException e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
