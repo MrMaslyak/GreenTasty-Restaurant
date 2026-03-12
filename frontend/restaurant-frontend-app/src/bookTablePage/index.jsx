@@ -2,6 +2,7 @@ import bgImage from "../homepage/background.jpg";
 import ReservationForm from "./ReservationForm";
 import TablesList from "./TablesList";
 import {useState} from "react";
+import {useLocation} from "react-router-dom";
 
 export const getAvailableTimeSlots = (selectedDate) => {
   const allTimeSlots = [];
@@ -24,6 +25,8 @@ export const getAvailableTimeSlots = (selectedDate) => {
 };
 
 const BookTablePage = () => {
+  const location = useLocation();
+  const preselectedLocation = location.state?.locationId;
   const now = new Date();
   const currentDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
 
@@ -34,6 +37,7 @@ const BookTablePage = () => {
     date: currentDate,
     time: initialTime,
     guests: 1,
+    locationId: preselectedLocation || null,
   });
 
   return (

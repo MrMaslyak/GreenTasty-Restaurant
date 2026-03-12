@@ -1,5 +1,5 @@
 import arrow from './arrow.svg';
-import {Link, useParams} from "react-router-dom";
+import {Link, useNavigate, useParams} from "react-router-dom";
 import locationImg from '../homepage/location.svg';
 import star from './star.svg';
 import {useLocations} from "../homepage/api";
@@ -8,12 +8,19 @@ import {useSpecialityDishes} from "./api";
 import Feedbacks from "./Feedbacks";
 
 const LocationPage = () => {
-  const { id } = useParams();
+  const {id} = useParams();
+  const navigate = useNavigate();
   const {data: locations, isLoading, isError} = useLocations();
 
   const location = locations?.find(loc => loc.id === id);
 
-  const { data: dishes, isDishesError, isDishesLoading } = useSpecialityDishes(id);
+  const {data: dishes, isDishesError, isDishesLoading} = useSpecialityDishes(id);
+
+  const handleBookClick = () => {
+    navigate('/book', {
+      state: {locationId: id}
+    });
+  };
 
   if (isLoading) return <h2 className='text-h2'>Loading location...</h2>;
   if (isError || !location) return <h2 className='text-h2'>Location not found.</h2>;
@@ -51,7 +58,9 @@ const LocationPage = () => {
 
           </div>
 
-          <button className='h-[56px] w-full rounded-lg py-2 px-4 bg-green-200 text-neutral-0 text-button hover:bg-green-300'>
+          <button
+            onClick={handleBookClick}
+            className='h-[56px] w-full rounded-lg py-2 px-4 bg-green-200 text-neutral-0 text-button hover:bg-green-300'>
             Book a Table
           </button>
 
@@ -74,33 +83,33 @@ const LocationPage = () => {
             {!isDishesLoading && (!dishes || dishes.length === 0) ?
               (<div className='text-body-bold text-nowrap'>There is no specialty dishes for this locations.</div>)
               : dishes?.map((dish) => (
-              <div
-                key={dish.id}
-                className='flex flex-col justify-center gap-4 p-6 w-full max-w-[316px] justify-self-center bg-neutral-0 shadow-[0px_0px_10px_4px_rgba(218,218,218,0.7)] rounded-[24px]'
-              >
                 <div
-                  className="w-[196px] h-[196px] self-center rounded-full overflow-hidden shrink-0 shadow-[0px_0px_10px_4px_rgba(218,218,218,0.7)]">
-                  <img
-                    src={dish.imageUrl}
-                    alt="Dish"
-                    className="w-full h-full object-cover scale-[1.07]"
-                  />
-                </div>
+                  key={dish.id}
+                  className='flex flex-col justify-center gap-4 p-6 w-full max-w-[316px] justify-self-center bg-neutral-0 shadow-[0px_0px_10px_4px_rgba(218,218,218,0.7)] rounded-[24px]'
+                >
+                  <div
+                    className="w-[196px] h-[196px] self-center rounded-full overflow-hidden shrink-0 shadow-[0px_0px_10px_4px_rgba(218,218,218,0.7)]">
+                    <img
+                      src={dish.imageUrl}
+                      alt="Dish"
+                      className="w-full h-full object-cover scale-[1.07]"
+                    />
+                  </div>
 
-                <div className='flex flex-col gap-1 w-full'>
-                  <p className='text-body-bold text-neutral-900'>{dish.name}</p>
-                  <div className='flex justify-between'>
-                    <span className='text-caption text-neutral-900'>{parseInt(dish.price)} $</span>
-                    <span className='text-caption text-neutral-900'>{parseInt(dish.weight)} g</span>
+                  <div className='flex flex-col gap-1 w-full'>
+                    <p className='text-body-bold text-neutral-900'>{dish.name}</p>
+                    <div className='flex justify-between'>
+                      <span className='text-caption text-neutral-900'>{parseInt(dish.price)} $</span>
+                      <span className='text-caption text-neutral-900'>{parseInt(dish.weight)} g</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
           </div>
 
         </div>
 
-        <Feedbacks locationId={id} />
+        <Feedbacks locationId={id}/>
 
       </div>
 

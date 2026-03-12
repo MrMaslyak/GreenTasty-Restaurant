@@ -18,19 +18,8 @@ public class DateUtils {
      * @return True if the date and time has already passed, false otherwise
      */
 
-    // Зберігаємо дозволені слоти у Set для швидкого пошуку
-    private static final Set<String> ALLOWED_TIME_SLOTS = Set.of(
-            "10:00-11:30",
-            "11:45-13:15",
-            "13:30-15:00",
-            "15:15-16:45",
-            "17:00-18:30",
-            "18:45-20:15",
-            "20:30-22:00"
-    );
-
-    // Форматер для приведення часу до стандарту "HH:mm"
-    private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HH:mm");
+    private static final LocalTime OPENING_TIME = LocalTime.of(10, 0);
+    private static final LocalTime CLOSING_TIME = LocalTime.of(22, 0);
 
     @Deprecated
     public static boolean isDateInPast(String date, String timeFrom) {
@@ -58,9 +47,20 @@ public class DateUtils {
             LocalTime start = LocalTime.parse(timeFrom);
             LocalTime end = LocalTime.parse(timeTo);
 
-            String requestedSlot = start.format(TIME_FORMATTER) + "-" + end.format(TIME_FORMATTER);
+            // 1. Перевірка робочих годин (відкриття о 10:00, закриття о 22:00)
+            if (start.isBefore(OPENING_TIME) || end.isAfter(CLOSING_TIME)) {
+                return false;
+            }
 
-            return ALLOWED_TIME_SLOTS.contains(requestedSlot);
+            if (start.getMinute() % 15 != 0) {
+                return false;
+            }
+
+            if (!start.plusMinutes(90).equals(end)) {
+                return false;
+            }
+
+            return true;
 
         } catch (DateTimeParseException | NullPointerException e) {
             return false;
