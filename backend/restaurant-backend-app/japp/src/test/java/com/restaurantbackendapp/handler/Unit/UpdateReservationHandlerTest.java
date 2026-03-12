@@ -259,6 +259,24 @@ class UpdateReservationHandlerTest {
         assertTrue(response.getBody().contains("Reservation not found"));
     }
 
+    @Test
+    void shouldReturn404WhenTableDoesNotExist() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
+        mockNoConflicts();
+
+        // Override the table mock (set by mockFetchReservation) to return no item
+        when(dynamoDB.getItem(argThat((GetItemRequest req) ->
+                req != null && req.tableName() != null && req.tableName().endsWith("-Tables"))))
+                .thenReturn(GetItemResponse.builder().build());
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(404, response.getStatusCode());
+        assertTrue(response.getBody().contains("Table not found"));
+    }
+
     // ── 403 FORBIDDEN ──────────────────────────────────────────────────────────
 
     @Test
@@ -276,30 +294,6 @@ class UpdateReservationHandlerTest {
     // ── 400 BAD REQUEST ────────────────────────────────────────────────────────
 
     @Test
-    void shouldReturn400WhenDurationIsNot90Minutes() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
-
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"14:00\",\"guestsNumber\":\"2\"}"; // 120 min
-        APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
-
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Reservation duration must be exactly 90 minutes"));
-    }
-
-    @Test
-    void shouldReturn400WhenDurationIsTooShort() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
-
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"12:30\",\"guestsNumber\":\"2\"}"; // 30 min
-        APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
-
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Reservation duration must be exactly 90 minutes"));
-    }
-
-    @Test
     void shouldReturn400WhenModificationIsWithin30MinutesOfStartTime() {
         // startTime is in the past — already too late to modify
         String pastStart = "2000-01-01T12:00:00Z";
@@ -312,6 +306,144 @@ class UpdateReservationHandlerTest {
 
         assertEquals(400, response.getStatusCode());
         assertTrue(response.getBody().contains("Modification is not allowed less than 30 minutes before reservation time"));
+    }
+
+    @Test
+    void shouldReturn400WhenReservationStatusIsNotReserved() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Cancelled"));
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Only reservations with status 'Reserved' can be modified"));
+    }
+
+    @Test
+    void shouldReturn400WhenGuestsExceedTableCapacity() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
+        mockNoConflicts();
+
+        // Override the table mock to have capacity = 2
+        Map<String, AttributeValue> smallTableItem = Map.of(
+                "tableId",     AttributeValue.builder().s(TABLE_ID).build(),
+                "locationId",  AttributeValue.builder().s(LOCATION_ID).build(),
+                "capacity",    AttributeValue.builder().n("2").build(),
+                "tableNumber", AttributeValue.builder().n("5").build()
+        );
+        when(dynamoDB.getItem(argThat((GetItemRequest req) ->
+                req != null && req.tableName() != null && req.tableName().endsWith("-Tables"))))
+                .thenReturn(GetItemResponse.builder().item(smallTableItem).build());
+
+        // 5 guests > capacity of 2
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"5\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Table capacity is not enough for the selected guests"));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeFromHasInvalidFormat() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"not-a-time\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("timeFrom must be in a valid HH:mm format."));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeFromIsBeforeOpeningHours() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
+
+        // 09:00 is before opening time 10:00
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"09:00\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation start time cannot be before opening hours (10:00)."));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeFromIsMidnight() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
+
+        // 00:00 is the extreme edge case — far before opening time
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"00:00\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation start time cannot be before opening hours (10:00)."));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeToPastClosingHours() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
+
+        // 21:00 + 90 min = 22:30, which is after closing time 22:00
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"21:00\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation duration exceeds closing time (22:00)."));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeToWrapsAroundMidnight() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
+
+        // 23:00 + 90 min = 00:30 (next day), timeTo.isBefore(timeFrom) = true
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"23:00\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation duration exceeds closing time (22:00)."));
+    }
+
+    @Test
+    void shouldReturn400WhenGuestsCountIsZero() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"guestsNumber\":\"0\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Guests count must be a positive number."));
+    }
+
+    @Test
+    void shouldReturn400WhenGuestsCountIsNotANumber() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
+
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"guestsNumber\":\"abc\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Guests count must be a valid number."));
+    }
+
+    @Test
+    void shouldReturn400WhenGuestsCountIsDecimal() {
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
+
+        // "2.5" passes as a string but Integer.parseInt throws NumberFormatException
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"guestsNumber\":\"2.5\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Guests count must be a valid number."));
     }
 
     // ── 409 CONFLICT ───────────────────────────────────────────────────────────
