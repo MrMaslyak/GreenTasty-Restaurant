@@ -21,8 +21,11 @@ public class TableAvailabilityQueryParser {
             }
             try {
                 guests = Integer.parseInt(guestsStr);
+                if (guests <= 0) {
+                    throw new IllegalArgumentException("Number of guests must be a positive integer.");
+                }
             } catch (NumberFormatException e) {
-                throw new IllegalArgumentException("Invalid number format for guests");
+                throw new IllegalArgumentException("Invalid number format for guests.");
             }
         }
 
