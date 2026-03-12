@@ -310,8 +310,7 @@ class UpdateReservationHandlerIntegrationTest {
         String reservationId = "integ-update-400-duration-" + UUID.randomUUID();
         createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "Reserved");
 
-        // 120 minutes — invalid
-        String invalidBody = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"14:00\",\"guestsNumber\":\"2\"}";
+        String invalidBody = "{\"date\":\"2099-06-15\",\"timeFrom\":\"10:00\",\"timeTo\":\"12:00\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, invalidBody), context, Map.of("id", reservationId)
         );
