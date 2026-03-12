@@ -278,30 +278,17 @@ public class CreateReservationHandlerTest {
     }
 
     @Test
-    void shouldHandleNullGuestsNumber() throws Exception {
+    void shouldReturn400WhenGuestsNumberIsNull() throws Exception {
+        // Arrange: guestsNumber = null
         ReservationRequest req = new ReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, null, RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
-
-        when(dynamoDB.query(any(QueryRequest.class)))
-                .thenReturn(QueryResponse.builder()
-                        .items(List.of(createTableItem(TABLE_ID, LOCATION_ID, Integer.parseInt(TABLE_NUMBER), WAITER_EMAIL)))
-                        .build());
-
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenReturn(ScanResponse.builder()
-                        .items(Collections.emptyList())
-                        .build());
-
-        when(dynamoDB.putItem(any(PutItemRequest.class)))
-                .thenReturn(PutItemResponse.builder().build());
 
         String token = buildJwtToken(CUSTOMER_EMAIL);
         APIGatewayProxyRequestEvent request = buildRequest(token, req);
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
 
-        assertEquals(200, response.getStatusCode());
-        // Verify reservation was created with null guests count
-        assertTrue(response.getBody().contains("\"guests\":null"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Missing required fields"));
     }
 
     @Test
@@ -370,11 +357,11 @@ public class CreateReservationHandlerTest {
     @Test
     void shouldReturn409WhenRequestedTimeOverlapsWithExistingReservation() throws Exception {
         // Arrange: Existing reservation from 12:00 to 13:30
-        // New request for 12:15 to 14:00 (overlaps)
-        String existingStartTime = RESERVATION_DATE + "T" + RESERVATION_TIME_FROM + ":00Z";
-        String existingEndTime = RESERVATION_DATE + "T" + RESERVATION_TIME_TO + ":00Z";
+        // New request for 12:15 to 13:45 (Valid 90 mins, overlaps)
+        String existingStartTime = RESERVATION_DATE + "T12:00:00Z";
+        String existingEndTime = RESERVATION_DATE + "T13:30:00Z";
         String newTimeFrom = "12:15";
-        String newTimeTo = "14:00";
+        String newTimeTo = "13:45";
 
         ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, newTimeFrom, newTimeTo);
 
@@ -431,11 +418,11 @@ public class CreateReservationHandlerTest {
     @Test
     void shouldReturn409WhenRequestedTimeEndsAfterExistingStarts() throws Exception {
         // Arrange: Existing reservation from 14:00 to 15:30
-        // New request for 13:00 to 14:15 (overlaps existing start)
+        // New request for 13:00 to 14:30 (Valid 90 mins, overlaps existing start)
         String existingStartTime = RESERVATION_DATE + "T14:00:00Z";
         String existingEndTime = RESERVATION_DATE + "T15:30:00Z";
         String newTimeFrom = "13:00";
-        String newTimeTo = "14:15";
+        String newTimeTo = "14:30";
 
         ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, newTimeFrom, newTimeTo);
 
@@ -460,12 +447,12 @@ public class CreateReservationHandlerTest {
 
     @Test
     void shouldReturn409WhenRequestedTimeCompletelyEnclosesExistingReservation() throws Exception {
-        // Arrange: Existing reservation from 12:30 to 13:00
-        // New request for 12:00 to 14:00 (completely encloses existing)
+        // Arrange: Existing reservation from 12:30 to 13:00 (in DB)
+        // New request for 12:00 to 13:30 (Valid 90 mins, completely encloses existing)
         String existingStartTime = RESERVATION_DATE + "T12:30:00Z";
         String existingEndTime = RESERVATION_DATE + "T13:00:00Z";
         String newTimeFrom = "12:00";
-        String newTimeTo = "14:00";
+        String newTimeTo = "13:30";
 
         ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, newTimeFrom, newTimeTo);
 
@@ -490,12 +477,12 @@ public class CreateReservationHandlerTest {
 
     @Test
     void shouldReturn409WhenExistingReservationCompletelyEnclosesRequestedTime() throws Exception {
-        // Arrange: Existing reservation from 12:00 to 14:00
-        // New request for 12:30 to 13:00 (completely enclosed by existing)
-        String existingStartTime = RESERVATION_DATE + "T12:00:00Z";
-        String existingEndTime = RESERVATION_DATE + "T14:00:00Z";
-        String newTimeFrom = "12:30";
-        String newTimeTo = "13:00";
+        // Arrange: Existing reservation from 11:00 to 15:00 (in DB)
+        // New request for 12:00 to 13:30 (Valid 90 mins, completely enclosed by existing)
+        String existingStartTime = RESERVATION_DATE + "T11:00:00Z";
+        String existingEndTime = RESERVATION_DATE + "T15:00:00Z";
+        String newTimeFrom = "12:00";
+        String newTimeTo = "13:30";
 
         ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, newTimeFrom, newTimeTo);
 
@@ -563,7 +550,7 @@ public class CreateReservationHandlerTest {
         String existingEndTime3 = RESERVATION_DATE + "T16:30:00Z";
 
         String newTimeFrom = "12:15";
-        String newTimeTo = "14:00";
+        String newTimeTo = "13:45"; // Valid 90 mins
 
         ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, newTimeFrom, newTimeTo);
 
@@ -776,12 +763,10 @@ public class CreateReservationHandlerTest {
 
     @Test
     void shouldAllowReservationExactlyBeforeExistingBuffer() throws Exception {
-        // Arrange: Existing from 14:00 to 15:30 (buffer extends to 15:45)
-        // New request from 12:00 to 14:00 (ends exactly when buffer starts - should be OK)
         String existingStartTime = RESERVATION_DATE + "T14:00:00Z";
         String existingEndTime = RESERVATION_DATE + "T15:30:00Z";
 
-        ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, "12:00", "14:00");
+        ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, "12:30", "14:00");
 
         when(dynamoDB.query(any(QueryRequest.class)))
                 .thenReturn(QueryResponse.builder()
