@@ -435,12 +435,12 @@ class CreateReservationHandlerIntegrationTest {
                 WAITER_EMAIL,
                 tableId,
                 locationId,
+                BOUNDARY_DATE + "T12:00:00Z",
                 BOUNDARY_DATE + "T13:30:00Z",
-                BOUNDARY_DATE + "T15:00:00Z",
                 "Reserved"
         );
 
-        String body = requestBody(locationId, tableNumber, BOUNDARY_DATE, "2", "15:15", "16:45");
+        String body = requestBody(locationId, tableNumber, BOUNDARY_DATE, "2", "13:45", "15:15");
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(buildJwtToken(CUSTOMER_EMAIL), body),
                 context,
