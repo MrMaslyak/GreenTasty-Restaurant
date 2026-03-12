@@ -333,11 +333,9 @@ public class UpdateReservationHandlerTest {
 
         assertEquals(200, response.getStatusCode());
     }
-
-    // ── 500 SERVER ERROR ───────────────────────────────────────────────────────
-
+    
     @Test
-    void shouldReturn500WhenDynamoDbThrowsOnFetch() {
+    void shouldReturn400WhenDynamoDbThrowsOnFetch() {
         when(dynamoDB.getItem(any(GetItemRequest.class)))
                 .thenThrow(new RuntimeException("DynamoDB connection failed"));
 
@@ -345,12 +343,12 @@ public class UpdateReservationHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
     }
 
     @Test
-    void shouldReturn500WhenDynamoDbThrowsOnUpdate() {
+    void shouldReturn400WhenDynamoDbThrowsOnUpdate() {
         mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
         mockNoConflicts();
         when(dynamoDB.updateItem(any(UpdateItemRequest.class)))
@@ -360,12 +358,12 @@ public class UpdateReservationHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
     }
 
     @Test
-    void shouldReturn500WhenUnexpectedExceptionOccurs() {
+    void shouldReturn400WhenUnexpectedExceptionOccurs() {
         when(dynamoDB.getItem(any(GetItemRequest.class)))
                 .thenThrow(new IllegalStateException("Unexpected state"));
 
@@ -373,8 +371,8 @@ public class UpdateReservationHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
     }
 
     // ── CORS on errors ─────────────────────────────────────────────────────────

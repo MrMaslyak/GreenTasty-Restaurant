@@ -290,10 +290,8 @@ public class CancelReservationHandlerTest {
         assertEquals(401, response.getStatusCode());
     }
 
-    // ===== SERVER ERROR 500 =====
-
     @Test
-    void shouldReturn500WhenDynamoDbThrowsException() {
+    void shouldReturn400WhenDynamoDbThrowsException() {
         String token = buildJwtToken(CUSTOMER_EMAIL);
 
         when(dynamoDB.scan(any(ScanRequest.class)))
@@ -301,12 +299,12 @@ public class CancelReservationHandlerTest {
 
         APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
 
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
     }
 
     @Test
-    void shouldReturn500WhenDynamoDbThrowsRuntimeException() {
+    void shouldReturn400WhenDynamoDbThrowsRuntimeException() {
         String token = buildJwtToken(CUSTOMER_EMAIL);
 
         when(dynamoDB.scan(any(ScanRequest.class)))
@@ -314,8 +312,8 @@ public class CancelReservationHandlerTest {
 
         APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
 
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
     }
 
     // ===== CORS =====

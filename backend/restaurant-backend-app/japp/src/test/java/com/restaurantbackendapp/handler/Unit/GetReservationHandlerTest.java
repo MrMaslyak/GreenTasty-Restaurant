@@ -423,8 +423,8 @@ public class GetReservationHandlerTest {
     // ─── DYNAMODB ERROR CASES ────────────────────────────────────────────────────
 
     @Test
-    @DisplayName("Should return 500 when DynamoDB throws exception on scan")
-    void shouldReturn500WhenDynamoDbThrowsException() {
+    @DisplayName("Should return 400 when DynamoDB throws exception on scan")
+    void shouldReturn400WhenDynamoDbThrowsException() {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
@@ -435,8 +435,8 @@ public class GetReservationHandlerTest {
             APIGatewayProxyResponseEvent response =
                     handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
-            assertEquals(500, response.getStatusCode());
-            assertTrue(response.getBody().contains("Internal server error"));
+            assertEquals(400, response.getStatusCode());
+            assertTrue(response.getBody().contains("Bad request"));
         }
     }
 

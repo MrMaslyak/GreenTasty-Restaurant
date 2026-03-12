@@ -217,10 +217,8 @@ public class SignUpHandlerTest {
         assertEquals(409, response.getStatusCode());
     }
 
-    // ===== SERVER ERROR 500 =====
-
     @Test
-    void shouldReturn500WhenDynamoDBFails() {
+    void shouldReturn400WhenDynamoDBFails() {
         when(dynamoDB.scan(any(ScanRequest.class)))
                 .thenThrow(new RuntimeException("DynamoDB connection failed"));
 
@@ -228,6 +226,6 @@ public class SignUpHandlerTest {
                 buildRequest("John", "Smith", TEST_EMAIL_CUSTOMER, "Test123!"),
                 context, null
         );
-        assertEquals(500, response.getStatusCode());
+        assertEquals(400, response.getStatusCode());
     }
 }

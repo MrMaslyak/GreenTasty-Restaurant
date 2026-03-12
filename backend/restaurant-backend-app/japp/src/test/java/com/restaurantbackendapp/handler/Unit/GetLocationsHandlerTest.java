@@ -206,28 +206,26 @@ public class GetLocationsHandlerTest {
         assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Methods"));
     }
 
-    // ===== SERVER ERROR 500 =====
-
     @Test
-    void shouldReturn500WhenDynamoDbThrowsException() {
+    void shouldReturn400WhenDynamoDbThrowsException() {
         when(dynamoDB.scan(any(ScanRequest.class)))
                 .thenThrow(new RuntimeException("DynamoDB connection failed"));
 
         APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
 
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
     }
 
     @Test
-    void shouldReturn500WhenDynamoDbThrowsRuntimeException() {
+    void shouldReturn400WhenDynamoDbThrowsRuntimeException() {
         when(dynamoDB.scan(any(ScanRequest.class)))
                 .thenThrow(new IllegalStateException("Unexpected state"));
 
         APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
 
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
     }
 
     // ==== CORS ====

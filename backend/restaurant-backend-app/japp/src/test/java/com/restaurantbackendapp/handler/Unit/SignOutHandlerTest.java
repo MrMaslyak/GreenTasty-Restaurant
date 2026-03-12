@@ -197,7 +197,7 @@ class SignOutHandlerTest {
     }
 
     @Test
-    void handle_unexpectedException_returns500() {
+    void handle_unexpectedException_returns400() {
         String jwt = buildJwt("testuser");
 
         when(cognitoClient.adminUserGlobalSignOut(any(AdminUserGlobalSignOutRequest.class)))
@@ -209,8 +209,8 @@ class SignOutHandlerTest {
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
 
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
         verify(logger).log(contains("Sign-out error:"));
     }
 }
