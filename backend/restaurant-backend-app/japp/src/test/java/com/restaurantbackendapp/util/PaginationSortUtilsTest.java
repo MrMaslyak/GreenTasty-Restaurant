@@ -20,10 +20,10 @@ public class PaginationSortUtilsTest {
     void testSortByRateDescending() {
         // Arrange
         List<FeedbackByLocationResponse> feedbacks = new ArrayList<>(List.of(
-            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb3", 1, "Comment 3", "User 3", "avatar3.jpg", "2026-03-03", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb4", 4, "Comment 4", "User 4", "avatar4.jpg", "2026-03-04", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01"),
+            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02"),
+            new FeedbackByLocationResponse("fb3", 1, "Comment 3", "User 3", "avatar3.jpg", "2026-03-03"),
+            new FeedbackByLocationResponse("fb4", 4, "Comment 4", "User 4", "avatar4.jpg", "2026-03-04")
         ));
         List<String> sortParams = List.of("rate,desc");
 
@@ -42,10 +42,10 @@ public class PaginationSortUtilsTest {
     void testSortByRateAscending() {
         // Arrange
         List<FeedbackByLocationResponse> feedbacks = new ArrayList<>(List.of(
-            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb3", 1, "Comment 3", "User 3", "avatar3.jpg", "2026-03-03", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb4", 4, "Comment 4", "User 4", "avatar4.jpg", "2026-03-04", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01"),
+            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02"),
+            new FeedbackByLocationResponse("fb3", 1, "Comment 3", "User 3", "avatar3.jpg", "2026-03-03"),
+            new FeedbackByLocationResponse("fb4", 4, "Comment 4", "User 4", "avatar4.jpg", "2026-03-04")
         ));
         List<String> sortParams = List.of("rate,asc");
 
@@ -64,10 +64,10 @@ public class PaginationSortUtilsTest {
     void testSortByDateAscending() {
         // Arrange
         List<FeedbackByLocationResponse> feedbacks = new ArrayList<>(List.of(
-            new FeedbackByLocationResponse("fb1", 5, "Comment 1", "User 1", "avatar1.jpg", "2026-03-05", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 4, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb3", 3, "Comment 3", "User 3", "avatar3.jpg", "2026-03-08", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb4", 2, "Comment 4", "User 4", "avatar4.jpg", "2026-03-01", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 5, "Comment 1", "User 1", "avatar1.jpg", "2026-03-05"),
+            new FeedbackByLocationResponse("fb2", 4, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02"),
+            new FeedbackByLocationResponse("fb3", 3, "Comment 3", "User 3", "avatar3.jpg", "2026-03-08"),
+            new FeedbackByLocationResponse("fb4", 2, "Comment 4", "User 4", "avatar4.jpg", "2026-03-01")
         ));
         List<String> sortParams = List.of("date,asc");
 
@@ -86,10 +86,10 @@ public class PaginationSortUtilsTest {
     void testSortByDateDescending() {
         // Arrange
         List<FeedbackByLocationResponse> feedbacks = new ArrayList<>(List.of(
-            new FeedbackByLocationResponse("fb1", 5, "Comment 1", "User 1", "avatar1.jpg", "2026-03-05", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 4, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb3", 3, "Comment 3", "User 3", "avatar3.jpg", "2026-03-08", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb4", 2, "Comment 4", "User 4", "avatar4.jpg", "2026-03-01", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 5, "Comment 1", "User 1", "avatar1.jpg", "2026-03-05"),
+            new FeedbackByLocationResponse("fb2", 4, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02"),
+            new FeedbackByLocationResponse("fb3", 3, "Comment 3", "User 3", "avatar3.jpg", "2026-03-08"),
+            new FeedbackByLocationResponse("fb4", 2, "Comment 4", "User 4", "avatar4.jpg", "2026-03-01")
         ));
         List<String> sortParams = List.of("date,desc");
 
@@ -108,10 +108,10 @@ public class PaginationSortUtilsTest {
     void testMultiLevelSorting() {
         // Arrange - create items with same rates but different dates
         List<FeedbackByLocationResponse> feedbacks = new ArrayList<>(List.of(
-            new FeedbackByLocationResponse("fb1", 5, "Comment 1", "User 1", "avatar1.jpg", "2026-03-05", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb3", 4, "Comment 3", "User 3", "avatar3.jpg", "2026-03-08", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb4", 5, "Comment 4", "User 4", "avatar4.jpg", "2026-03-01", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 5, "Comment 1", "User 1", "avatar1.jpg", "2026-03-05"),
+            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02"),
+            new FeedbackByLocationResponse("fb3", 4, "Comment 3", "User 3", "avatar3.jpg", "2026-03-08"),
+            new FeedbackByLocationResponse("fb4", 5, "Comment 4", "User 4", "avatar4.jpg", "2026-03-01")
         ));
         List<String> sortParams = List.of("rate,desc", "date,asc");
 
@@ -135,9 +135,9 @@ public class PaginationSortUtilsTest {
     void testNullSortParams() {
         // Arrange
         List<FeedbackByLocationResponse> feedbacks = new ArrayList<>(List.of(
-            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb3", 1, "Comment 3", "User 3", "avatar3.jpg", "2026-03-03", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01"),
+            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02"),
+            new FeedbackByLocationResponse("fb3", 1, "Comment 3", "User 3", "avatar3.jpg", "2026-03-03")
         ));
         List<FeedbackByLocationResponse> originalOrder = new ArrayList<>(feedbacks);
 
@@ -153,8 +153,8 @@ public class PaginationSortUtilsTest {
     void testEmptySortParams() {
         // Arrange
         List<FeedbackByLocationResponse> feedbacks = new ArrayList<>(List.of(
-            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01"),
+            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02")
         ));
         List<FeedbackByLocationResponse> originalOrder = new ArrayList<>(feedbacks);
 
@@ -170,9 +170,9 @@ public class PaginationSortUtilsTest {
     void testSortParameterCaseInsensitive() {
         // Arrange
         List<FeedbackByLocationResponse> feedbacks = new ArrayList<>(List.of(
-            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb3", 1, "Comment 3", "User 3", "avatar3.jpg", "2026-03-03", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01"),
+            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02"),
+            new FeedbackByLocationResponse("fb3", 1, "Comment 3", "User 3", "avatar3.jpg", "2026-03-03")
         ));
         List<String> sortParams = List.of("RATE,DESC"); // Uppercase
 
@@ -190,9 +190,9 @@ public class PaginationSortUtilsTest {
     void testSortParameterWithoutDirection() {
         // Arrange
         List<FeedbackByLocationResponse> feedbacks = new ArrayList<>(List.of(
-            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb3", 1, "Comment 3", "User 3", "avatar3.jpg", "2026-03-03", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01"),
+            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02"),
+            new FeedbackByLocationResponse("fb3", 1, "Comment 3", "User 3", "avatar3.jpg", "2026-03-03")
         ));
         List<String> sortParams = List.of("rate"); // No direction specified
 
@@ -210,9 +210,9 @@ public class PaginationSortUtilsTest {
     void testIgnoreUnknownSortField() {
         // Arrange
         List<FeedbackByLocationResponse> feedbacks = new ArrayList<>(List.of(
-            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb3", 1, "Comment 3", "User 3", "avatar3.jpg", "2026-03-03", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 3, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01"),
+            new FeedbackByLocationResponse("fb2", 5, "Comment 2", "User 2", "avatar2.jpg", "2026-03-02"),
+            new FeedbackByLocationResponse("fb3", 1, "Comment 3", "User 3", "avatar3.jpg", "2026-03-03")
         ));
         List<FeedbackByLocationResponse> originalOrder = new ArrayList<>(feedbacks);
         List<String> sortParams = List.of("unknownField,desc");
@@ -471,8 +471,7 @@ public class PaginationSortUtilsTest {
                 "Comment " + i,
                 "User " + i,
                 "avatar" + i + ".jpg",
-                "2026-03-0" + ((i % 9) + 1),
-                "CUISINE_EXPERIENCE"
+                "2026-03-0" + ((i % 9) + 1)
             ));
         }
         return feedbacks;

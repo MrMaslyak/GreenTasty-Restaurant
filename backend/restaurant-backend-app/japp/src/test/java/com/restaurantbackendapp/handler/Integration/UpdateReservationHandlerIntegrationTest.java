@@ -165,7 +165,7 @@ class UpdateReservationHandlerIntegrationTest {
     @Order(1)
     void shouldUpdateReservationWhenCallerIsCustomer() {
 
-        createReservation(RESERVATION_ID, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "RESERVED");
+        createReservation(RESERVATION_ID, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "Reserved");
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, VALID_UPDATE_BODY), context, Map.of("id", RESERVATION_ID)
@@ -286,7 +286,7 @@ class UpdateReservationHandlerIntegrationTest {
     @Order(8)
     void shouldReturn403WhenCallerIsNeitherCustomerNorWaiter() {
         String reservationId = "integ-update-403-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "RESERVED");
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "Reserved");
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(OTHER_EMAIL, VALID_UPDATE_BODY), context, Map.of("id", reservationId)
@@ -308,7 +308,7 @@ class UpdateReservationHandlerIntegrationTest {
     @Order(9)
     void shouldReturn400WhenDurationIsNot90Minutes() {
         String reservationId = "integ-update-400-duration-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "RESERVED");
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "Reserved");
 
         // 120 minutes — invalid
         String invalidBody = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"14:00\",\"guestsNumber\":\"2\"}";
@@ -330,7 +330,7 @@ class UpdateReservationHandlerIntegrationTest {
     @Order(10)
     void shouldReturn400WhenModificationIsWithin30MinutesOfStartTime() {
         String reservationId = "integ-update-400-past-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, PAST_START_TIME, PAST_END_TIME, "RESERVED");
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, PAST_START_TIME, PAST_END_TIME, "Reserved");
 
         String body = "{\"date\":\"2000-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
@@ -349,12 +349,12 @@ class UpdateReservationHandlerIntegrationTest {
     void shouldReturn409WhenTableIsAlreadyBookedForSelectedTime() {
         // Create the reservation to be updated
         String reservationId = "integ-update-409-target-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "RESERVED");
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "Reserved");
 
         // Create a conflicting reservation on the same table at the new target time
         String conflictingId = "integ-update-409-conflict-" + UUID.randomUUID();
         createReservation(conflictingId, "other-customer@example.com", WAITER_EMAIL,
-                "2099-01-01T15:00:00.000Z", "2099-01-01T16:30:00.000Z", "RESERVED");
+                "2099-01-01T15:00:00.000Z", "2099-01-01T16:30:00.000Z", "Reserved");
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, VALID_UPDATE_BODY), context, Map.of("id", reservationId)

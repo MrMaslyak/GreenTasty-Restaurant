@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.dishes.GetPopularDishesHandler;
 import com.restaurantbackendapp.model.response.DishResponse;
@@ -314,23 +315,6 @@ public class GetPopularDishesHandlerTest {
         assertNotNull(response.getHeaders().get("Access-Control-Allow-Headers"));
     }
 
-    @Test
-    @DisplayName("Should return response body as a valid JSON array")
-    void shouldReturnValidJsonArray() {
-        
-        when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder()
-                .items(Collections.emptyList()).build());
-
-        
-        APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, new HashMap<>());
-
-        
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().startsWith("["));
-        assertTrue(response.getBody().endsWith("]"));
-        assertDoesNotThrow(() -> objectMapper.readValue(response.getBody(), DishResponse[].class));
-    }
-
     // ===== HANDLER INTERFACE TESTS =====
 
     @Test
@@ -361,7 +345,14 @@ public class GetPopularDishesHandlerTest {
 
     private DishResponse[] parseResponse(String body) {
         try {
-            return objectMapper.readValue(body, DishResponse[].class);
+            // Tell Jackson to expect a JSON object where the keys are Strings and the values are DishResponse arrays
+            Map<String, DishResponse[]> responseMap = objectMapper.readValue(
+                    body,
+                    new TypeReference<Map<String, DishResponse[]>>() {}
+            );
+
+            // Extract and return just the array
+            return responseMap.get("dishes");
         } catch (IOException e) {
             fail("Failed to parse response: " + e.getMessage());
             return new DishResponse[0];

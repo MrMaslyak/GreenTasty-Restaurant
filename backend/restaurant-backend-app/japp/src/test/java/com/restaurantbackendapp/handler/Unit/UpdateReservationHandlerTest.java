@@ -19,8 +19,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
@@ -92,10 +91,34 @@ public class UpdateReservationHandlerTest {
     }
 
     private void mockFetchReservation(Map<String, AttributeValue> item) {
-        GetItemResponse getItemResponse = item != null
+        // 1. Mock the Reservation fetch
+        GetItemResponse reservationResponse = item != null
                 ? GetItemResponse.builder().item(item).build()
                 : GetItemResponse.builder().build();
-        when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(getItemResponse);
+
+        lenient().when(dynamoDB.getItem(argThat((GetItemRequest req) ->
+                        req != null && req.tableName() != null && req.tableName().endsWith("-Reservations"))))
+                .thenReturn(reservationResponse);
+
+        // 2. Mock the Table fetch (Provides capacity for the handler check)
+        Map<String, AttributeValue> tableItem = Map.of(
+                "tableId", AttributeValue.builder().s(TABLE_ID).build(),
+                "locationId", AttributeValue.builder().s(LOCATION_ID).build(),
+                "capacity", AttributeValue.builder().n("10").build(),
+                "tableNumber", AttributeValue.builder().n("5").build()
+        );
+        lenient().when(dynamoDB.getItem(argThat((GetItemRequest req) ->
+                        req != null && req.tableName() != null && req.tableName().endsWith("-Tables"))))
+                .thenReturn(GetItemResponse.builder().item(tableItem).build());
+
+        // 3. Mock the Location fetch (Provides the address for the response)
+        Map<String, AttributeValue> locationItem = Map.of(
+                "locationId", AttributeValue.builder().s(LOCATION_ID).build(),
+                "address", AttributeValue.builder().s("123 Main St").build()
+        );
+        lenient().when(dynamoDB.getItem(argThat((GetItemRequest req) ->
+                        req != null && req.tableName() != null && req.tableName().endsWith("-Locations"))))
+                .thenReturn(GetItemResponse.builder().item(locationItem).build());
     }
 
     private void mockNoConflicts() {
@@ -112,7 +135,7 @@ public class UpdateReservationHandlerTest {
 
     @Test
     void shouldReturn200WhenCustomerUpdatesOwnReservation() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
         mockNoConflicts();
         mockUpdateSuccess();
 
@@ -126,7 +149,7 @@ public class UpdateReservationHandlerTest {
 
     @Test
     void shouldReturn200WhenWaiterUpdatesReservation() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
         mockNoConflicts();
         mockUpdateSuccess();
 
@@ -139,7 +162,7 @@ public class UpdateReservationHandlerTest {
 
     @Test
     void shouldReturnUpdatedFieldsInResponse() throws Exception {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
         mockNoConflicts();
         mockUpdateSuccess();
 
@@ -158,7 +181,7 @@ public class UpdateReservationHandlerTest {
 
     @Test
     void shouldUseExistingValuesWhenPartialBodyProvided() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
         mockNoConflicts();
         mockUpdateSuccess();
 
@@ -172,7 +195,7 @@ public class UpdateReservationHandlerTest {
 
     @Test
     void shouldHaveCorsHeadersInSuccessResponse() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
         mockNoConflicts();
         mockUpdateSuccess();
 
@@ -222,7 +245,7 @@ public class UpdateReservationHandlerTest {
 
     @Test
     void shouldReturn403WhenCallerIsNeitherCustomerNorWaiter() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
 
         String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
@@ -236,7 +259,7 @@ public class UpdateReservationHandlerTest {
 
     @Test
     void shouldReturn400WhenDurationIsNot90Minutes() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
 
         String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"14:00\",\"guestsNumber\":\"2\"}"; // 120 min
         APIGatewayProxyResponseEvent response = handler.handle(
@@ -248,7 +271,7 @@ public class UpdateReservationHandlerTest {
 
     @Test
     void shouldReturn400WhenDurationIsTooShort() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
 
         String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"12:30\",\"guestsNumber\":\"2\"}"; // 30 min
         APIGatewayProxyResponseEvent response = handler.handle(
@@ -263,7 +286,7 @@ public class UpdateReservationHandlerTest {
         // startTime is in the past — already too late to modify
         String pastStart = "2000-01-01T12:00:00Z";
         String pastEnd   = "2000-01-01T13:30:00Z";
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, pastStart, pastEnd, "RESERVED"));
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, pastStart, pastEnd, "Reserved"));
 
         String body = "{\"date\":\"2000-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
@@ -277,7 +300,7 @@ public class UpdateReservationHandlerTest {
 
     @Test
     void shouldReturn409WhenTableIsAlreadyBookedForSelectedTime() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
 
         // Conflicting reservation on the same table at the same time
         Map<String, AttributeValue> conflicting = Map.of(
@@ -285,7 +308,7 @@ public class UpdateReservationHandlerTest {
                 "tableId",       AttributeValue.builder().s(TABLE_ID).build(),
                 "startTime",     AttributeValue.builder().s(FUTURE_START).build(),
                 "endTime",       AttributeValue.builder().s(FUTURE_END).build(),
-                "status",        AttributeValue.builder().s("RESERVED").build()
+                "status",        AttributeValue.builder().s("Reserved").build()
         );
         when(dynamoDB.scan(any(ScanRequest.class)))
                 .thenReturn(ScanResponse.builder().items(List.of(conflicting)).build());
@@ -300,7 +323,7 @@ public class UpdateReservationHandlerTest {
 
     @Test
     void shouldNotConflictWithItsOwnReservation() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
         mockNoConflicts(); // scan returns empty — self excluded by filter
         mockUpdateSuccess();
 
@@ -328,7 +351,7 @@ public class UpdateReservationHandlerTest {
 
     @Test
     void shouldReturn500WhenDynamoDbThrowsOnUpdate() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "RESERVED"));
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
         mockNoConflicts();
         when(dynamoDB.updateItem(any(UpdateItemRequest.class)))
                 .thenThrow(new RuntimeException("Update failed"));

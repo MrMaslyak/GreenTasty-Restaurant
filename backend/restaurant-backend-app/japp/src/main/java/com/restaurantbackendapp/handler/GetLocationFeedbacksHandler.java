@@ -7,7 +7,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
-import com.restaurantbackendapp.model.response.feedback_by_location.PageableObject;
 import com.restaurantbackendapp.model.response.feedback_by_location.SortObject;
 import com.restaurantbackendapp.model.validator.FeedbacksListValidator;
 import com.restaurantbackendapp.router.RouteHandler;
@@ -86,14 +85,16 @@ public class GetLocationFeedbacksHandler implements RouteHandler {
             //Calculate pagination metadata and wrap the result in a DTO
             int totalElements = feedbacks.size();
             int totalPages = (int) Math.ceil((double) totalElements / size);
-            boolean isFirst = (page == 0);
             boolean isLast = (totalPages == 0 || page >= totalPages - 1);
 
             List<SortObject> sortObjects = PaginationSortUtils.parseSortObjects(sortParams);
-            PageableObject pageable = new PageableObject(page, size, sortObjects);
 
             PageFeedbackListResponse responseBody = new PageFeedbackListResponse(
-                    pagedFeedbacks, pageable, totalPages, totalElements, isFirst, isLast
+                    pagedFeedbacks,
+                    totalPages,
+                    isLast,
+                    sortObjects,
+                    pagedFeedbacks.size()
             );
 
             return createSimpleResponse(200, responseBody, objectMapper, HEADERS);

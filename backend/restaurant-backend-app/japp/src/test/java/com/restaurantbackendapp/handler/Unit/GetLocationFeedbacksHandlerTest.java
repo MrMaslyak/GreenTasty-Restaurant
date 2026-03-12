@@ -70,8 +70,8 @@ public class GetLocationFeedbacksHandlerTest {
         Map<String, String> pathParams = Map.of("id", TEST_LOCATION_ID);
 
         List<FeedbackByLocationResponse> mockFeedbacks = List.of(
-            new FeedbackByLocationResponse("fb1", 5, "Excellent food", "John Doe", "avatar1.jpg", "2026-03-01", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 4, "Great taste", "Jane Smith", "avatar2.jpg", "2026-03-02", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 5, "Excellent food", "John Doe", "avatar1.jpg", "2026-03-01"),
+            new FeedbackByLocationResponse("fb2", 4, "Great taste", "Jane Smith", "avatar2.jpg", "2026-03-02")
         );
 
         mockDynamoDbResponse(mockFeedbacks);
@@ -94,7 +94,7 @@ public class GetLocationFeedbacksHandlerTest {
         Map<String, String> pathParams = Map.of("id", TEST_LOCATION_ID);
 
         List<FeedbackByLocationResponse> mockFeedbacks = List.of(
-            new FeedbackByLocationResponse("fb3", 4, "Fast service", "Mike Johnson", "avatar3.jpg", "2026-03-03", "SERVICE_QUALITY")
+            new FeedbackByLocationResponse("fb3", 4, "Fast service", "Mike Johnson", "avatar3.jpg", "2026-03-03")
         );
 
         mockDynamoDbResponse(mockFeedbacks);
@@ -105,7 +105,6 @@ public class GetLocationFeedbacksHandlerTest {
         assertNotNull(response.getBody());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody(), PageFeedbackListResponse.class);
         assertEquals(1, responseBody.numberOfElements());
-        assertEquals("SERVICE_QUALITY", responseBody.content().get(0).type());
     }
 
     @Test
@@ -124,8 +123,7 @@ public class GetLocationFeedbacksHandlerTest {
                 "Comment " + i,
                 "User " + i,
                 "avatar" + i + ".jpg",
-                "2026-03-0" + ((i % 9) + 1),
-                "CUISINE_EXPERIENCE"
+                "2026-03-0" + ((i % 9) + 1)
             ));
         }
 
@@ -136,10 +134,7 @@ public class GetLocationFeedbacksHandlerTest {
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody(), PageFeedbackListResponse.class);
         assertEquals(5, responseBody.numberOfElements()); // Second page with 5 items
-        assertEquals(1, responseBody.number()); // Page number is 1
         assertEquals(2, responseBody.totalPages()); // Total pages (10 items / 5 per page = 2)
-        assertEquals(10, responseBody.totalElements()); // Total elements
-        assertFalse(responseBody.first());
         assertTrue(responseBody.last());
     }
 
@@ -154,9 +149,9 @@ public class GetLocationFeedbacksHandlerTest {
         Map<String, String> pathParams = Map.of("id", TEST_LOCATION_ID);
 
         List<FeedbackByLocationResponse> mockFeedbacks = List.of(
-            new FeedbackByLocationResponse("fb1", 3, "Average", "User 1", "avatar1.jpg", "2026-03-01", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 5, "Excellent", "User 2", "avatar2.jpg", "2026-03-02", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb3", 4, "Good", "User 3", "avatar3.jpg", "2026-03-03", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 3, "Average", "User 1", "avatar1.jpg", "2026-03-01"),
+            new FeedbackByLocationResponse("fb2", 5, "Excellent", "User 2", "avatar2.jpg", "2026-03-02"),
+            new FeedbackByLocationResponse("fb3", 4, "Good", "User 3", "avatar3.jpg", "2026-03-03")
         );
 
         mockDynamoDbResponse(mockFeedbacks);
@@ -171,9 +166,9 @@ public class GetLocationFeedbacksHandlerTest {
         assertEquals(4, responseBody.content().get(1).rate());
         assertEquals(3, responseBody.content().get(2).rate());
 
-        assertEquals(1, responseBody.pageable().sort().size());
-        assertEquals("DESC", responseBody.pageable().sort().get(0).direction());
-        assertEquals("rate", responseBody.pageable().sort().get(0).property());
+        assertEquals(1, responseBody.sort().size());
+        assertEquals("DESC", responseBody.sort().get(0).direction());
+        assertEquals("rate", responseBody.sort().get(0).property());
     }
 
     @Test
@@ -186,9 +181,9 @@ public class GetLocationFeedbacksHandlerTest {
         Map<String, String> pathParams = Map.of("id", TEST_LOCATION_ID);
 
         List<FeedbackByLocationResponse> mockFeedbacks = List.of(
-            new FeedbackByLocationResponse("fb1", 5, "Excellent 1", "User 1", "avatar1.jpg", "2026-03-02", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb2", 5, "Excellent 2", "User 2", "avatar2.jpg", "2026-03-01", "CUISINE_EXPERIENCE"),
-            new FeedbackByLocationResponse("fb3", 4, "Good", "User 3", "avatar3.jpg", "2026-03-03", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 5, "Excellent 1", "User 1", "avatar1.jpg", "2026-03-02"),
+            new FeedbackByLocationResponse("fb2", 5, "Excellent 2", "User 2", "avatar2.jpg", "2026-03-01"),
+            new FeedbackByLocationResponse("fb3", 4, "Good", "User 3", "avatar3.jpg", "2026-03-03")
         );
 
         mockDynamoDbResponse(mockFeedbacks);
@@ -282,9 +277,7 @@ public class GetLocationFeedbacksHandlerTest {
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody(), PageFeedbackListResponse.class);
         assertEquals(0, responseBody.numberOfElements());
-        assertEquals(0, responseBody.totalElements());
-        assertTrue(responseBody.empty());
-        assertTrue(responseBody.first());
+        assertEquals(0, responseBody.totalPages());
         assertTrue(responseBody.last());
     }
 
@@ -297,7 +290,7 @@ public class GetLocationFeedbacksHandlerTest {
         Map<String, String> pathParams = Map.of("id", TEST_LOCATION_ID);
 
         List<FeedbackByLocationResponse> mockFeedbacks = List.of(
-            new FeedbackByLocationResponse("fb1", 5, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 5, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01")
         );
 
         mockDynamoDbResponse(mockFeedbacks);
@@ -307,8 +300,7 @@ public class GetLocationFeedbacksHandlerTest {
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody(), PageFeedbackListResponse.class);
         assertEquals(0, responseBody.numberOfElements()); // Empty page
-        assertEquals(1, responseBody.totalElements());
-        assertFalse(responseBody.first());
+        assertEquals(1, responseBody.totalPages());
         assertTrue(responseBody.last());
     }
 
@@ -321,7 +313,7 @@ public class GetLocationFeedbacksHandlerTest {
         Map<String, String> pathParams = Map.of("id", TEST_LOCATION_ID);
 
         List<FeedbackByLocationResponse> mockFeedbacks = List.of(
-            new FeedbackByLocationResponse("fb1", 5, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01", "CUISINE_EXPERIENCE")
+            new FeedbackByLocationResponse("fb1", 5, "Comment 1", "User 1", "avatar1.jpg", "2026-03-01")
         );
 
         mockDynamoDbResponse(mockFeedbacks);
@@ -330,8 +322,7 @@ public class GetLocationFeedbacksHandlerTest {
 
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody(), PageFeedbackListResponse.class);
-        assertEquals(0, responseBody.number()); // Page 0
-        assertTrue(responseBody.first());
+        assertTrue(responseBody.last());
     }
 
     @Test
@@ -349,7 +340,7 @@ public class GetLocationFeedbacksHandlerTest {
 
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody(), PageFeedbackListResponse.class);
-        assertEquals(20, responseBody.size());
+        assertEquals(20, responseBody.numberOfElements());
     }
 
     @Test
@@ -370,7 +361,7 @@ public class GetLocationFeedbacksHandlerTest {
         // Assert
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody(), PageFeedbackListResponse.class);
-        assertEquals(20, responseBody.size());
+        assertEquals(20, responseBody.numberOfElements());
     }
 
     // ========== ERROR HANDLING TESTS ==========
@@ -428,7 +419,6 @@ public class GetLocationFeedbacksHandlerTest {
 
         PageFeedbackListResponse responseBody = parseResponse(response.getBody(), PageFeedbackListResponse.class);
         assertEquals(4, responseBody.totalPages());
-        assertTrue(responseBody.first());
         assertFalse(responseBody.last());
     }
 
@@ -446,9 +436,7 @@ public class GetLocationFeedbacksHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
 
         PageFeedbackListResponse responseBody = parseResponse(response.getBody(), PageFeedbackListResponse.class);
-        assertEquals(3, responseBody.number());
         assertEquals(2, responseBody.numberOfElements());
-        assertFalse(responseBody.first());
         assertTrue(responseBody.last());
     }
 
@@ -493,7 +481,6 @@ public class GetLocationFeedbacksHandlerTest {
         item.put("rating", AttributeValue.builder().n(String.valueOf(feedback.rate())).build());
         item.put("comment", AttributeValue.builder().s(feedback.comment()).build());
         item.put("createdAt", AttributeValue.builder().s(feedback.date()).build());
-        item.put("type", AttributeValue.builder().s(feedback.type()).build());
 
         if ("Anonymous".equals(feedback.userName())) {
             item.put("isAnonymous", AttributeValue.builder().bool(true).build());
@@ -523,8 +510,7 @@ public class GetLocationFeedbacksHandlerTest {
                 "Comment " + i,
                 "User " + i,
                 "avatar" + i + ".jpg",
-                "2026-03-0" + ((i % 9) + 1),
-                "CUISINE_EXPERIENCE"
+                "2026-03-0" + ((i % 9) + 1)
             ));
         }
         return feedbacks;

@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
@@ -153,6 +154,23 @@ public class GetReservationHandlerTest {
         return item;
     }
 
+    private ReservationDetailResponse[] parseReservationsResponse(String body) {
+        try {
+            // Tell Jackson to expect a map containing the "reservations" array
+            Map<String, ReservationDetailResponse[]> responseMap = objectMapper.readValue(
+                    body,
+                    new TypeReference<Map<String, ReservationDetailResponse[]>>() {}
+            );
+
+            // Extract and return just the array
+            return responseMap.get("reservations");
+
+        } catch (Exception e) {
+            fail("Failed to parse reservations response: " + e.getMessage());
+            return new ReservationDetailResponse[0]; // Prevents NullPointerExceptions in your assertions
+        }
+    }
+
     // ─── HAPPY PATH ──────────────────────────────────────────────────────────────
 
     @Test
@@ -178,8 +196,7 @@ public class GetReservationHandlerTest {
             assertEquals("application/json", response.getHeaders().get("Content-Type"));
             assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
 
-            ReservationDetailResponse[] reservations =
-                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+        ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
             assertEquals(1, reservations.length);
             assertEquals("res-001",            reservations[0].reservationId());
             assertEquals("Active",             reservations[0].status());
@@ -205,8 +222,7 @@ public class GetReservationHandlerTest {
                     handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            ReservationDetailResponse[] reservations =
-                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
             assertEquals(0, reservations.length);
         }
     }
@@ -241,8 +257,7 @@ public class GetReservationHandlerTest {
                     handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            ReservationDetailResponse[] reservations =
-                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
             assertEquals(2, reservations.length);
         }
     }
@@ -271,8 +286,7 @@ public class GetReservationHandlerTest {
                     handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            ReservationDetailResponse[] reservations =
-                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
             assertEquals(3, reservations[0].preOrder());
         }
     }
@@ -298,8 +312,7 @@ public class GetReservationHandlerTest {
                     handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            ReservationDetailResponse[] reservations =
-                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
             assertEquals(1, reservations[0].feedbacks().size());
             assertEquals("fb-001", reservations[0].feedbacks().get(0).feedbackId());
             assertEquals("Great!", reservations[0].feedbacks().get(0).comment());
@@ -329,8 +342,7 @@ public class GetReservationHandlerTest {
                     handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            ReservationDetailResponse[] reservations =
-                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
             assertEquals("", reservations[0].locationAddress());
         }
     }
@@ -355,8 +367,7 @@ public class GetReservationHandlerTest {
                     handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
-            ReservationDetailResponse[] reservations =
-                    objectMapper.readValue(response.getBody(), ReservationDetailResponse[].class);
+            ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
             assertEquals("2026-06-01",         reservations[0].date());
             assertEquals("09:30:00 - 11:00:00", reservations[0].timeSlot());
         }
