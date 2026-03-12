@@ -101,7 +101,7 @@ public class SignOutHandler implements RouteHandler {
             return createSimpleResponse(401, Map.of("message", e.getMessage()), objectMapper, HEADERS);
         } catch (Exception e) {
             context.getLogger().log("Sign-out error: " + e.getMessage());
-            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
         }
     }
 
