@@ -11,6 +11,7 @@ import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.response.UpdateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
+import com.restaurantbackendapp.util.RestaurantConstants;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
@@ -101,13 +102,6 @@ public class UpdateReservationHandler implements RouteHandler {
             }
 
             UpdateFields fields = resolveFields(request.getBody(), existing);
-            
-
-            if (!isValidDuration(fields.timeFrom(), fields.timeTo())) {
-                return createSimpleResponse(400,
-                        Map.of("message", "Reservation duration must be exactly 90 minutes"),
-                        objectMapper, HEADERS);
-            }
 
             if (isTooLateToModify(fields.date(), fields.timeFrom())) {
                 return createSimpleResponse(400,
@@ -129,18 +123,6 @@ public class UpdateReservationHandler implements RouteHandler {
                         Map.of("message", "Table not found"), objectMapper, HEADERS);
             }
 
-            Integer guestsNumber;
-            try {
-                guestsNumber = Integer.parseInt(fields.guests());
-
-                if (guestsNumber < 1) {
-                    return createSimpleResponse(400,
-                            Map.of("message", "guests must be at least 1"), objectMapper, HEADERS);
-                }
-            } catch (NumberFormatException e) {
-                return createSimpleResponse(400,
-                        Map.of("message", "guests must be a valid number"), objectMapper, HEADERS);
-            }
             if (table.capacity < Integer.parseInt(fields.guests())) {
                 return createSimpleResponse(400,
                         Map.of("message", "Table capacity is not enough for the selected guests"),
@@ -154,18 +136,13 @@ public class UpdateReservationHandler implements RouteHandler {
             UpdateReservationResponse response = new UpdateReservationResponse(
                     reservationId, locationAddress, customerId, waiterId, tableId, table.tableNumber,
                     fields.date(), fields.timeFrom() + "-" + fields.timeTo(),
-                    guestsNumber, status
+                    Integer.parseInt(fields.guests), status
             );
             return createSimpleResponse(200, response, objectMapper, HEADERS);
 
-        }catch (NullPointerException e) {
-            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Missing required fields."), objectMapper, HEADERS);
-        }catch (IllegalArgumentException e) {
-            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Illegal arguments."), objectMapper, HEADERS);
-        }
-        catch (UnrecognizedPropertyException e){
+        } catch (IllegalArgumentException e) {
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+        } catch (UnrecognizedPropertyException e){
             String unknownField = e.getPropertyName();
             String userMessage = String.format(
                     "Unknown field \"%s\" in the query. Allowed fields: %s.",
@@ -174,13 +151,10 @@ public class UpdateReservationHandler implements RouteHandler {
             );
             context.getLogger().log("ERROR: " + e.getMessage());
             return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HEADERS);
-        }catch (DateTimeParseException e){
+        } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Invalid date or time format. Required: HH:MM."), objectMapper, HEADERS);
-        }
-        catch (Exception e) {
-            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
+            return createSimpleResponse(400,
+                    Map.of("message", "Bad request"), objectMapper, HEADERS);
         }
     }
 
@@ -221,31 +195,57 @@ public class UpdateReservationHandler implements RouteHandler {
     private boolean hasAccess(String callerId, String customerId, String waiterId) {
         return callerId.equals(customerId) || callerId.equals(waiterId);
     }
-    private boolean isValidDuration(String timeFrom, String timeTo) {
-        int from = parseMinutes(timeFrom);
-        int to = parseMinutes(timeTo);
-        int duration = to - from;
-        return duration == 90;
-    }
 
     private UpdateFields resolveFields(String body, Map<String, AttributeValue> existing) throws Exception {
-        String startTimeRaw = existing.containsKey("startTime")
-                ? existing.get("startTime").s() : "";
-        String endTimeRaw = existing.containsKey("endTime")
-                ? existing.get("endTime").s() : "";
-
+        String startTimeRaw = existing.containsKey("startTime") ? existing.get("startTime").s() : "";
         String existingDate     = startTimeRaw.length() >= 10 ? startTimeRaw.substring(0, 10) : "";
         String existingTimeFrom = startTimeRaw.length() >= 16 ? startTimeRaw.substring(11, 16) : "";
-        String existingTimeTo   = endTimeRaw.length()   >= 16 ? endTimeRaw.substring(11, 16)   : "";
         String existingGuests   = DynamoDbAttributeHelper.getStringOrEmpty(existing, "guestsCount");
 
         JsonNode node = objectMapper.readTree(body);
-        return new UpdateFields(
-                existingDate,
-                node.has("timeFrom")     ? node.get("timeFrom").asText()     : existingTimeFrom,
-                node.has("timeTo")       ? node.get("timeTo").asText()       : existingTimeTo,
-                node.has("guestsNumber") ? node.get("guestsNumber").asText() : existingGuests
-        );
+
+        // 1. Extract values or fallback to existing
+        String timeFromStr = node.has("timeFrom") ? node.get("timeFrom").asText() : existingTimeFrom;
+        String guestsStr = node.has("guestsNumber") ? node.get("guestsNumber").asText() : existingGuests;
+
+        // 2. Validate timeFrom format
+        LocalTime timeFrom;
+        try {
+            timeFrom = LocalTime.parse(timeFromStr, DateTimeFormatter.ofPattern("HH:mm"));
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("timeFrom must be in a valid HH:mm format.");
+        }
+
+        // 3. Automatically calculate timeTo (+90 minutes)
+        LocalTime timeTo = timeFrom.plusMinutes(RestaurantConstants.TIME_TO_EAT_MIN);
+
+        // 4. Validate Working Hours (10:00 to 22:00)
+        LocalTime openingTime = LocalTime.of(RestaurantConstants.WORK_START_HOUR, 0);
+        LocalTime closingTime = LocalTime.of(RestaurantConstants.WORK_END_HOUR, 0);
+
+        if (timeFrom.isBefore(openingTime)) {
+            throw new IllegalArgumentException("Reservation start time cannot be before opening hours (10:00).");
+        }
+
+        // Check if the +90 mins pushes them past 22:00 (or wraps around to the next day)
+        if (timeTo.isAfter(closingTime) || timeTo.isBefore(timeFrom)) {
+            throw new IllegalArgumentException("Reservation duration exceeds closing time (22:00).");
+        }
+
+        // 5. Validate Guests
+        try {
+            int guests = Integer.parseInt(guestsStr);
+            if (guests <= 0) {
+                throw new IllegalArgumentException("Guests count must be a positive number.");
+            }
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Guests count must be a valid number.");
+        }
+
+        // 6. Format the calculated timeTo back to a string
+        String timeToStr = timeTo.format(DateTimeFormatter.ofPattern("HH:mm"));
+
+        return new UpdateFields(existingDate, timeFromStr, timeToStr, guestsStr);
     }
 
     private boolean isTooLateToModify(String date, String timeFrom) {
