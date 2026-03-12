@@ -12,7 +12,7 @@ public class TableAvailabilityQueryParser {
     private TableAvailabilityQueryParser() {
     }
 
-    public static TableAvailabilityQuery parse(Map<String, String> params, int openingHour, int closingHour, int slotDurationMin) throws IllegalArgumentException, DateTimeException {
+    public static TableAvailabilityQuery parse(Map<String, String> params, int openingHour, int closingHour) throws IllegalArgumentException, DateTimeException {
         Integer guests = null;
         if (params.containsKey("guests")) {
             String guestsStr = params.get("guests");
@@ -45,20 +45,20 @@ public class TableAvailabilityQueryParser {
 
         LocalTime startTime = null;
         LocalTime endTime = null;
-        if (params.containsKey("timeFrom") || params.containsKey("timeTo")) {
-            String timeFromStr = params.get("timeFrom");
-            String timeToStr = params.get("timeTo");
+        if (params.containsKey("time")) {
+            String timeFromStr = params.get("time");
 
-            if (timeFromStr == null || timeFromStr.isBlank() || timeToStr == null || timeToStr.isBlank()) {
-                throw new IllegalArgumentException("Both timeFrom and timeTo must be provided and not blank.");
+            if (timeFromStr == null || timeFromStr.isBlank()) {
+                throw new IllegalArgumentException("time must be provided and not blank.");
             }
 
             try {
                 startTime = LocalTime.parse(timeFromStr, DateTimeFormatter.ofPattern("HH:mm"));
-                endTime = LocalTime.parse(timeToStr, DateTimeFormatter.ofPattern("HH:mm"));
             } catch (Exception e) {
                 throw new IllegalArgumentException("Time must be in valid HH:mm format.");
             }
+
+            endTime = startTime.plusMinutes(90);
 
             if (!endTime.isAfter(startTime)) {
                 throw new IllegalArgumentException("timeTo must be strictly after timeFrom.");

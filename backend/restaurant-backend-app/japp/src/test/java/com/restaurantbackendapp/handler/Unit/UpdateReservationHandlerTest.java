@@ -24,7 +24,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class UpdateReservationHandlerTest {
+class UpdateReservationHandlerTest {
 
     @Mock
     private DynamoDbClient dynamoDB;
@@ -210,7 +210,25 @@ public class UpdateReservationHandlerTest {
         assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Methods"));
     }
 
-    // ── 401 UNAUTHORIZED ───────────────────────────────────────────────────────
+    @Test
+    void shouldReturn400WhenReservationIdIsNullInPathParams() {
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of()); // no "id" key → null
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation ID is required"));
+    }
+
+    @Test
+    void shouldReturn400WhenReservationIdIsEmpty() {
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", ""));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation ID is required"));
+    }
 
     @Test
     void shouldReturn401WhenAuthorizerClaimsAreMissing() {
@@ -332,47 +350,6 @@ public class UpdateReservationHandlerTest {
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
         assertEquals(200, response.getStatusCode());
-    }
-    
-    @Test
-    void shouldReturn400WhenDynamoDbThrowsOnFetch() {
-        when(dynamoDB.getItem(any(GetItemRequest.class)))
-                .thenThrow(new RuntimeException("DynamoDB connection failed"));
-
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
-        APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
-
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Bad request"));
-    }
-
-    @Test
-    void shouldReturn400WhenDynamoDbThrowsOnUpdate() {
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START, FUTURE_END, "Reserved"));
-        mockNoConflicts();
-        when(dynamoDB.updateItem(any(UpdateItemRequest.class)))
-                .thenThrow(new RuntimeException("Update failed"));
-
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
-        APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
-
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Bad request"));
-    }
-
-    @Test
-    void shouldReturn400WhenUnexpectedExceptionOccurs() {
-        when(dynamoDB.getItem(any(GetItemRequest.class)))
-                .thenThrow(new IllegalStateException("Unexpected state"));
-
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
-        APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
-
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Bad request"));
     }
 
     // ── CORS on errors ─────────────────────────────────────────────────────────

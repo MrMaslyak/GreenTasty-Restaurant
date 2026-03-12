@@ -85,7 +85,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
 
             TableAvailabilityQuery query;
             try {
-                query = TableAvailabilityQueryParser.parse(queryParams, WORK_START_HOUR, WORK_END_HOUR, TIME_TO_EAT_MIN);
+                query = TableAvailabilityQueryParser.parse(queryParams, WORK_START_HOUR, WORK_END_HOUR);
             } catch (IllegalArgumentException e) {
                 return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
             }
@@ -97,10 +97,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
 
             List<TableResponse> tables;
 
-            // --- NEW STREAMLINED PIPELINE ---
             if (query.locationId() != null && !query.locationId().isEmpty()) {
-
-                // 1. Fetch tables by location and capacity, and populate their slots instantly
                 tables = getTablesByLocationDateAndCapacity(
                         query.locationId(),
                         query.date(),
@@ -108,14 +105,11 @@ public class GetAvailableTablesHandler implements RouteHandler {
                         query.guests()
                 );
             } else {
-                // --- FALLBACK (If no location is provided) ---
                 tables = getAllTables(query.guests());
                 tables = populateAvailableTimeslots(tables, query.date(), query.from());
             }
 
-            // Sort tables neatly by ID before returning
             tables.sort(Comparator.comparing(t -> t.tableId() != null ? t.tableId() : ""));
-
             return createSimpleResponse(200, Map.of("tables", tables), objectMapper, HEADERS);
 
         } catch (DateTimeException e) {
@@ -129,21 +123,18 @@ public class GetAvailableTablesHandler implements RouteHandler {
     private List<TableResponse> getTablesByLocationDateAndCapacity(
             String locationId, LocalDate date, LocalTime timeFrom, Integer guests) {
 
-        // 1. Fetch Location Info (for address and image URL)
         LocationResponse location = getLocationById(locationId);
         if (location == null) {
             return Collections.emptyList();
         }
 
         try {
-            // 2. Build the query to get physical tables by location and capacity
             Map<String, AttributeValue> expressionValues = new HashMap<>();
             expressionValues.put(":locId", AttributeValue.builder().s(locationId).build());
 
             String keyCondition = "locationId = :locId";
             Map<String, String> expressionNames = new HashMap<>();
 
-            // Add the capacity condition if guests parameter was provided
             if (guests != null) {
                 keyCondition += " AND #cap >= :guests";
                 expressionValues.put(":guests", AttributeValue.builder().n(String.valueOf(guests)).build());
@@ -163,16 +154,13 @@ public class GetAvailableTablesHandler implements RouteHandler {
             List<TableResponse> tables = new ArrayList<>();
             String dateStr = date != null ? date.toString() : LocalDate.now().toString();
 
-            // 3. Map items and fetch available timeslots for the requested date
             for (var item : response.items()) {
                 String tableId = DynamoDbAttributeHelper.getStringOrEmpty(item, "tableId");
                 Integer tableNumber = DynamoDbAttributeHelper.getIntegerOrNull(item, "tableNumber");
                 Integer capacity = DynamoDbAttributeHelper.getIntegerOrNull(item, "capacity");
 
-                // Generate the dynamic grid slots for this specific table
                 List<String> availableSlots = getAvailableTimeslots(tableId, dateStr, timeFrom);
 
-                // ONLY ADD IF SLOTS ARE AVAILABLE
                 if (!availableSlots.isEmpty()) {
                     tables.add(new TableResponse(
                             tableId,
@@ -210,7 +198,6 @@ public class GetAvailableTablesHandler implements RouteHandler {
             Integer capacity = DynamoDbAttributeHelper.getIntegerOrNull(item, "capacity");
             Integer number = DynamoDbAttributeHelper.getIntegerOrNull(item, "tableNumber");
 
-            // Skip tables that do not meet capacity criteria
             if (guests != null && capacity != null && capacity < guests) {
                 continue;
             }
@@ -256,7 +243,6 @@ public class GetAvailableTablesHandler implements RouteHandler {
         for (TableResponse table : tables) {
             List<String> availableSlots = getAvailableTimeslots(table.tableId(), dateStr, timeFrom);
 
-            // ONLY ADD IF SLOTS ARE AVAILABLE
             if (!availableSlots.isEmpty()) {
                 tablesWithSlots.add(new TableResponse(
                         table.tableId(),
@@ -301,19 +287,31 @@ public class GetAvailableTablesHandler implements RouteHandler {
 
             takenSlots.sort(null);
 
+            // Convert LocalTime to minutes since midnight for the scheduler
             int requestedTime = timeFrom != null
                     ? timeFrom.getHour() * 60 + timeFrom.getMinute()
                     : START_OF_WORK_MIN;
 
+            System.out.println("DEBUG [getAvailableTimeslots]: calculated requestedTime (in minutes) = " + requestedTime);
+            System.out.println("DEBUG [getAvailableTimeslots]: takenSlots passed to scheduler = " + takenSlots);
+
+            // Fetching the intervals from the scheduler
             var availableIntervals = AvailabilityScheduler.getDynamicAvailableSlots(requestedTime, takenSlots);
+
+            System.out.println("DEBUG [getAvailableTimeslots]: Raw intervals returned by scheduler = " + availableIntervals);
+
             List<String> formattedSlots = new ArrayList<>();
             for (var interval : availableIntervals) {
                 formattedSlots.add(interval.toString());
             }
+
+            System.out.println("DEBUG [getAvailableTimeslots]: Final formatted string slots = " + formattedSlots);
+
             return formattedSlots;
 
         } catch (Exception e) {
             System.err.println("Failed to fetch timeslots for table " + tableId + ": " + e.getMessage());
+            e.printStackTrace();
             return List.of();
         }
     }
