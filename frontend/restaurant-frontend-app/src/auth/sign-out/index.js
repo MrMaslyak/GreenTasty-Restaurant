@@ -12,7 +12,7 @@ export const useSignOut = () => {
 
   return useMutation({
     mutationFn: signOutFetcher,
-    onSuccess: () => {
+    onSettled: () => {
       logout();
       handleSignOut();
     },

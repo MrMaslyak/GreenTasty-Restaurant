@@ -87,7 +87,7 @@ const SignUp = () => {
       {/* Actions */}
       <div className="flex flex-col gap-4">
         <button
-          className={`${!isValid ? 'bg-neutral-400' : 'bg-green-200'} w-full py-2 px-4 h-[56px] text-neutral-0 rounded-lg text-button font-bold cursor-pointer`}
+          className={`${!isValid || !isPending ? 'bg-neutral-400' : 'bg-green-200 hover:bg-green-300  cursor-pointer'} w-full py-2 px-4 h-[56px] text-neutral-0 rounded-lg text-button font-bold`}
           type='submit'
           form='register-inputs'
           disabled={isPending}

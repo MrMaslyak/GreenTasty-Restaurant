@@ -3,12 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 
 const getPopularDishes = async () => {
   const { data } = await apiClient.get('/dishes/popular');
-  return data;
+  return data.dishes;
 };
 
 const getLocations = async () => {
   const { data } = await apiClient.get('/locations');
-  return data;
+  return data.locations;
 }
 
 export const usePopularDishes = () => {

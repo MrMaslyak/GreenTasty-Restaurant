@@ -3,13 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 
 const getSpecialityDishes = async (id) => {
   const { data } = await apiClient.get(`/locations/${id}/speciality-dishes`);
-  return data;
+  return data.dishes;
 };
 
 export const useSpecialityDishes = (id) => {
   return useQuery({
-    queryKey: ['specialityDishes'],
-    queryFn: getSpecialityDishes(id),
+    queryKey: ['specialityDishes', id],
+    queryFn: () => getSpecialityDishes(id),
+    enabled: !!id,
   });
 };
 

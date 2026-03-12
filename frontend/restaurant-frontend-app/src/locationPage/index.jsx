@@ -2,8 +2,6 @@ import arrow from './arrow.svg';
 import {Link, useParams} from "react-router-dom";
 import locationImg from '../homepage/location.svg';
 import star from './star.svg';
-import bgImage from '../homepage/loc.jpg';
-import dishImg from "../homepage/dish.jpg";
 import {useLocations} from "../homepage/api";
 import {formatDescription} from "./FormatDescription";
 import {useSpecialityDishes} from "./api";
@@ -53,7 +51,7 @@ const LocationPage = () => {
 
           </div>
 
-          <button className='h-[56px] w-full rounded-lg py-2 px-4 bg-green-200 text-neutral-0 text-button'>
+          <button className='h-[56px] w-full rounded-lg py-2 px-4 bg-green-200 text-neutral-0 text-button hover:bg-green-300'>
             Book a Table
           </button>
 
@@ -74,7 +72,7 @@ const LocationPage = () => {
 
           <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8'>
             {!isDishesLoading && (!dishes || dishes.length === 0) ?
-              (<div className='text-body-bold'>The is no specialty dishes for this locations.</div>)
+              (<div className='text-body-bold text-nowrap'>There is no specialty dishes for this locations.</div>)
               : dishes?.map((dish) => (
               <div
                 key={dish.id}
