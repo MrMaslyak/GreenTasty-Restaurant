@@ -25,7 +25,6 @@ import javax.inject.Inject;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -97,9 +96,19 @@ public class CreateReservationHandler implements RouteHandler {
                         Map.of("message", "tableNumber must be a valid number"), objectMapper, HEADERS);
             }
 
+            if (!DateUtils.isValidDateTimeFormat(req.date, req.timeFrom, req.timeTo)) {
+                return createSimpleResponse(400,
+                        Map.of("message", "Invalid date or time format. Expected YYYY-MM-DD and HH:mm"), objectMapper, HEADERS);
+            }
+
             if (DateUtils.isDateInPast(req.date, req.timeFrom)) {
                 return createSimpleResponse(400,
                         Map.of("message", "Reservation time cannot be in the past"), objectMapper, HEADERS);
+            }
+
+            if (!DateUtils.isTimeRangeValid(req.timeFrom, req.timeTo)) {
+                return createSimpleResponse(400,
+                        Map.of("message", "Invalid time slot. Please select one of the available slots."), objectMapper, HEADERS);
             }
 
             RestaurantTable table = getTable(req.locationId, req.tableNumber);

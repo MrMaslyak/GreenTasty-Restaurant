@@ -899,9 +899,7 @@
                 "Update all allowed fields": {
                   "summary": "Update all allowed fields",
                   "value": {
-                    "date": "2026-03-11",
                     "timeFrom": "12:00",
-                    "timeTo": "13:30",
                     "guestsNumber": "4"
                   }
                 }
