@@ -4,21 +4,35 @@ import LocationSelect from "./inputs/LocationSelect";
 import DatePickerInput from "./inputs/DatePickerInput";
 import TimeSelectInput from "./inputs/TimeSelectInput";
 import GuestsInput from "./inputs/GuestsInput";
+import { getAvailableTimeSlots } from "./index";
 
-const ReservationForm = ({onSearch}) => {
-  const currentDate = new Date().toISOString().split('T')[0];
+const ReservationForm = ({initialFilters, onSearch}) => {
   const [openDropdown, setOpenDropdown] = useState(null);
   const {data: options, isLoading, isError} = useSelectOptions();
 
   const [localFilters, setLocalFilters] = useState({
-    date: currentDate,
+    date: initialFilters.date,
     locationId: null,
-    time: '',
-    guests: 1,
+    time: initialFilters.time,
+    guests: initialFilters.guests,
   });
+
+  const availableTimeSlots = getAvailableTimeSlots(localFilters.date);
 
   const toggleDropdown = (id) => {
     setOpenDropdown(prev => (prev === id ? null : id));
+  };
+
+  const handleDateChange = (date) => {
+    const newSlots = getAvailableTimeSlots(date);
+    let newTime = localFilters.time;
+
+    if (!newSlots.includes(newTime)) {
+      newTime = newSlots.length > 0 ? newSlots[0] : '';
+    }
+
+    setLocalFilters(prev => ({...prev, date, time: newTime}));
+    setOpenDropdown(null);
   };
 
   const handleSearchClick = () => {
@@ -44,10 +58,7 @@ const ReservationForm = ({onSearch}) => {
 
       <DatePickerInput
         value={localFilters.date}
-        onChange={(date) => {
-          setLocalFilters(prev => ({...prev, date}));
-          setOpenDropdown(null);
-        }}
+        onChange={handleDateChange}
         isOpen={openDropdown === 'date'}
         onToggle={() => toggleDropdown('date')}
         onClose={() => setOpenDropdown(null)}
@@ -58,7 +69,8 @@ const ReservationForm = ({onSearch}) => {
         onChange={(time) => setLocalFilters(prev => ({...prev, time}))}
         isOpen={openDropdown === 'time'}
         onToggle={() => toggleDropdown('time')}
-        selectedDate={localFilters.date}
+        availableTimeSlots={availableTimeSlots}
+        isWorkable={true}
       />
 
       <GuestsInput
@@ -69,7 +81,7 @@ const ReservationForm = ({onSearch}) => {
       <button
         type="button"
         onClick={handleSearchClick}
-        className='flex-1 rounded-[8px] py-2 px-4 bg-green-200 text-neutral-0 text-button'
+        className='flex-1 rounded-[8px] py-2 px-4 bg-green-200 text-neutral-0 text-button hover:bg-green-300'
       >
         Find a Table
       </button>

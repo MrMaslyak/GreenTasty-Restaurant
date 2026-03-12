@@ -32,7 +32,7 @@ const Homepage = () => {
               <p className='text-body text-neutral-0'>Our diverse menu includes vegetarian and vegan options, crafted to
                 highlight the rich flavors of Georgian cuisine with a modern twist.</p>
             </div>
-            <button className="bg-green-200 w-full h-[56px] text-neutral-0 text-button py-2 px-4 rounded-lg">
+            <button className="bg-green-200 w-full h-[56px] text-neutral-0 text-button py-2 px-4 rounded-lg hover:bg-green-300">
               View Menu
             </button>
           </div>

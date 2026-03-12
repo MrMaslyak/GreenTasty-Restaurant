@@ -26,6 +26,18 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
+const shouldAttemptRefresh = (error, originalRequest) => {
+  const is401 = error.response?.status === 401;
+  const hasRefreshToken = !!Cookies.get('refreshToken');
+  const isAlreadyRetrying = originalRequest._retry;
+
+  const isIgnoredRoute = ['/auth/refresh', '/auth/sign-out'].some(route =>
+    originalRequest.url?.includes(route)
+  );
+
+  return is401 && hasRefreshToken && !isAlreadyRetrying && !isIgnoredRoute;
+};
+
 apiClient.interceptors.request.use(
   (config) => {
     const token = Cookies.get('idToken');
@@ -42,61 +54,49 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
-
-      if (originalRequest.url.includes('/auth/refresh')) {
-        return Promise.reject(error);
-      }
-
-      if (isRefreshing) {
-        return new Promise(function(resolve, reject) {
-          failedQueue.push({ resolve, reject });
-        }).then(token => {
-          originalRequest.headers['Authorization'] = 'Bearer ' + token;
-          return apiClient(originalRequest);
-        }).catch(err => {
-          return Promise.reject(err);
-        });
-      }
-
-      originalRequest._retry = true;
-      isRefreshing = true;
-
-      const refreshToken = Cookies.get('refreshToken');
-
-      if (!refreshToken) {
-        return Promise.reject(error);
-      }
-
-      try {
-        const { data } = await axios.post(`${baseURL}/auth/refresh`, {
-          refreshToken: refreshToken
-        });
-
-        handleCookie(data);
-
-        originalRequest.headers['Authorization'] = `Bearer ${data.idToken}`;
-
-        processQueue(null, data.idToken);
-
-        return apiClient(originalRequest);
-
-      } catch (refreshError) {
-        processQueue(refreshError, null);
-
-        const status = refreshError.response?.status;
-
-        if (status === 401) {
-          console.warn('Refresh token is invalid. Logging out...');
-          handleSignOut();
-        }
-
-        return Promise.reject(refreshError);
-      } finally {
-        isRefreshing = false;
-      }
+    if (originalRequest.url?.includes('/auth/sign-out')) {
+      handleSignOut();
+      return Promise.reject(error);
     }
 
-    return Promise.reject(error);
+    if (!shouldAttemptRefresh(error, originalRequest)) {
+      return Promise.reject(error);
+    }
+
+    if (isRefreshing) {
+      return new Promise((resolve, reject) => {
+        failedQueue.push({ resolve, reject });
+      })
+        .then((token) => {
+          originalRequest.headers.Authorization = `Bearer ${token}`;
+          return apiClient(originalRequest);
+        })
+        .catch((err) => Promise.reject(err));
+    }
+
+    originalRequest._retry = true;
+    isRefreshing = true;
+
+    try {
+      const refreshToken = Cookies.get('refreshToken');
+      const { data, status } = await axios.post(`${baseURL}/auth/refresh`, { refreshToken });
+
+      handleCookie(data);
+
+      originalRequest.headers.Authorization = `Bearer ${data.idToken}`;
+      processQueue(null, data.idToken);
+
+      return apiClient(originalRequest);
+    } catch (refreshError) {
+      processQueue(refreshError, null);
+
+      if (refreshError.response?.status === 401) {
+        handleSignOut();
+      }
+
+      return Promise.reject(refreshError);
+    } finally {
+      isRefreshing = false;
+    }
   }
 );

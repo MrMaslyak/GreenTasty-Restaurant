@@ -38,3 +38,16 @@ export const formatTimeDisplay = (timeStr) => {
   hours = hours % 12 || 12;
   return `${hours}:${minutes.toString().padStart(2, '0')} ${suffix}`;
 };
+
+export const parseUtcTimeRange = (utcTimeRange) => {
+  if (!utcTimeRange) return "";
+
+  const [startZ, endZ] = utcTimeRange.split('-');
+
+  const formatStrict = (timeStr) => {
+    const [hours, minutes] = timeStr.replace('Z', '').trim().split(':');
+    return `${hours}:${minutes}`;
+  };
+
+  return `${formatStrict(startZ)}-${formatStrict(endZ)}`;
+};

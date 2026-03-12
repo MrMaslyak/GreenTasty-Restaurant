@@ -3,11 +3,36 @@ import ReservationForm from "./ReservationForm";
 import TablesList from "./TablesList";
 import {useState} from "react";
 
+export const getAvailableTimeSlots = (selectedDate) => {
+  const allTimeSlots = [];
+  for (let i = 10; i <= 20; i++) {
+    allTimeSlots.push(`${i}:00`, `${i}:15`, `${i}:30`, `${i}:45`);
+  }
+
+  const now = new Date();
+  const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+
+  if (selectedDate === today) {
+    const currentTotalMinutes = now.getHours() * 60 + now.getMinutes();
+    return allTimeSlots.filter(time => {
+      const [hours, minutes] = time.split(':').map(Number);
+      return (hours * 60 + minutes) > currentTotalMinutes;
+    });
+  }
+
+  return allTimeSlots;
+};
+
 const BookTablePage = () => {
-  const currentDate = new Date().toISOString().split('T')[0];
+  const now = new Date();
+  const currentDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0];
+
+  const initialSlots = getAvailableTimeSlots(currentDate);
+  const initialTime = initialSlots.length > 0 ? initialSlots[0] : '';
 
   const [appliedFilters, setAppliedFilters] = useState({
     date: currentDate,
+    time: initialTime,
     guests: 1,
   });
 
@@ -25,7 +50,7 @@ const BookTablePage = () => {
           <div className='w-full flex flex-col gap-10'>
             <h1 className='w-full text-h1 text-green-200'>Book a Table</h1>
 
-            <ReservationForm onSearch={setAppliedFilters} />
+            <ReservationForm initialFilters={appliedFilters} onSearch={setAppliedFilters} />
           </div>
         </div>
       </div>

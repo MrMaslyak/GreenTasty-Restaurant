@@ -4,7 +4,7 @@ import Cookies from 'js-cookie';
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
-  const [isAuthenticated, setIsAuthenticated] = useState(!!Cookies.get('accessToken'));
+  const [isAuthenticated, setIsAuthenticated] = useState(!!Cookies.get('refreshToken'));
 
   const login = () => {
     setIsAuthenticated(true);

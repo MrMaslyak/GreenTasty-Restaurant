@@ -1,16 +1,18 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+import {ReactQueryDevtools} from '@tanstack/react-query-devtools';
+import {BrowserRouter, Routes, Route} from 'react-router-dom';
 import AuthLayout from './auth/AuthLayout';
 import SignUp from './auth/sign-up';
 import SignIn from "./auth/sign-in";
 import Homepage from "./homepage";
 import GuestRoute from "./auth/GuestRoute";
-import { AuthProvider } from "./auth/AuthContext";
+import {AuthProvider} from "./auth/AuthContext";
 import MainLayout from "./MainLayout";
 import LocationPage from "./locationPage";
 import ScrollToTop from "./topScroller";
 import BookTablePage from "./bookTablePage";
+import ReservationsPage from "./reservationsPage";
+import ProtectedRoute from "./auth/ProtectedRoute";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -24,31 +26,34 @@ const queryClient = new QueryClient({
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-       <AuthProvider>
-         <BrowserRouter>
-           <ScrollToTop />
+      <AuthProvider>
+        <BrowserRouter>
+          <ScrollToTop/>
 
-           <Routes>
-             <Route element={<MainLayout />}>
-               <Route path='/' element={<Homepage/>}/>
-               <Route path='/locations/:id' element={<LocationPage/>}/>
-               <Route path='/book' element={<BookTablePage />}/>
-             </Route>
+          <Routes>
+            <Route element={<MainLayout/>}>
+              <Route path='/' element={<Homepage/>}/>
+              <Route path='/locations/:id' element={<LocationPage/>}/>
+              <Route path='/book' element={<BookTablePage/>}/>
 
-             <Route element={<GuestRoute/>}>
-               <Route path='/auth' element={<AuthLayout/>}>
-                 <Route path="/auth/sign-up" element={<SignUp/>}/>
-                 <Route path="/auth/sign-in" element={<SignIn/>}/>
-               </Route>
-             </Route>
+              <Route element={<ProtectedRoute/>}>
+                <Route path='/reservations' element={<ReservationsPage/>}/>
+              </Route>
+            </Route>
 
-           </Routes>
+            <Route element={<GuestRoute/>}>
+              <Route path='/auth' element={<AuthLayout/>}>
+                <Route path="/auth/sign-up" element={<SignUp/>}/>
+                <Route path="/auth/sign-in" element={<SignIn/>}/>
+              </Route>
+            </Route>
+          </Routes>
 
-         </BrowserRouter>
+        </BrowserRouter>
 
-         <ReactQueryDevtools initialIsOpen={false}/>
-       </AuthProvider>
-     </QueryClientProvider>
+        <ReactQueryDevtools initialIsOpen={false}/>
+      </AuthProvider>
+    </QueryClientProvider>
   );
 }
 
