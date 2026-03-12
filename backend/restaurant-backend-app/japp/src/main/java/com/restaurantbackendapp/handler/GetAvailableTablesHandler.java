@@ -292,20 +292,13 @@ public class GetAvailableTablesHandler implements RouteHandler {
                     ? timeFrom.getHour() * 60 + timeFrom.getMinute()
                     : START_OF_WORK_MIN;
 
-            System.out.println("DEBUG [getAvailableTimeslots]: calculated requestedTime (in minutes) = " + requestedTime);
-            System.out.println("DEBUG [getAvailableTimeslots]: takenSlots passed to scheduler = " + takenSlots);
-
             // Fetching the intervals from the scheduler
             var availableIntervals = AvailabilityScheduler.getDynamicAvailableSlots(requestedTime, takenSlots);
-
-            System.out.println("DEBUG [getAvailableTimeslots]: Raw intervals returned by scheduler = " + availableIntervals);
 
             List<String> formattedSlots = new ArrayList<>();
             for (var interval : availableIntervals) {
                 formattedSlots.add(interval.toString());
             }
-
-            System.out.println("DEBUG [getAvailableTimeslots]: Final formatted string slots = " + formattedSlots);
 
             return formattedSlots;
 
