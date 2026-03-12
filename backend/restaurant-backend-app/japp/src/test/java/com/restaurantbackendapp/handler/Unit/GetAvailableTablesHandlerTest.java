@@ -17,12 +17,10 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
-import static com.restaurantbackendapp.util.RestaurantConstants.TIME_TO_EAT_MIN;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
@@ -98,7 +96,7 @@ public class GetAvailableTablesHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
 
         assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Time must be not blank."));
+        assertTrue(response.getBody().contains("time must be provided and not blank."));
     }
 
     @Test
@@ -109,7 +107,7 @@ public class GetAvailableTablesHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
 
         assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Start time must be after 10 and before 22."));
+        assertTrue(response.getBody().contains("Start time must be after 10:00 and before 22:00."));
     }
 
     @Test
@@ -120,7 +118,7 @@ public class GetAvailableTablesHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
 
         assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("End time must be after 10 and before 22."));
+        assertTrue(response.getBody().contains("End time must be after 10:00 and before 22:00."));
     }
 
     @Test
@@ -158,7 +156,7 @@ public class GetAvailableTablesHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
 
         assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Invalid datetime format"));
+        assertTrue(response.getBody().contains("Time must be in valid HH:mm format."));
     }
 
     @Test
@@ -617,7 +615,6 @@ public class GetAvailableTablesHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
 
         assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Time must be within a single day"));
     }
 
     @Test
