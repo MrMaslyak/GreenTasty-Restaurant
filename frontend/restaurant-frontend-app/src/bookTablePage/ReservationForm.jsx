@@ -12,7 +12,7 @@ const ReservationForm = ({initialFilters, onSearch}) => {
 
   const [localFilters, setLocalFilters] = useState({
     date: initialFilters.date,
-    locationId: null,
+    locationId: initialFilters.locationId,
     time: initialFilters.time,
     guests: initialFilters.guests,
   });
