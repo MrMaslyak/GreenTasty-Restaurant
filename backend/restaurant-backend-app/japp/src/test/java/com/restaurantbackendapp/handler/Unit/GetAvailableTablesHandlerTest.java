@@ -220,6 +220,28 @@ public class GetAvailableTablesHandlerTest {
     }
 
     @Test
+    void shouldReturn400IfGuestsAreNegative() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(Map.of("guests", "-4"));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Number of guests must be a positive integer."));
+    }
+
+    @Test
+    void shouldReturn400IfGuestsAreZero() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(Map.of("guests", "0"));
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Number of guests must be a positive integer."));
+    }
+
+    @Test
     void shouldApplyGuestsFilterWithoutLocationId() {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setQueryStringParameters(Map.of("guests", "4"));
