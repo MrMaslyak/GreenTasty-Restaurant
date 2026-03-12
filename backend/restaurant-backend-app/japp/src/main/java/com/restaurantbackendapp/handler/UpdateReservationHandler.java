@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -157,7 +158,14 @@ public class UpdateReservationHandler implements RouteHandler {
             );
             return createSimpleResponse(200, response, objectMapper, HEADERS);
 
-        } catch (UnrecognizedPropertyException e){
+        }catch (NullPointerException e) {
+            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
+            return createSimpleResponse(400, Map.of("message", "Missing required fields."), objectMapper, HEADERS);
+        }catch (IllegalArgumentException e) {
+            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
+            return createSimpleResponse(400, Map.of("message", "Illegal arguments."), objectMapper, HEADERS);
+        }
+        catch (UnrecognizedPropertyException e){
             String unknownField = e.getPropertyName();
             String userMessage = String.format(
                     "Unknown field \"%s\" in the query. Allowed fields: %s.",
@@ -166,10 +174,13 @@ public class UpdateReservationHandler implements RouteHandler {
             );
             context.getLogger().log("ERROR: " + e.getMessage());
             return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HEADERS);
-        } catch (Exception e) {
+        }catch (DateTimeParseException e){
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(500,
-                    Map.of("message", "Internal server error"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Invalid date or time format. Required: HH:MM."), objectMapper, HEADERS);
+        }
+        catch (Exception e) {
+            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
         }
     }
 

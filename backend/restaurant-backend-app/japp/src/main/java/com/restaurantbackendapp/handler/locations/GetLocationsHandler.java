@@ -80,7 +80,7 @@ public class GetLocationsHandler implements RouteHandler {
 
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
         }
     }
 
