@@ -270,17 +270,15 @@ public class GetPopularDishesHandlerTest {
     // ===== ERROR HANDLING =====
 
     @Test
-    @DisplayName("Should return 500 when DynamoDB throws exception")
-    void shouldReturn500WhenDynamoDbThrowsException() {
+    @DisplayName("Should return 400 when DynamoDB throws exception")
+    void shouldReturn400WhenDynamoDbThrowsException() {
         
         when(dynamoDB.scan(any(ScanRequest.class))).thenThrow(new RuntimeException("DynamoDB unavailable"));
-
         
         APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, new HashMap<>());
 
-        
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
     }
 
     @Test

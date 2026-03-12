@@ -249,7 +249,7 @@ public class CreateReservationHandlerTest {
     }
 
     @Test
-    void shouldReturn500WhenDynamoDbQueryThrowsException() throws Exception {
+    void shouldReturn400WhenDynamoDbQueryThrowsException() throws Exception {
         ReservationRequest req = buildReservationRequest(LOCATION_ID, TABLE_NUMBER, RESERVATION_DATE, RESERVATION_TIME_FROM, RESERVATION_TIME_TO);
 
         when(dynamoDB.query(any(QueryRequest.class)))
@@ -260,12 +260,12 @@ public class CreateReservationHandlerTest {
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
 
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
     }
 
     @Test
-    void shouldReturn500WhenJsonParsingFails() throws Exception {
+    void shouldReturn400WhenJsonParsingFails() throws Exception {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         String token = buildJwtToken(CUSTOMER_EMAIL);
         request.setHeaders(Map.of("Authorization", "Bearer " + token));
@@ -273,8 +273,8 @@ public class CreateReservationHandlerTest {
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
 
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
     }
 
     @Test

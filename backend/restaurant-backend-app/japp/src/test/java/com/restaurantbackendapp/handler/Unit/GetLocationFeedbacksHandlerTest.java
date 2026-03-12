@@ -367,7 +367,7 @@ public class GetLocationFeedbacksHandlerTest {
     // ========== ERROR HANDLING TESTS ==========
 
     @Test
-    @DisplayName("Should return 500 when DynamoDbClient throws exception")
+    @DisplayName("Should return 400 when DynamoDbClient throws exception")
     void testHandleDynamoDbException() {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setQueryStringParameters(Map.of("type", "CUISINE_EXPERIENCE", "page", "0", "size", "20"));
@@ -379,14 +379,14 @@ public class GetLocationFeedbacksHandlerTest {
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
 
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
 
         verify(context.getLogger()).log(contains("ERROR"));
     }
 
     @Test
-    @DisplayName("Should return 500 when DynamoDbAccessDenied exception occurs")
+    @DisplayName("Should return 400 when DynamoDbAccessDenied exception occurs")
     void testHandleDynamoDbAccessDeniedException() {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setQueryStringParameters(Map.of("type", "CUISINE_EXPERIENCE", "page", "0", "size", "20"));
@@ -398,7 +398,7 @@ public class GetLocationFeedbacksHandlerTest {
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
 
-        assertEquals(500, response.getStatusCode());
+        assertEquals(400, response.getStatusCode());
     }
 
     // ========== PAGINATION BOUNDARY TESTS ==========

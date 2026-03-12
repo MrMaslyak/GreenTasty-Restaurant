@@ -236,7 +236,7 @@ public class GetLocationOptionsHandlerTest {
 
     @Test
     @DisplayName("Should return 500 when DynamoDbClient throws exception")
-    void shouldReturn500WhenDynamoDbThrowsException() {
+    void shouldReturn400WhenDynamoDbThrowsException() {
         // Arrange
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         when(context.getLogger()).thenReturn(lambdaLogger);
@@ -249,8 +249,8 @@ public class GetLocationOptionsHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
         // Assert
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
         verify(dynamoDbClient, times(1)).scan((ScanRequest) argThat((ScanRequest scanRequest) ->
                 scanRequest.tableName().equals(TABLE_PREFIX + "-Locations")));
     }

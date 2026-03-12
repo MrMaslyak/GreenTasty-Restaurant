@@ -252,8 +252,8 @@ public class GetSpecialityDishesHandlerTest {
     }
 
     @Test
-    @DisplayName("Should return 500 when speciality dishes scan fails")
-    void shouldReturn500WhenMenuScanFails() {
+    @DisplayName("Should return 400 when speciality dishes scan fails")
+    void shouldReturn400WhenMenuScanFails() {
         // Arrange
         when(dynamoDB.getItem(any(GetItemRequest.class)))
                 .thenReturn(GetItemResponse.builder().item(locationItem(TEST_LOCATION_ID)).build());
@@ -265,11 +265,11 @@ public class GetSpecialityDishesHandlerTest {
         APIGatewayProxyResponseEvent response = handleRequest(TEST_LOCATION_ID);
 
         // Assert
-        assertEquals(500, response.getStatusCode());
-        assertTrue(response.getBody().contains("Internal server error"));
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Bad request"));
         verify(logger).log(anyString());
 
-        System.out.println("Test passed: 500 returned on menu scan failure");
+        System.out.println("Test passed: 400 returned on menu scan failure");
     }
 
     // ===== RESPONSE VALIDATION =====

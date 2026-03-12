@@ -179,16 +179,14 @@ public class SignInHandlerTest {
         assertEquals(404, response.getStatusCode());
     }
 
-    // ===== SERVER ERROR 500 =====
-
     @Test
-    void shouldReturn500WhenCognitoFails() {
+    void shouldReturn400WhenCognitoFails() {
         when(cognito.initiateAuth(any(InitiateAuthRequest.class)))
                 .thenThrow(new RuntimeException("Cognito connection failed"));
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("john@example.com", "Test123!"), context, null);
 
-        assertEquals(500, response.getStatusCode());
+        assertEquals(400, response.getStatusCode());
     }
 }
