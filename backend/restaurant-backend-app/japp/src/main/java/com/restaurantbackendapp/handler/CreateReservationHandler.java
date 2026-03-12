@@ -85,7 +85,7 @@ public class CreateReservationHandler implements RouteHandler {
             ReservationRequest req = objectMapper.readValue(request.getBody(), ReservationRequest.class);
 
             if (req.locationId == null || req.tableNumber == null ||
-                    req.date == null || req.timeFrom == null || req.timeTo == null) {
+                    req.date == null || req.timeFrom == null || req.timeTo == null || req.guestsNumber == null) {
                 return createSimpleResponse(400,
                         Map.of("message", "Missing required fields"), objectMapper, HEADERS);
             }
@@ -94,6 +94,19 @@ public class CreateReservationHandler implements RouteHandler {
             } catch (NumberFormatException e) {
                 return createSimpleResponse(400,
                         Map.of("message", "tableNumber must be a valid number"), objectMapper, HEADERS);
+            }
+
+            // Валідація guestsNumber
+            int parsedGuestsNumber;
+            try {
+                parsedGuestsNumber = Integer.parseInt(req.guestsNumber);
+                if (parsedGuestsNumber <= 0) {
+                    return createSimpleResponse(400,
+                            Map.of("message", "guestsNumber must be greater than 0"), objectMapper, HEADERS);
+                }
+            } catch (NumberFormatException e) {
+                return createSimpleResponse(400,
+                        Map.of("message", "guestsNumber must be a valid positive number"), objectMapper, HEADERS);
             }
 
             if (!DateUtils.isValidDateTimeFormat(req.date, req.timeFrom, req.timeTo)) {
@@ -113,6 +126,14 @@ public class CreateReservationHandler implements RouteHandler {
 
             RestaurantTable table = getTable(req.locationId, req.tableNumber);
 
+            // Перевірка місткості стола
+            if (table.capacity != null && parsedGuestsNumber > table.capacity) {
+                return createSimpleResponse(400,
+                        Map.of("message", String.format("Table %s capacity (%d) is not enough for %d guests",
+                                req.tableNumber, table.capacity, parsedGuestsNumber)),
+                        objectMapper, HEADERS);
+            }
+
             // 3. Check for conflicts with existing reservations
             if (hasConflict(table.tableId, req.date, req.timeFrom, req.timeTo)) {
                 return createSimpleResponse(409,
@@ -128,7 +149,7 @@ public class CreateReservationHandler implements RouteHandler {
                     table.waiterId,
                     table.tableId,
                     table.locationId,
-                    req.guestsNumber != null ? Integer.parseInt(req.guestsNumber) : null,
+                    parsedGuestsNumber,
                     req.date + "T" + req.timeFrom + ":00Z",
                     req.date + "T" + req.timeTo + ":00Z",
                     "Reserved",

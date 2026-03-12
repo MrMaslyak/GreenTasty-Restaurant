@@ -127,7 +127,7 @@ class CreateReservationHandlerIntegrationTest {
         item.put("tableId", DynamoDbMapper.str(tableId));
         item.put("locationId", DynamoDbMapper.str(locationId));
         item.put("tableNumber", DynamoDbMapper.num(tableNumber));
-        item.put("capacity", DynamoDbMapper.num("4"));
+        item.put("capacity", DynamoDbMapper.num("4")); // Увага: Місткість стола = 4
         item.put("waiterId", DynamoDbMapper.str(waiterId));
 
         dynamoDB.putItem(PutItemRequest.builder()
@@ -213,7 +213,7 @@ class CreateReservationHandlerIntegrationTest {
         String tableNumber = String.valueOf(100000 + (int) (Math.random() * 800000));
         createTable(tableId, locationId, tableNumber, WAITER_EMAIL);
 
-        String body = requestBody(locationId, tableNumber, RESERVATION_DATE, "2", "12:00", "13:30");
+        String body = requestBody(locationId, tableNumber, RESERVATION_DATE, "2", "13:30", "15:00");
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(buildJwtToken(CUSTOMER_EMAIL), body),
                 context,
@@ -233,7 +233,7 @@ class CreateReservationHandlerIntegrationTest {
         assertEquals(WAITER_EMAIL, responseBody.get("waiterId"));
         assertEquals(tableId, responseBody.get("tableId"));
         assertEquals(RESERVATION_DATE, responseBody.get("date"));
-        assertEquals("12:00-13:30", responseBody.get("time"));
+        assertEquals("13:30-15:00", responseBody.get("time"));
         assertEquals(2, responseBody.get("guests"));
         assertEquals("Reserved", responseBody.get("status"));
 
@@ -244,8 +244,8 @@ class CreateReservationHandlerIntegrationTest {
         assertEquals(tableId, saved.get("tableId").s());
         assertEquals(locationId, saved.get("locationId").s());
         assertEquals("2", saved.get("guestsCount").n());
-        assertEquals(RESERVATION_DATE + "T12:00:00Z", saved.get("startTime").s());
-        assertEquals(RESERVATION_DATE + "T13:30:00Z", saved.get("endTime").s());
+        assertEquals(RESERVATION_DATE + "T13:30:00Z", saved.get("startTime").s());
+        assertEquals(RESERVATION_DATE + "T15:00:00Z", saved.get("endTime").s());
     }
 
     // ===== AUTH/VALIDATION =====
@@ -287,9 +287,69 @@ class CreateReservationHandlerIntegrationTest {
         assertTrue(response.getBody().contains("tableNumber must be a valid number"));
     }
 
-    /**
-     * Reservation in the past
-     */
+    @Test
+    void shouldReturn400WhenGuestsNumberIsNotNumeric() throws Exception {
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        String body = requestBody("loc-x", "1", RESERVATION_DATE, "-10i", "12:00", "13:30");
+
+        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token, body), context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("guestsNumber must be a valid positive number"));
+    }
+
+    @Test
+    void shouldReturn400WhenGuestsNumberIsNegativeOrZero() throws Exception {
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        String body = requestBody("loc-x", "1", RESERVATION_DATE, "0", "12:00", "13:30");
+
+        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token, body), context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("guestsNumber must be greater than 0"));
+    }
+
+    @Test
+    void shouldReturn400WhenGuestsNumberExceedsTableCapacity() throws Exception {
+        String locationId = "integ-loc-cap-" + UUID.randomUUID();
+        String tableId = "integ-table-cap-" + UUID.randomUUID();
+        String tableNumber = "555";
+        createTable(tableId, locationId, tableNumber, WAITER_EMAIL); // Створює стіл на 4 місця
+
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        // Запитуємо на 6 людей для 4-місного стола
+        String body = requestBody(locationId, tableNumber, RESERVATION_DATE, "6", "12:00", "13:30");
+
+        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token, body), context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("is not enough for 6 guests"));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeOutsideWorkingHours() throws Exception {
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        // Запит на 08:00 (до відкриття)
+        String body = requestBody("loc-x", "1", RESERVATION_DATE, "2", "08:00", "09:30");
+
+        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token, body), context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Invalid time slot"));
+    }
+
+    @Test
+    void shouldReturn400WhenTimeDurationNot90Mins() throws Exception {
+        String token = buildJwtToken(CUSTOMER_EMAIL);
+        // Запит на 60 хвилин замість 90 (12:00 - 13:00)
+        String body = requestBody("loc-x", "1", RESERVATION_DATE, "2", "12:00", "13:00");
+
+        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token, body), context, Map.of());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Invalid time slot"));
+    }
+
     @Test
     void shouldReturn400WhenReservationStartTimeIsInThePast() throws Exception {
         String locationId = "integ-loc-past-" + UUID.randomUUID();
@@ -326,8 +386,7 @@ class CreateReservationHandlerIntegrationTest {
     @Test
     void shouldReturn404WhenTableNotFound() throws Exception {
         String token = buildJwtToken(CUSTOMER_EMAIL);
-        String body = requestBody("integ-loc-missing-" + UUID.randomUUID(), "999999", RESERVATION_DATE, "2", "12:00", "13:30");
-
+        String body = requestBody("integ-loc-missing-" + UUID.randomUUID(), "999999", RESERVATION_DATE, "2", "13:30", "15:00");
         APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token, body), context, Map.of());
 
         assertEquals(404, response.getStatusCode());
@@ -347,12 +406,12 @@ class CreateReservationHandlerIntegrationTest {
                 WAITER_EMAIL,
                 tableId,
                 locationId,
-                CONFLICT_DATE + "T12:00:00Z",
                 CONFLICT_DATE + "T13:30:00Z",
+                CONFLICT_DATE + "T15:00:00Z",
                 "Reserved"
         );
 
-        String body = requestBody(locationId, tableNumber, CONFLICT_DATE, "2", "12:30", "14:00");
+        String body = requestBody(locationId, tableNumber, CONFLICT_DATE, "2", "13:30", "15:00");
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(buildJwtToken(CUSTOMER_EMAIL), body),
                 context,
@@ -376,12 +435,12 @@ class CreateReservationHandlerIntegrationTest {
                 WAITER_EMAIL,
                 tableId,
                 locationId,
-                BOUNDARY_DATE + "T12:00:00Z",
                 BOUNDARY_DATE + "T13:30:00Z",
+                BOUNDARY_DATE + "T15:00:00Z",
                 "Reserved"
         );
 
-        String body = requestBody(locationId, tableNumber, BOUNDARY_DATE, "2", "13:45", "15:15");
+        String body = requestBody(locationId, tableNumber, BOUNDARY_DATE, "2", "15:15", "16:45");
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(buildJwtToken(CUSTOMER_EMAIL), body),
                 context,
