@@ -45,23 +45,32 @@ public class TableAvailabilityQueryParser {
 
         LocalTime startTime = null;
         LocalTime endTime = null;
-        if (params.containsKey("time")) {
-            String timeStr = params.get("time");
-            if (timeStr == null || timeStr.isBlank()) {
-                throw new IllegalArgumentException("Time must be not blank.");
-            }
-            startTime = LocalTime.parse(timeStr, DateTimeFormatter.ofPattern("HH:mm"));
+        if (params.containsKey("timeFrom") || params.containsKey("timeTo")) {
+            String timeFromStr = params.get("timeFrom");
+            String timeToStr = params.get("timeTo");
 
-            endTime = startTime.plusMinutes(slotDurationMin);
-            if (endTime.isBefore(startTime)) {
-                throw new IllegalArgumentException("Time must be within a single day.");
+            if (timeFromStr == null || timeFromStr.isBlank() || timeToStr == null || timeToStr.isBlank()) {
+                throw new IllegalArgumentException("Both timeFrom and timeTo must be provided and not blank.");
             }
+
+            try {
+                startTime = LocalTime.parse(timeFromStr, DateTimeFormatter.ofPattern("HH:mm"));
+                endTime = LocalTime.parse(timeToStr, DateTimeFormatter.ofPattern("HH:mm"));
+            } catch (Exception e) {
+                throw new IllegalArgumentException("Time must be in valid HH:mm format.");
+            }
+
+            if (!endTime.isAfter(startTime)) {
+                throw new IllegalArgumentException("timeTo must be strictly after timeFrom.");
+            }
+
             if (isOutsideWorkingHours(startTime.getHour(), openingHour, closingHour)) {
-                var errorMsg = String.format("Start time must be after %d and before %d.", openingHour, closingHour);
+                var errorMsg = String.format("Start time must be after %d:00 and before %d:00.", openingHour, closingHour);
                 throw new IllegalArgumentException(errorMsg);
             }
+
             if (isOutsideWorkingHours(endTime.getHour(), openingHour, closingHour)) {
-                var errorMsg = String.format("End time must be after %d and before %d.", openingHour, closingHour);
+                var errorMsg = String.format("End time must be after %d:00 and before %d:00.", openingHour, closingHour);
                 throw new IllegalArgumentException(errorMsg);
             }
         }
