@@ -168,7 +168,7 @@ public class SignInHandlerTest {
     }
 
     @Test
-    void shouldReturn404WhenUserDoesNotExist() {
+    void shouldReturn422WhenUserDoesNotExist() {
         when(cognito.initiateAuth(any(InitiateAuthRequest.class)))
                 .thenThrow(UserNotFoundException.builder()
                         .message("User does not exist").build());
@@ -176,7 +176,7 @@ public class SignInHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("nonexistent@example.com", "Test123!"), context, null);
 
-        assertEquals(404, response.getStatusCode());
+        assertEquals(422, response.getStatusCode());
     }
 
     @Test

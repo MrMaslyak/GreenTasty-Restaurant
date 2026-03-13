@@ -208,7 +208,7 @@ public class SignInHandlerIntegrationTest {
                 buildRequest("nonexistent@restaurant.com", VALID_PASSWORD), context, null);
 
         System.out.println("Response: " + response.getBody());
-        assertEquals(404, response.getStatusCode());
+        assertEquals(422, response.getStatusCode());
     }
 
     // ===== VALIDATION =====
