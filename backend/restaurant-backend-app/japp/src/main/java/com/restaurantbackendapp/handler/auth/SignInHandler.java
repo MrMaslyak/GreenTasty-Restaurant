@@ -115,10 +115,8 @@ public class SignInHandler implements RouteHandler {
             );
             context.getLogger().log("ERROR: " + e.getMessage());
             return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HEADERS);
-        } catch (UserNotFoundException e) {
-            return createSimpleResponse(404, Map.of("message", "User not found"), objectMapper, HEADERS);
-        } catch (NotAuthorizedException e) {
-            return createSimpleResponse(422, Map.of("message", "User not authorized"), objectMapper, HEADERS);
+        } catch (UserNotFoundException | NotAuthorizedException e) {
+            return createSimpleResponse(422, Map.of("message", "Wrong Credentials"), objectMapper, HEADERS);
         } catch (Exception e) {
             context.getLogger().log("Sign-in error: " + e.getMessage());
             return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
