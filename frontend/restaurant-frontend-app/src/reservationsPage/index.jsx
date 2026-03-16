@@ -14,18 +14,27 @@ import {getAvailableTables, useDeleteBooking} from "../bookTablePage/api";
 import {useState} from "react";
 import ReservationModal from "../bookTablePage/ReservationModal";
 
+const STATUS_MAP = {
+  'RESERVED': 'Reserved',
+  'IN_PROGRESS': 'In Progress',
+  'FINISHED': 'Finished',
+  'CANCELED': 'Canceled',
+};
+
+const STATUS_STYLES = {
+  'Reserved': 'bg-orange-100',
+  'In Progress': 'bg-blue-100',
+  'Finished': 'bg-green-100',
+  'Canceled': 'bg-red-100',
+};
+
+const formatStatus = (raw) => STATUS_MAP[raw] || raw;
+
 const ReservationsPage = () => {
   const queryClient = useQueryClient();
   const {mutate: deleteBooking} = useDeleteBooking();
 
   const [editingReservation, setEditingReservation] = useState(null);
-
-  const statusStyles = {
-    'Reserved': {bg: 'bg-orange-100',},
-    'In Progress': {bg: 'bg-blue-100',},
-    'Finished': {bg: 'bg-green-100',},
-    'Canceled': {bg: 'bg-red-100',}
-  };
 
   const username = Cookies.get('username');
   const role = Cookies.get('role').charAt(0) + Cookies.get('role').slice(1, Cookies.get('role').length).toLowerCase();
@@ -168,53 +177,63 @@ const ReservationsPage = () => {
 
       {!isLoading && !isError && data?.length > 0 && (
         <div className='w-full max-w-[1360px] mx-auto mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8'>
-          {data.map((item) => (
-            <div key={item.reservationId} className='flex flex-col w-[432px] h-[256px] rounded-[24px] p-6 justify-between bg-neutral-0 shadow-neutral-card'>
-              <div className='flex w-full justify-between'>
-                <div className='flex flex-col gap-2'>
-                  <div className='flex items-center w-full gap-2'>
-                    <img src={location} alt=""/>
-                    <span className='text-body-bold'>{formatDateDisplay(item.date)}</span>
+          {data.map((item) => {
+            const status = formatStatus(item.status);
+
+            return (
+              <div key={item.reservationId}
+                   className='flex flex-col w-[432px] h-[256px] rounded-[24px] p-6 justify-between bg-neutral-0 shadow-neutral-card'>
+                <div className='flex w-full justify-between'>
+                  <div className='flex flex-col gap-2'>
+                    <div className='flex items-center w-full gap-2'>
+                      <img src={location} alt=""/>
+                      <span className='text-body-bold'>{formatDateDisplay(item.date)}</span>
+                    </div>
+                    <div className='flex items-center w-full gap-2'>
+                      <img src={date} alt=""/>
+                      <span className='text-body-bold'>{item.locationAddress}</span>
+                    </div>
+                    <div className='flex items-center w-full gap-2'>
+                      <img src={time} alt=""/>
+                      <span className='text-body-bold'>{formatTime(item.timeSlot)}</span>
+                    </div>
+                    <div className='flex items-center w-full gap-2'>
+                      <img src={guests} alt=""/>
+                      <span
+                        className='text-body-bold'>{item.guestsNumber} Guest{item.guestsNumber === 1 ? '' : 's'}</span>
+                    </div>
                   </div>
-                  <div className='flex items-center w-full gap-2'>
-                    <img src={date} alt=""/>
-                    <span className='text-body-bold'>{item.locationAddress}</span>
-                  </div>
-                  <div className='flex items-center w-full gap-2'>
-                    <img src={time} alt=""/>
-                    <span className='text-body-bold'>{formatTime(item.timeSlot)}</span>
-                  </div>
-                  <div className='flex items-center w-full gap-2'>
-                    <img src={guests} alt=""/>
-                    <span className='text-body-bold'>{item.guestsNumber} Guest{item.guestsNumber === 1 ? '' : 's'}</span>
+
+                  <div
+                    className={`flex items-center h-fit justify-center rounded-[8px] px-3 ${STATUS_STYLES[status] || 'bg-neutral-200'}`}>
+                    <span className='text-caption'>{status}</span>
                   </div>
                 </div>
 
-                <div className={`flex items-center h-fit justify-center rounded-[8px] px-3 ${statusStyles[item.status]?.bg || 'bg-neutral-200'}`}>
-                  <span className='text-caption'>{item.status}</span>
+                <div className='w-full flex gap-4 justify-end'>
+                  {status === 'Reserved' && (
+                    <div className='flex items-center gap-4'>
+                      <button onClick={() => handleCancelReservation(item.reservationId)}
+                              className='h-8 border-b border-neutral-900 py-1 text-neutral-900 text-button-light hover:text-green-200 hover:border-green-200'>
+                        Cancel
+                      </button>
+                      <button onClick={() => handleEditClick(item)}
+                              className='text-button text-green-200 px-3 py-2 border border-green-200 bg-neutral-0 rounded-[8px] w-[103px] hover:bg-green-100'>
+                        Edit
+                      </button>
+                    </div>
+                  )}
+
+                  {(status === 'In Progress' || status === 'Finished') && (
+                    <button
+                      className='text-button text-green-200 px-6 py-2 border border-green-200 bg-neutral-0 rounded-[8px] hover:bg-green-100'>
+                      Leave Feedback
+                    </button>
+                  )}
                 </div>
               </div>
-
-              <div className='w-full flex gap-4 justify-end'>
-                {item.status === 'Reserved' && (
-                  <div className='flex items-center gap-4'>
-                    <button onClick={() => handleCancelReservation(item.reservationId)} className='h-8 border-b border-neutral-900 py-1 text-neutral-900 text-button-light hover:text-green-200 hover:border-green-200'>
-                      Cancel
-                    </button>
-                    <button onClick={() => handleEditClick(item)} className='text-button text-green-200 px-3 py-2 border border-green-200 bg-neutral-0 rounded-[8px] w-[103px] hover:bg-green-100'>
-                      Edit
-                    </button>
-                  </div>
-                )}
-
-                {(item.status === 'In Progress' || item.status === 'Finished') && (
-                  <button className='text-button text-green-200 px-6 py-2 border border-green-200 bg-neutral-0 rounded-[8px] hover:bg-green-100'>
-                    Leave Feedback
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
