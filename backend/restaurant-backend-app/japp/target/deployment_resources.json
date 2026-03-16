@@ -1,0 +1,42 @@
+{
+  "api-handler" : {
+    "name" : "api-handler",
+    "lambda_path" : "/Users/maslyak/EPAM-Project/Demo/restaurant-app/backend/restaurant-backend-app/japp",
+    "version" : "1.0.0",
+    "func_name" : "com.restaurantbackendapp.ApiHandler",
+    "deployment_package" : "restaurant-backend-app-1.0.0.jar",
+    "resource_type" : "lambda",
+    "runtime" : "java17",
+    "architectures" : [ "x86_64" ],
+    "iam_role_name" : "api-handler-role",
+    "memory" : 1024,
+    "timeout" : 300,
+    "subnet_ids" : [ ],
+    "security_group_ids" : [ ],
+    "dependencies" : [ {
+      "resource_name" : "${tm5-user-pool}",
+      "resource_type" : "cognito_idp"
+    } ],
+    "event_sources" : [ ],
+    "env_variables" : {
+      "TABLE_PREFIX" : "dev",
+      "S3_BUCKET_IMAGE_NAME" : "${tm5-images-bucket}",
+      "COGNITO_USER_POOL_ID" : {
+        "resource_type" : "cognito_idp",
+        "resource_name" : "${tm5-user-pool}",
+        "parameter" : "id"
+      },
+      "COGNITO_CLIENT_ID" : {
+        "resource_type" : "cognito_idp",
+        "resource_name" : "${tm5-user-pool}",
+        "parameter" : "client_id"
+      },
+      "REGION" : "${region}"
+    },
+    "tags" : { },
+    "publish_version" : true,
+    "alias" : "${lambdas_alias_name}",
+    "logs_expiration" : "${logs_expiration}",
+    "snap_start" : "None"
+  }
+}
