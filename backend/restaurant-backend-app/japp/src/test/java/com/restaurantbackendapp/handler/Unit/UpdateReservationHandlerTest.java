@@ -7,6 +7,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.UpdateReservationHandler;
 import com.restaurantbackendapp.model.ReservationStatus;
+import com.restaurantbackendapp.util.RestaurantConstants;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -15,6 +16,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -48,7 +51,7 @@ class UpdateReservationHandlerTest {
 
     // A future date/time well beyond 30-minute window
     private static final String FUTURE_START = "2099-01-01T12:00:00Z";
-    private static final String FUTURE_END   = "2099-01-01T13:30:00Z";
+    private static final String FUTURE_END = "2099-01-01T13:30:00Z";
 
     @BeforeEach
     void setUp() {
@@ -77,17 +80,17 @@ class UpdateReservationHandlerTest {
             String customerId, String waiterId, String startTime, String endTime, ReservationStatus status) {
         return Map.ofEntries(
                 Map.entry("reservationId", AttributeValue.builder().s(RESERVATION_ID).build()),
-                Map.entry("customerId",    AttributeValue.builder().s(customerId).build()),
-                Map.entry("waiterId",      AttributeValue.builder().s(waiterId).build()),
-                Map.entry("tableId",       AttributeValue.builder().s(TABLE_ID).build()),
-                Map.entry("locationId",    AttributeValue.builder().s(LOCATION_ID).build()),
-                Map.entry("guestsCount",   AttributeValue.builder().n("2").build()),
-                Map.entry("startTime",     AttributeValue.builder().s(startTime).build()),
-                Map.entry("endTime",       AttributeValue.builder().s(endTime).build()),
-                Map.entry("status",        AttributeValue.builder().s(status.toString()).build()),
-                Map.entry("isAnonymous",   AttributeValue.builder().bool(false).build()),
-                Map.entry("createdBy",     AttributeValue.builder().s(customerId).build()),
-                Map.entry("createdAt",     AttributeValue.builder().s("2024-01-01T10:00:00Z").build())
+                Map.entry("customerId", AttributeValue.builder().s(customerId).build()),
+                Map.entry("waiterId", AttributeValue.builder().s(waiterId).build()),
+                Map.entry("tableId", AttributeValue.builder().s(TABLE_ID).build()),
+                Map.entry("locationId", AttributeValue.builder().s(LOCATION_ID).build()),
+                Map.entry("guestsCount", AttributeValue.builder().n("2").build()),
+                Map.entry("startTime", AttributeValue.builder().s(startTime).build()),
+                Map.entry("endTime", AttributeValue.builder().s(endTime).build()),
+                Map.entry("status", AttributeValue.builder().s(status.toString()).build()),
+                Map.entry("isAnonymous", AttributeValue.builder().bool(false).build()),
+                Map.entry("createdBy", AttributeValue.builder().s(customerId).build()),
+                Map.entry("createdAt", AttributeValue.builder().s("2024-01-01T10:00:00Z").build())
         );
     }
 
@@ -296,12 +299,17 @@ class UpdateReservationHandlerTest {
 
     @Test
     void shouldReturn400WhenModificationIsWithin30MinutesOfStartTime() {
-        // startTime is in the past — already too late to modify
-        String pastStart = "2000-01-01T12:00:00Z";
-        String pastEnd   = "2000-01-01T13:30:00Z";
-        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, pastStart, pastEnd, ReservationStatus.RESERVED));
+        var dateTimeStart = LocalDateTime.now().plusMinutes(30);
+        var dateTimeEnd = dateTimeStart.plusMinutes(RestaurantConstants.TIME_TO_EAT_MIN);
+        mockFetchReservation(createReservationItem(CUSTOMER_EMAIL, WAITER_EMAIL, dateTimeStart.toString(), dateTimeEnd.toString(), ReservationStatus.RESERVED));
 
-        String body = "{\"date\":\"2000-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        String dateStartStr = dateTimeStart.toLocalDate().toString();
+        DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm");
+
+        String pastStartTime = formatter.format(dateTimeStart.toLocalTime());
+        String pastEndTime = formatter.format(dateTimeEnd.toLocalTime());
+
+        var body = String.format("{\"date\":\"%s\",\"timeFrom\":\"%s\",\"timeTo\":\"%s\",\"guestsNumber\":\"2\"}", dateStartStr, pastStartTime, pastEndTime);
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
@@ -328,9 +336,9 @@ class UpdateReservationHandlerTest {
 
         // Override the table mock to have capacity = 2
         Map<String, AttributeValue> smallTableItem = Map.of(
-                "tableId",     AttributeValue.builder().s(TABLE_ID).build(),
-                "locationId",  AttributeValue.builder().s(LOCATION_ID).build(),
-                "capacity",    AttributeValue.builder().n("2").build(),
+                "tableId", AttributeValue.builder().s(TABLE_ID).build(),
+                "locationId", AttributeValue.builder().s(LOCATION_ID).build(),
+                "capacity", AttributeValue.builder().n("2").build(),
                 "tableNumber", AttributeValue.builder().n("5").build()
         );
         when(dynamoDB.getItem(argThat((GetItemRequest req) ->
@@ -456,10 +464,10 @@ class UpdateReservationHandlerTest {
         // Conflicting reservation on the same table at the same time
         Map<String, AttributeValue> conflicting = Map.of(
                 "reservationId", AttributeValue.builder().s("other-res-456").build(),
-                "tableId",       AttributeValue.builder().s(TABLE_ID).build(),
-                "startTime",     AttributeValue.builder().s(FUTURE_START).build(),
-                "endTime",       AttributeValue.builder().s(FUTURE_END).build(),
-                "status",        AttributeValue.builder().s(ReservationStatus.RESERVED.toString()).build()
+                "tableId", AttributeValue.builder().s(TABLE_ID).build(),
+                "startTime", AttributeValue.builder().s(FUTURE_START).build(),
+                "endTime", AttributeValue.builder().s(FUTURE_END).build(),
+                "status", AttributeValue.builder().s(ReservationStatus.RESERVED.toString()).build()
         );
         when(dynamoDB.scan(any(ScanRequest.class)))
                 .thenReturn(ScanResponse.builder().items(List.of(conflicting)).build());
