@@ -97,7 +97,7 @@ public class UpdateReservationHandler implements RouteHandler {
                         Map.of("message", "Access denied"), objectMapper, HEADERS);
             }
 
-            if (status == ReservationStatus.RESERVED) {
+            if (status != ReservationStatus.RESERVED) {
                 var message = String.format("Only reservations with status %s can be modified", ReservationStatus.RESERVED);
                 return createSimpleResponse(400,
                         Map.of("message", message),
