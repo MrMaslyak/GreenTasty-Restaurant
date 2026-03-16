@@ -153,10 +153,10 @@ public class SignInHandlerTest {
         assertEquals(400, response.getStatusCode());
     }
 
-    // ===== INVALID CREDENTIALS 422 =====
+    // ===== INVALID CREDENTIALS 401 =====
 
     @Test
-    void shouldReturn422WhenPasswordIsWrong() {
+    void shouldReturn401WhenPasswordIsWrong() {
         when(cognito.initiateAuth(any(InitiateAuthRequest.class)))
                 .thenThrow(NotAuthorizedException.builder()
                         .message("Incorrect username or password").build());
@@ -164,11 +164,11 @@ public class SignInHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("john@example.com", "WrongPass999!"), context, null);
 
-        assertEquals(422, response.getStatusCode());
+        assertEquals(401, response.getStatusCode());
     }
 
     @Test
-    void shouldReturn422WhenUserDoesNotExist() {
+    void shouldReturn401WhenUserDoesNotExist() {
         when(cognito.initiateAuth(any(InitiateAuthRequest.class)))
                 .thenThrow(UserNotFoundException.builder()
                         .message("User does not exist").build());
@@ -176,7 +176,7 @@ public class SignInHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("nonexistent@example.com", "Test123!"), context, null);
 
-        assertEquals(422, response.getStatusCode());
+        assertEquals(401, response.getStatusCode());
     }
 
     @Test

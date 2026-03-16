@@ -193,22 +193,22 @@ public class SignInHandlerIntegrationTest {
 
     @Test
     @Order(6)
-    void shouldReturn422WhenPasswordIsWrong() {
+    void shouldReturn401WhenPasswordIsWrong() {
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(TEST_EMAIL_CUSTOMER, WRONG_PASSWORD), context, null);
 
         System.out.println("Response: " + response.getBody());
-        assertEquals(422, response.getStatusCode());
+        assertEquals(401, response.getStatusCode());
     }
 
     @Test
     @Order(7)
-    void shouldReturn422WhenUserDoesNotExist() {
+    void shouldReturn401WhenUserDoesNotExist() {
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("nonexistent@restaurant.com", VALID_PASSWORD), context, null);
 
         System.out.println("Response: " + response.getBody());
-        assertEquals(422, response.getStatusCode());
+        assertEquals(401, response.getStatusCode());
     }
 
     // ===== VALIDATION =====
