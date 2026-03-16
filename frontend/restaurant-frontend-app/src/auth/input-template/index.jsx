@@ -50,7 +50,7 @@ const InputTemplate = forwardRef(({ label, placeholder, error, strength, isValid
       </div>
 
       {/* Helper Text / Validation List */}
-      <div className="text-caption">
+      <div className="text-caption min-h-[33px]">
         <HelperText error={error} isValid={isValid} helperText={helperText} />
       </div>
 
