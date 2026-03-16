@@ -7,6 +7,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.CancelReservationHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
+import com.restaurantbackendapp.model.ReservationStatus;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -108,7 +109,7 @@ class CancelReservationHandlerIntegrationTest {
                                             String waiterEmail,
                                             String startTime,
                                             String endTime,
-                                            String status) {
+                                            ReservationStatus status) {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("reservationId", AttributeValue.builder().s(reservationId).build());
         item.put("customerId",    AttributeValue.builder().s(customerEmail).build());
@@ -118,7 +119,7 @@ class CancelReservationHandlerIntegrationTest {
         item.put("guestsCount",   AttributeValue.builder().n("2").build());
         item.put("startTime",     AttributeValue.builder().s(startTime).build());
         item.put("endTime",       AttributeValue.builder().s(endTime).build());
-        item.put("status",        AttributeValue.builder().s(status).build());
+        item.put("status",        AttributeValue.builder().s(status.toString()).build());
         item.put("isAnonymous",   AttributeValue.builder().bool(false).build());
         item.put("createdBy",     AttributeValue.builder().s(customerEmail).build());
         item.put("createdAt",     AttributeValue.builder().s("2024-01-01T10:00:00.000Z").build());
@@ -161,7 +162,7 @@ class CancelReservationHandlerIntegrationTest {
     @Order(1)
     void shouldCancelReservationWhenCallerIsCustomer() {
         String reservationId = "integ-cancel-customer-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "Reserved");
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, ReservationStatus.RESERVED);
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL), context, Map.of("id", reservationId)
@@ -169,19 +170,19 @@ class CancelReservationHandlerIntegrationTest {
 
         System.out.println("Response: " + response.getBody());
         assertEquals(200, response.getStatusCode());
-        assertTrue(response.getBody().contains("Cancelled"));
         assertTrue(response.getBody().contains(reservationId));
+        assertTrue(response.getBody().contains(ReservationStatus.CANCELED.toString()));
 
         Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
         assertNotNull(item);
-        assertEquals("Cancelled", item.get("status").s());
+        assertEquals(ReservationStatus.CANCELED.toString(), item.get("status").s());
     }
 
     @Test
     @Order(2)
     void shouldCancelReservationWhenCallerIsWaiter() {
         String reservationId = "integ-cancel-waiter-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "Reserved");
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, ReservationStatus.RESERVED);
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(WAITER_EMAIL), context, Map.of("id", reservationId)
@@ -189,18 +190,18 @@ class CancelReservationHandlerIntegrationTest {
 
         System.out.println("Response: " + response.getBody());
         assertEquals(200, response.getStatusCode());
-        assertTrue(response.getBody().contains("Cancelled"));
+        assertTrue(response.getBody().contains(ReservationStatus.CANCELED.toString()));
 
         Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
         assertNotNull(item);
-        assertEquals("Cancelled", item.get("status").s());
+        assertEquals(ReservationStatus.CANCELED.toString(), item.get("status").s());
     }
 
     @Test
     @Order(3)
     void shouldReturnAllFieldsInCancelledResponse() throws Exception {
         String reservationId = "integ-cancel-fields-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "Reserved");
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, ReservationStatus.RESERVED);
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL), context, Map.of("id", reservationId)
@@ -216,7 +217,7 @@ class CancelReservationHandlerIntegrationTest {
         assertEquals(2,                 body.get("guestsCount"));
         assertEquals(FUTURE_START_TIME, body.get("startTime"));
         assertEquals(FUTURE_END_TIME,   body.get("endTime"));
-        assertEquals("Cancelled",       body.get("status"));
+        assertEquals(ReservationStatus.CANCELED.toString(), body.get("status"));
         assertEquals(CUSTOMER_EMAIL,    body.get("createdBy"));
         assertNotNull(body.get("createdAt"));
     }
@@ -225,13 +226,13 @@ class CancelReservationHandlerIntegrationTest {
     @Order(4)
     void shouldPersistCancelledStatusInDynamoDB() {
         String reservationId = "integ-cancel-persist-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "Reserved");
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, ReservationStatus.RESERVED);
 
         handler.handle(buildRequest(CUSTOMER_EMAIL), context, Map.of("id", reservationId));
 
         Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
         assertNotNull(item);
-        assertEquals("Cancelled",       item.get("status").s());
+        assertEquals(ReservationStatus.CANCELED.toString(),       item.get("status").s());
         assertEquals(CUSTOMER_EMAIL,    item.get("customerId").s());
         assertEquals(WAITER_EMAIL,      item.get("waiterId").s());
         assertEquals(FUTURE_START_TIME, item.get("startTime").s());
@@ -241,7 +242,7 @@ class CancelReservationHandlerIntegrationTest {
     @Order(5)
     void shouldHaveCorsHeadersInSuccessResponse() {
         String reservationId = "integ-cancel-cors-ok-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "Reserved");
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, ReservationStatus.RESERVED);
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL), context, Map.of("id", reservationId)
@@ -274,7 +275,7 @@ class CancelReservationHandlerIntegrationTest {
     @Order(7)
     void shouldReturn403WhenCallerIsNeitherCustomerNorWaiter() {
         String reservationId = "integ-cancel-403-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, "Reserved");
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, ReservationStatus.RESERVED);
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(OTHER_EMAIL), context, Map.of("id", reservationId)
@@ -286,7 +287,7 @@ class CancelReservationHandlerIntegrationTest {
 
         Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
         assertNotNull(item);
-        assertEquals("Reserved", item.get("status").s());
+        assertEquals(ReservationStatus.RESERVED.toString(), item.get("status").s());
     }
 
     // ===== BAD REQUEST 400 =====
@@ -295,7 +296,7 @@ class CancelReservationHandlerIntegrationTest {
     @Order(8)
     void shouldReturn400WhenCancellingPastReservation() {
         String reservationId = "integ-cancel-400-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, PAST_START_TIME, PAST_END_TIME, "Reserved");
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, PAST_START_TIME, PAST_END_TIME, ReservationStatus.RESERVED);
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL), context, Map.of("id", reservationId)
@@ -307,7 +308,7 @@ class CancelReservationHandlerIntegrationTest {
 
         Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
         assertNotNull(item);
-        assertEquals("Reserved", item.get("status").s());
+        assertEquals(ReservationStatus.RESERVED.toString(), item.get("status").s());
     }
 
     // ===== UNAUTHORIZED 401 =====

@@ -8,6 +8,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetReservationHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
+import com.restaurantbackendapp.model.ReservationStatus;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
@@ -107,9 +108,9 @@ class GetReservationIntegrationTest {
             reservationId2 = "inttest-res-" + UUID.randomUUID().toString().substring(0, 8);
 
             insertReservation(reservationId1, TEST_EMAIL, TEST_LOCATION_ID, TEST_TABLE_ID, TEST_WAITER_ID,
-                    "Active", "2026-08-01T10:00:00", "2026-08-01T11:30:00", 2);
+                    ReservationStatus.RESERVED, "2026-08-01T10:00:00", "2026-08-01T11:30:00", 2);
             insertReservation(reservationId2, TEST_EMAIL, TEST_LOCATION_ID, TEST_TABLE_ID, TEST_WAITER_ID,
-                    "Completed", "2026-07-15T14:00:00", "2026-07-15T15:30:00", 4);
+                    ReservationStatus.FINISHED, "2026-07-15T14:00:00", "2026-07-15T15:30:00", 4);
 
             // Orders for reservationId1
             orderId1 = "inttest-order-" + UUID.randomUUID().toString().substring(0, 8);
@@ -296,7 +297,7 @@ class GetReservationIntegrationTest {
     void shouldNotReturnOtherUsersReservations() throws Exception {
         String otherResId = "inttest-res-other-" + UUID.randomUUID().toString().substring(0, 8);
         insertReservation(otherResId, OTHER_EMAIL, TEST_LOCATION_ID, TEST_TABLE_ID, TEST_WAITER_ID,
-                "Active", "2026-08-10T12:00:00", "2026-08-10T13:30:00", 1);
+                ReservationStatus.RESERVED, "2026-08-10T12:00:00", "2026-08-10T13:30:00", 1);
 
         try {
             APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
@@ -439,7 +440,7 @@ class GetReservationIntegrationTest {
     }
 
     private void insertReservation(String reservationId, String customerId, String locationId,
-                                   String tableId, String waiterId, String status, String startTime,
+                                   String tableId, String waiterId, ReservationStatus status, String startTime,
                                    String endTime, int guestsCount) {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("reservationId", AttributeValue.builder().s(reservationId).build());
@@ -447,7 +448,7 @@ class GetReservationIntegrationTest {
         item.put("locationId", AttributeValue.builder().s(locationId).build());
         item.put("tableId", AttributeValue.builder().s(tableId).build());
         item.put("waiterId", AttributeValue.builder().s(waiterId).build());
-        item.put("status", AttributeValue.builder().s(status).build());
+        item.put("status", AttributeValue.builder().s(status.toString()).build());
         item.put("startTime", AttributeValue.builder().s(startTime).build());
         item.put("endTime", AttributeValue.builder().s(endTime).build());
         item.put("guestsCount", AttributeValue.builder().n(String.valueOf(guestsCount)).build());

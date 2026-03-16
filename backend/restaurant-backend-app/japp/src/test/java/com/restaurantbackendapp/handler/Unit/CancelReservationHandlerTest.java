@@ -7,6 +7,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.core.JacksonException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.CancelReservationHandler;
+import com.restaurantbackendapp.model.ReservationStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -76,7 +77,7 @@ public class CancelReservationHandlerTest {
             Integer guestsCount,
             String startTime,
             String endTime,
-            String status,
+            ReservationStatus status,
             Boolean isAnonymous,
             String createdBy,
             String createdAt
@@ -90,7 +91,7 @@ public class CancelReservationHandlerTest {
                 Map.entry("guestsCount",   AttributeValue.builder().n(guestsCount.toString()).build()),
                 Map.entry("startTime",     AttributeValue.builder().s(startTime).build()),
                 Map.entry("endTime",       AttributeValue.builder().s(endTime).build()),
-                Map.entry("status",        AttributeValue.builder().s(status).build()),
+                Map.entry("status",        AttributeValue.builder().s(status.toString()).build()),
                 Map.entry("isAnonymous",   AttributeValue.builder().bool(isAnonymous).build()),
                 Map.entry("createdBy",     AttributeValue.builder().s(createdBy).build()),
                 Map.entry("createdAt",     AttributeValue.builder().s(createdAt).build())
@@ -102,7 +103,7 @@ public class CancelReservationHandlerTest {
                 RESERVATION_ID, customerEmail, WAITER_EMAIL,
                 "table-1", "loc-1", 2,
                 startTime, "2099-01-01T14:00:00.000Z",
-                "Reserved", false, customerEmail, "2024-01-01T10:00:00.000Z"
+                ReservationStatus.RESERVED, false, customerEmail, "2024-01-01T10:00:00.000Z"
         );
     }
 
@@ -123,7 +124,7 @@ public class CancelReservationHandlerTest {
 
         assertEquals(200, response.getStatusCode());
         assertNotNull(response.getBody());
-        assertTrue(response.getBody().contains("Cancelled"));
+        assertTrue(response.getBody().contains(ReservationStatus.CANCELED.toString()));
         assertTrue(response.getBody().contains(RESERVATION_ID));
     }
 
@@ -141,7 +142,7 @@ public class CancelReservationHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
 
         assertEquals(200, response.getStatusCode());
-        assertTrue(response.getBody().contains("Cancelled"));
+        assertTrue(response.getBody().contains(ReservationStatus.CANCELED.toString()));
     }
 
     @Test
@@ -166,7 +167,7 @@ public class CancelReservationHandlerTest {
         assertTrue(body.contains("\"locationId\":\"loc-1\""));
         assertTrue(body.contains("\"guestsCount\":2"));
         assertTrue(body.contains("\"startTime\":\"" + FUTURE_START_TIME + "\""));
-        assertTrue(body.contains("\"status\":\"Cancelled\""));
+        assertTrue(body.contains("\"status\":\"" + ReservationStatus.CANCELED + "\""));
         assertTrue(body.contains("\"createdBy\":\"" + CUSTOMER_EMAIL + "\""));
     }
 
@@ -193,7 +194,7 @@ public class CancelReservationHandlerTest {
         assertNotNull(body.get("guestsCount"));
         assertNotNull(body.get("startTime"));
         assertNotNull(body.get("endTime"));
-        assertEquals("Cancelled", body.get("status"));
+        assertEquals(ReservationStatus.CANCELED.toString(), body.get("status"));
         assertNotNull(body.get("createdBy"));
         assertNotNull(body.get("createdAt"));
     }
