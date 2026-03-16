@@ -1,6 +1,8 @@
 package com.restaurantbackendapp.model;
 
 
+import com.restaurantbackendapp.model.enums.ReservationStatus;
+
 public class Reservation {
     public String reservationId;
     public String customerId;

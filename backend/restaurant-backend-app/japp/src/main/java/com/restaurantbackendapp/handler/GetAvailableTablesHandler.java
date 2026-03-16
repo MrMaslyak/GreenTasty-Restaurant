@@ -6,7 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.mapper.LocationResponseMapper;
-import com.restaurantbackendapp.model.ReservationStatus;
+import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.parser.TableAvailabilityQueryParser;
 import com.restaurantbackendapp.model.query.TableAvailabilityQuery;
 import com.restaurantbackendapp.model.response.LocationResponse;

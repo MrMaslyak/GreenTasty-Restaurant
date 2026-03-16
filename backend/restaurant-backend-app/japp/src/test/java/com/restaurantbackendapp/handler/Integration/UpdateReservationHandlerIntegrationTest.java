@@ -7,7 +7,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.handler.UpdateReservationHandler;
-import com.restaurantbackendapp.model.ReservationStatus;
+import com.restaurantbackendapp.model.enums.ReservationStatus;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;

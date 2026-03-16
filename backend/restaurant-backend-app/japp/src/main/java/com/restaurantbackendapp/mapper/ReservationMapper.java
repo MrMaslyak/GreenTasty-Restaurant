@@ -1,7 +1,7 @@
 package com.restaurantbackendapp.mapper;
 
 import com.restaurantbackendapp.model.Reservation;
-import com.restaurantbackendapp.model.ReservationStatus;
+import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 

@@ -8,7 +8,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetReservationHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
-import com.restaurantbackendapp.model.ReservationStatus;
+import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;

@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.model;
+package com.restaurantbackendapp.model.enums;
 
 public enum ReservationStatus {
     RESERVED,

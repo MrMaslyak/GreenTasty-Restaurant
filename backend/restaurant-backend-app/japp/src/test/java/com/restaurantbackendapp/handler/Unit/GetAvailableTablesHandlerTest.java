@@ -7,7 +7,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetAvailableTablesHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
-import com.restaurantbackendapp.model.ReservationStatus;
+import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.util.S3Service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

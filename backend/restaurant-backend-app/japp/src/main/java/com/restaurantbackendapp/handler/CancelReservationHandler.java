@@ -9,7 +9,7 @@ import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
-import com.restaurantbackendapp.model.ReservationStatus;
+import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.JWTUtil;
 import jakarta.inject.Inject;

@@ -1,6 +1,6 @@
 package com.restaurantbackendapp.model.response;
 
-import com.restaurantbackendapp.model.ReservationStatus;
+import com.restaurantbackendapp.model.enums.ReservationStatus;
 
 public record UpdateReservationResponse(
         String reservationId,
