@@ -38,13 +38,6 @@ public class GetReservationHandler implements RouteHandler {
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
 
-    private final Map<String, String> HEADERS = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
 
     @Inject
     public GetReservationHandler(ObjectMapper objectMapper,
@@ -150,14 +143,14 @@ public class GetReservationHandler implements RouteHandler {
                         feedbacks
                 ));
             }
-            return createSimpleResponse(200, Map.of("reservations", reservations), objectMapper, HEADERS);
+            return createSimpleResponse(200, Map.of("reservations", reservations), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (NullPointerException e) {
-            return createSimpleResponse(400, Map.of("message", "Missing token"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Missing token"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (InvalidTokenException | ExpiredTokenException e) {
-            return createSimpleResponse(401, Map.of("message", "Expired or invalid token"), objectMapper, HEADERS);
+            return createSimpleResponse(401, Map.of("message", "Expired or invalid token"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass() + " -> " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 }

@@ -38,14 +38,6 @@ public class GetAvailableTablesHandler implements RouteHandler {
     private final String RESERVATIONS_TABLE_NAME;
     private final S3Service s3Service;
 
-    // Initial header setup for CORS
-    private final Map<String, String> HEADERS = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
 
     @Inject
     public GetAvailableTablesHandler(
@@ -88,12 +80,12 @@ public class GetAvailableTablesHandler implements RouteHandler {
             try {
                 query = TableAvailabilityQueryParser.parse(queryParams, WORK_START_HOUR, WORK_END_HOUR);
             } catch (IllegalArgumentException e) {
-                return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+                return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             if (query.date() != null && query.from() != null && DateUtils.isDateInPast(query.date(), query.from())) {
                 return createSimpleResponse(400,
-                        Map.of("message", "Date and time cannot be in the past."), objectMapper, HEADERS);
+                        Map.of("message", "Date and time cannot be in the past."), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             List<TableResponse> tables;
@@ -111,13 +103,13 @@ public class GetAvailableTablesHandler implements RouteHandler {
             }
 
             tables.sort(Comparator.comparing(t -> t.tableId() != null ? t.tableId() : ""));
-            return createSimpleResponse(200, Map.of("tables", tables), objectMapper, HEADERS);
+            return createSimpleResponse(200, Map.of("tables", tables), objectMapper,  HttpHeaders.DEFAULT_CORS);
 
         } catch (DateTimeException e) {
-            return createSimpleResponse(400, Map.of("message", "Invalid datetime format " + e.getMessage()), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Invalid datetime format " + e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 

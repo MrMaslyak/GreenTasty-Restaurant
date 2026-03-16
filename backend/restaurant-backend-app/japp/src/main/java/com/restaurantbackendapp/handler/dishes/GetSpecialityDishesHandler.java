@@ -6,6 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.mapper.DishResponseMapper;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.response.DishResponse;
@@ -28,14 +29,6 @@ public class GetSpecialityDishesHandler implements RouteHandler {
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
     private final S3Service s3Service;
-
-    private final Map<String, String> HEADERS = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
 
     @Inject
     public GetSpecialityDishesHandler(
@@ -67,7 +60,7 @@ public class GetSpecialityDishesHandler implements RouteHandler {
 
             // Verify location exists
             if (!locationExists(locationId, context.getLogger())) {
-                return createSimpleResponse(404, Map.of("message", "Location not found"), objectMapper, HEADERS);
+                return createSimpleResponse(404, Map.of("message", "Location not found"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             ScanRequest scanRequest = ScanRequest.builder()
@@ -88,11 +81,11 @@ public class GetSpecialityDishesHandler implements RouteHandler {
                 dishes.add(dish);
             }
 
-            return createSimpleResponse(200, Map.of("dishes", dishes), objectMapper, HEADERS);
+            return createSimpleResponse(200, Map.of("dishes", dishes), objectMapper,  HttpHeaders.DEFAULT_CORS);
 
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 

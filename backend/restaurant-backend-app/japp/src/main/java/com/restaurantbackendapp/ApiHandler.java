@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.router.Router;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
@@ -43,13 +44,7 @@ public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, A
     private final ObjectMapper objectMapper = lambdaComponent.objectMapper();
     private final Router router = lambdaComponent.router();
     // Initial header setup for CORS
-    private final Map<String, String> headers = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
+
 
     /**
      * Main application entrypoint. Routes requests based on HTTP method and path.
@@ -66,7 +61,7 @@ public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, A
 
             if (resolvedRoute == null) {
                 String errorMsg = "Route not found: " + method + " " + path;
-                return createSimpleResponse(404, Map.of("message", errorMsg), objectMapper, headers);
+                return createSimpleResponse(404, Map.of("message", errorMsg), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             // Forward request to a handler
@@ -74,7 +69,7 @@ public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, A
             return handler.handle(request, context, resolvedRoute.pathParams());
         } catch (Exception e) {
             context.getLogger().log("Error: " + e.getMessage());
-            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, headers);
+            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 }

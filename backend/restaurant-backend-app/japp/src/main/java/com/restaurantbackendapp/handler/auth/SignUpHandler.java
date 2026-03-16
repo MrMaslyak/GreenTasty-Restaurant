@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.CognitoClientId;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.di.annotation.UserPoolId;
+import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.request.SignUpRequest;
 import com.restaurantbackendapp.model.validator.SignUpValidator;
@@ -36,15 +37,6 @@ public class SignUpHandler implements RouteHandler {
     private final String USER_POOL_ID;
     private final String CLIENT_ID;
     private final String TABLE_PREFIX;
-
-    // Initial header setup for CORS
-    private final Map<String, String> HEADERS = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
 
     @Inject
     public SignUpHandler(
@@ -191,12 +183,12 @@ public class SignUpHandler implements RouteHandler {
                             .build()
             );
 
-            return createSimpleResponse(201, Map.of("message", "User registered successfully"), objectMapper, HEADERS);
+            return createSimpleResponse(201, Map.of("message", "User registered successfully"), objectMapper,  HttpHeaders.DEFAULT_CORS);
 
         } catch (IllegalArgumentException e) {
             context.getLogger().log("ERROR: " + e.getMessage());
             System.out.println(e.getMessage());
-            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (UnrecognizedPropertyException e){
             String unknownField = e.getPropertyName();
             String userMessage = String.format(
@@ -205,16 +197,16 @@ public class SignUpHandler implements RouteHandler {
                     String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
             );
             context.getLogger().log("ERROR: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
         catch (UsernameExistsException e) {
             context.getLogger().log("ERROR: " + e.getMessage());
             System.out.println(e.getMessage());
-            return createSimpleResponse(409, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+            return createSimpleResponse(409, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
             System.out.println(e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 

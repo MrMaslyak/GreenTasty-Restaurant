@@ -28,13 +28,6 @@ public class GetLocationFeedbacksHandler implements RouteHandler {
     private final String TABLE_PREFIX;
     private final S3Service s3Service;
 
-    private final Map<String, String> HEADERS = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
 
     @Inject
     public GetLocationFeedbacksHandler(
@@ -67,7 +60,7 @@ public class GetLocationFeedbacksHandler implements RouteHandler {
             String type = (queryParams != null) ? queryParams.get("type") : null;
 
             if (!FeedbacksListValidator.isValidFeedbackType(type)) {
-                return createSimpleResponse(400, Map.of("message", "Missing or invalid 'type' query parameter. Must be CUISINE_EXPERIENCE or SERVICE_QUALITY"), objectMapper, HEADERS);
+                return createSimpleResponse(400, Map.of("message", "Missing or invalid 'type' query parameter. Must be CUISINE_EXPERIENCE or SERVICE_QUALITY"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
             int page = FeedbacksListValidator.parsePage(queryParams);
             int size = FeedbacksListValidator.parseSize(queryParams);
@@ -97,11 +90,11 @@ public class GetLocationFeedbacksHandler implements RouteHandler {
                     pagedFeedbacks.size()
             );
 
-            return createSimpleResponse(200, responseBody, objectMapper, HEADERS);
+            return createSimpleResponse(200, responseBody, objectMapper,  HttpHeaders.DEFAULT_CORS);
 
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 

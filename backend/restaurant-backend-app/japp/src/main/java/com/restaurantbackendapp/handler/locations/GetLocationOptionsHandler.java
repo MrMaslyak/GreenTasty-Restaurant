@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.model.response.LocationBriefResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
@@ -25,13 +26,6 @@ public class GetLocationOptionsHandler implements RouteHandler {
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
 
-    private final Map<String, String> HEADERS = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
 
     @Inject
     public GetLocationOptionsHandler(
@@ -71,11 +65,11 @@ public class GetLocationOptionsHandler implements RouteHandler {
                 locations.add(new LocationBriefResponse(id, address));
             }
 
-            return createSimpleResponse(200, Map.of("locations", locations), objectMapper, HEADERS);
+            return createSimpleResponse(200, Map.of("locations", locations), objectMapper,  HttpHeaders.DEFAULT_CORS);
 
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 }

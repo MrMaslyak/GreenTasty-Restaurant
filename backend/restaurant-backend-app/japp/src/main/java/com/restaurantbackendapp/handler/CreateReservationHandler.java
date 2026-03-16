@@ -40,13 +40,6 @@ public class CreateReservationHandler implements RouteHandler {
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
 
-    private final Map<String, String> HEADERS = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
 
     @Inject
     public CreateReservationHandler(
@@ -78,7 +71,7 @@ public class CreateReservationHandler implements RouteHandler {
             String customerId = extractCustomerId(request);
             if (customerId == null || customerId.isEmpty()) {
                 return createSimpleResponse(401,
-                        Map.of("message", "Unauthorized"), objectMapper, HEADERS);
+                        Map.of("message", "Unauthorized"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             // 2. Parse request body
@@ -88,13 +81,13 @@ public class CreateReservationHandler implements RouteHandler {
             if (req.locationId == null || req.tableNumber == null ||
                     req.date == null || req.timeFrom == null || req.timeTo == null || req.guestsNumber == null) {
                 return createSimpleResponse(400,
-                        Map.of("message", "Missing required fields"), objectMapper, HEADERS);
+                        Map.of("message", "Missing required fields"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
             try {
                 Integer.parseInt(req.tableNumber);
             } catch (NumberFormatException e) {
                 return createSimpleResponse(400,
-                        Map.of("message", "tableNumber must be a valid number"), objectMapper, HEADERS);
+                        Map.of("message", "tableNumber must be a valid number"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             // Валідація guestsNumber
@@ -103,26 +96,26 @@ public class CreateReservationHandler implements RouteHandler {
                 parsedGuestsNumber = Integer.parseInt(req.guestsNumber);
                 if (parsedGuestsNumber <= 0) {
                     return createSimpleResponse(400,
-                            Map.of("message", "guestsNumber must be greater than 0"), objectMapper, HEADERS);
+                            Map.of("message", "guestsNumber must be greater than 0"), objectMapper,  HttpHeaders.DEFAULT_CORS);
                 }
             } catch (NumberFormatException e) {
                 return createSimpleResponse(400,
-                        Map.of("message", "guestsNumber must be a valid positive number"), objectMapper, HEADERS);
+                        Map.of("message", "guestsNumber must be a valid positive number"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             if (!DateUtils.isValidDateTimeFormat(req.date, req.timeFrom, req.timeTo)) {
                 return createSimpleResponse(400,
-                        Map.of("message", "Invalid date or time format. Expected YYYY-MM-DD and HH:mm"), objectMapper, HEADERS);
+                        Map.of("message", "Invalid date or time format. Expected YYYY-MM-DD and HH:mm"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             if (DateUtils.isDateInPast(req.date, req.timeFrom)) {
                 return createSimpleResponse(400,
-                        Map.of("message", "Reservation time cannot be in the past"), objectMapper, HEADERS);
+                        Map.of("message", "Reservation time cannot be in the past"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             if (!DateUtils.isTimeRangeValid(req.timeFrom, req.timeTo)) {
                 return createSimpleResponse(400,
-                        Map.of("message", "Invalid time slot. Please select one of the available slots."), objectMapper, HEADERS);
+                        Map.of("message", "Invalid time slot. Please select one of the available slots."), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             RestaurantTable table = getTable(req.locationId, req.tableNumber);
@@ -132,14 +125,14 @@ public class CreateReservationHandler implements RouteHandler {
                 return createSimpleResponse(400,
                         Map.of("message", String.format("Table %s capacity (%d) is not enough for %d guests",
                                 req.tableNumber, table.capacity, parsedGuestsNumber)),
-                        objectMapper, HEADERS);
+                        objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             // 3. Check for conflicts with existing reservations
             if (hasConflict(table.tableId, req.date, req.timeFrom, req.timeTo)) {
                 return createSimpleResponse(409,
                         Map.of("message", "This table is already booked for the selected time"),
-                        objectMapper, HEADERS);
+                        objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             // 4. Save to DynamoDB, if no conflicts found
@@ -171,7 +164,7 @@ public class CreateReservationHandler implements RouteHandler {
                     reservation.guestsCount,
                     reservation.status
             );
-            return createSimpleResponse(200, response, objectMapper, HEADERS);
+            return createSimpleResponse(200, response, objectMapper,  HttpHeaders.DEFAULT_CORS);
 
         }catch (UnrecognizedPropertyException e){
             String unknownField = e.getPropertyName();
@@ -181,17 +174,17 @@ public class CreateReservationHandler implements RouteHandler {
                     String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
             );
             context.getLogger().log("ERROR: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (ItemNotFoundException e) {
             return createSimpleResponse(404,
-                    Map.of("message", e.getMessage()), objectMapper, HEADERS);
+                    Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (InvalidTokenException e) {
             return createSimpleResponse(401,
-                    Map.of("message", e.getMessage()), objectMapper, HEADERS);
+                    Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (Exception e) {
             System.out.println(e.getClass().getName() + e.getMessage());
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 

@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.CognitoClientId;
 import com.restaurantbackendapp.di.annotation.UserPoolId;
+import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.model.request.SignInRequest;
 import com.restaurantbackendapp.model.response.SignInResponse;
 import com.restaurantbackendapp.model.validator.SignInValidator;
@@ -26,14 +27,6 @@ public class SignInHandler implements RouteHandler {
     private final String CLIENT_ID;
     private final String USER_POOL_ID;
 
-    // Initial header setup for CORS
-    private final Map<String, String> HEADERS = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
 
     @Inject
     public SignInHandler(
@@ -102,10 +95,10 @@ public class SignInHandler implements RouteHandler {
                     role
             );
 
-            return createSimpleResponse(200, responseBody, objectMapper, HEADERS);
+            return createSimpleResponse(200, responseBody, objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (IllegalArgumentException e) {
             // Validator returns descriptive error messages by design
-            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (UnrecognizedPropertyException e){
             String unknownField = e.getPropertyName();
             String userMessage = String.format(
@@ -114,12 +107,12 @@ public class SignInHandler implements RouteHandler {
                     String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
             );
             context.getLogger().log("ERROR: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (UserNotFoundException | NotAuthorizedException e) {
-            return createSimpleResponse(401, Map.of("message", "Invalid email or password"), objectMapper, HEADERS);
+            return createSimpleResponse(401, Map.of("message", "Invalid email or password"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (Exception e) {
             context.getLogger().log("Sign-in error: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 

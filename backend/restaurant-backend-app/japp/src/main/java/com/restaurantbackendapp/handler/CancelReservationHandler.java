@@ -33,13 +33,6 @@ public class CancelReservationHandler implements RouteHandler {
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
 
-    private final Map<String, String> HEADERS = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
 
     @Inject
     public CancelReservationHandler(ObjectMapper objectMapper,
@@ -80,7 +73,7 @@ public class CancelReservationHandler implements RouteHandler {
             ScanResponse scanResponse = dynamoDB.scan(scanRequest);
 
             if (scanResponse.items().isEmpty()) {
-                return createSimpleResponse(404, Map.of("message", "Reservation not found"), objectMapper, HEADERS);
+                return createSimpleResponse(404, Map.of("message", "Reservation not found"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             Reservation reservation = null;
@@ -89,15 +82,15 @@ public class CancelReservationHandler implements RouteHandler {
             }
 
             if (!callerEmail.equals(reservation.customerId) && !callerEmail.equals(reservation.waiterId)) {
-                return createSimpleResponse(403, Map.of("message", "Access denied"), objectMapper, HEADERS);
+                return createSimpleResponse(403, Map.of("message", "Access denied"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
             if (reservation.status != ReservationStatus.RESERVED) {
                 var errorMsg = String.format("Only reservations with status %s can be cancelled", ReservationStatus.RESERVED);
-                return createSimpleResponse(400, Map.of("message", errorMsg), objectMapper, HEADERS);
+                return createSimpleResponse(400, Map.of("message", errorMsg), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
             LocalDateTime reservationStart = LocalDateTime.parse(reservation.startTime, DateTimeFormatter.ISO_DATE_TIME);
             if (LocalDateTime.now().isAfter(reservationStart.minusMinutes(30))) {
-                return createSimpleResponse(400, Map.of("message", "Cancellation is not allowed less than 30 minutes before reservation time"), objectMapper, HEADERS);
+                return createSimpleResponse(400, Map.of("message", "Cancellation is not allowed less than 30 minutes before reservation time"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             context.getLogger().log("Cancellation requested by: " + callerEmail);
@@ -131,12 +124,12 @@ public class CancelReservationHandler implements RouteHandler {
                     reservation.createdAt
             );
 
-            return createSimpleResponse(200, updated, objectMapper, HEADERS);
+            return createSimpleResponse(200, updated, objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (InvalidTokenException e) {
-            return createSimpleResponse(401, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+            return createSimpleResponse(401, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 }

@@ -7,6 +7,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.CognitoClientId;
+import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AuthFlowType;
@@ -24,13 +25,7 @@ public class RefreshTokenHandler implements RouteHandler {
     private final CognitoIdentityProviderClient cognitoClient;
     private final ObjectMapper objectMapper;
     private final String clientId;
-    private final Map<String, String> HEADERS = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
+
 
     @Inject
     public RefreshTokenHandler(
@@ -61,7 +56,7 @@ public class RefreshTokenHandler implements RouteHandler {
             String refreshToken = body.get("refreshToken");
 
             if (refreshToken == null || refreshToken.trim().isEmpty()) {
-                return createSimpleResponse(400, Map.of("message", "Refresh token is required"), objectMapper, HEADERS);
+                return createSimpleResponse(400, Map.of("message", "Refresh token is required"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             var authResponse = cognitoClient.initiateAuth(InitiateAuthRequest.builder()
@@ -78,17 +73,17 @@ public class RefreshTokenHandler implements RouteHandler {
             responseBody.put("accessToken", authResult.accessToken());
             responseBody.put("idToken", authResult.idToken());
 
-            return createSimpleResponse(200, responseBody, objectMapper, HEADERS);
+            return createSimpleResponse(200, responseBody, objectMapper,  HttpHeaders.DEFAULT_CORS);
 
         } catch (IllegalArgumentException e) {
-            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (NotAuthorizedException e) {
             // if the token has expired or is invalid
             context.getLogger().log("Unauthorized refresh attempt: " + e.getMessage());
-            return createSimpleResponse(401, Map.of("message", "Refresh token is expired or invalid"), objectMapper, HEADERS);
+            return createSimpleResponse(401, Map.of("message", "Refresh token is expired or invalid"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (Exception e) {
             context.getLogger().log("Error refreshing token: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 

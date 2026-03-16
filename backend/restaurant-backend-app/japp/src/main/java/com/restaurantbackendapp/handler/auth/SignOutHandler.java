@@ -6,6 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.UserPoolId;
 import com.restaurantbackendapp.exception.InvalidTokenException;
+import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.router.RouteHandler;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminUserGlobalSignOutRequest;
@@ -23,13 +24,7 @@ public class SignOutHandler implements RouteHandler {
     private final CognitoIdentityProviderClient cognitoClient;
     private final String userPoolId;
     private final ObjectMapper objectMapper;
-    private final Map<String, String> HEADERS = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
+
 
     @Inject
     public SignOutHandler(
@@ -64,7 +59,7 @@ public class SignOutHandler implements RouteHandler {
                             .orElse(null);
 
             if (authHeader == null || authHeader.isBlank()) {
-                return createSimpleResponse(401, Map.of("message", "Authorization header is required"), objectMapper, HEADERS);
+                return createSimpleResponse(401, Map.of("message", "Authorization header is required"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             String idToken = authHeader.startsWith("Bearer ") ? authHeader.substring(7) : authHeader;
@@ -93,15 +88,15 @@ public class SignOutHandler implements RouteHandler {
                             .build()
             );
 
-            return createSimpleResponse(200, Map.of("message", "Successfully logged out"), objectMapper, HEADERS);
+            return createSimpleResponse(200, Map.of("message", "Successfully logged out"), objectMapper,  HttpHeaders.DEFAULT_CORS);
 
         } catch (NotAuthorizedException e) {
-            return createSimpleResponse(401, Map.of("message", "Invalid or expired token"), objectMapper, HEADERS);
+            return createSimpleResponse(401, Map.of("message", "Invalid or expired token"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (InvalidTokenException e) {
-            return createSimpleResponse(401, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+            return createSimpleResponse(401, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (Exception e) {
             context.getLogger().log("Sign-out error: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 

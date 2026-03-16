@@ -36,13 +36,6 @@ public class UpdateReservationHandler implements RouteHandler {
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
 
-    private final Map<String, String> HEADERS = Map.of(
-            "Content-Type", "application/json",
-            "Access-Control-Allow-Headers", "Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token",
-            "Access-Control-Allow-Origin", "*",
-            "Access-Control-Allow-Methods", "*",
-            "Accept-Version", "*"
-    );
 
     @Inject
     public UpdateReservationHandler(
@@ -73,31 +66,31 @@ public class UpdateReservationHandler implements RouteHandler {
             String reservationId = pathParams.get("id");
             if (reservationId == null || reservationId.isEmpty()) {
                 return createSimpleResponse(400,
-                        Map.of("message", "Reservation ID is required"), objectMapper, HEADERS);
+                        Map.of("message", "Reservation ID is required"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             String callerId = extractCallerId(request);
             if (callerId == null || callerId.isEmpty()) {
                 return createSimpleResponse(401,
-                        Map.of("message", "Unauthorized"), objectMapper, HEADERS);
+                        Map.of("message", "Unauthorized"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             Reservation existing = fetchReservation(reservationId);
             if (existing == null) {
                 return createSimpleResponse(404,
-                        Map.of("message", "Reservation not found"), objectMapper, HEADERS);
+                        Map.of("message", "Reservation not found"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             if (!hasAccess(callerId, existing.customerId, existing.waiterId)) {
                 return createSimpleResponse(403,
-                        Map.of("message", "Access denied"), objectMapper, HEADERS);
+                        Map.of("message", "Access denied"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             if (existing.status != ReservationStatus.RESERVED) {
                 var message = String.format("Only reservations with status %s can be modified", ReservationStatus.RESERVED);
                 return createSimpleResponse(400,
                         Map.of("message", message),
-                        objectMapper, HEADERS);
+                        objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             UpdateFields fields = resolveFields(request.getBody(), existing);
@@ -105,26 +98,26 @@ public class UpdateReservationHandler implements RouteHandler {
             if (isTooLateToModify(fields.date(), fields.timeFrom())) {
                 return createSimpleResponse(400,
                         Map.of("message", "Modification is not allowed less than 30 minutes before reservation time"),
-                        objectMapper, HEADERS);
+                        objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             if (hasConflict(reservationId, existing.tableId, fields.date(), fields.timeFrom(), fields.timeTo())) {
                 return createSimpleResponse(409,
                         Map.of("message", "This table is already booked for the selected time"),
-                        objectMapper, HEADERS);
+                        objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             RestaurantTable table = getTable(existing.tableId);
 
             if (table == null) {
                 return createSimpleResponse(404,
-                        Map.of("message", "Table not found"), objectMapper, HEADERS);
+                        Map.of("message", "Table not found"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             if (table.capacity < Integer.parseInt(fields.guests())) {
                 return createSimpleResponse(400,
                         Map.of("message", "Table capacity is not enough for the selected guests"),
-                        objectMapper, HEADERS);
+                        objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
 
             String locationAddress = getLocationAddress(table.locationId);
@@ -136,10 +129,10 @@ public class UpdateReservationHandler implements RouteHandler {
                     fields.date(), fields.timeFrom() + "-" + fields.timeTo(),
                     Integer.parseInt(fields.guests), existing.status
             );
-            return createSimpleResponse(200, response, objectMapper, HEADERS);
+            return createSimpleResponse(200, response, objectMapper,  HttpHeaders.DEFAULT_CORS);
 
         } catch (IllegalArgumentException e) {
-            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (UnrecognizedPropertyException e) {
             String unknownField = e.getPropertyName();
             String userMessage = String.format(
@@ -148,11 +141,11 @@ public class UpdateReservationHandler implements RouteHandler {
                     String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
             );
             context.getLogger().log("ERROR: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HEADERS);
+            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
             return createSimpleResponse(400,
-                    Map.of("message", "Bad request"), objectMapper, HEADERS);
+                    Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 
