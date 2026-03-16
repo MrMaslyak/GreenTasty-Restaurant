@@ -53,7 +53,6 @@ public class GetPopularDishesHandler implements RouteHandler {
 
     @Override
     public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
-        try {
             final int POPULARITY_THRESHOLD = 10;
 
             ScanRequest scanRequest = ScanRequest.builder()
@@ -80,11 +79,6 @@ public class GetPopularDishesHandler implements RouteHandler {
                     .toList();
 
             return createSimpleResponse(200, Map.of("dishes", dishes), objectMapper,  HttpHeaders.DEFAULT_CORS);
-
-        } catch (Exception e) {
-            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        }
     }
 
 }

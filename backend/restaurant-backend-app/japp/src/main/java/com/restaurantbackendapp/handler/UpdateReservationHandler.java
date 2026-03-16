@@ -3,6 +3,7 @@ package com.restaurantbackendapp.handler;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
@@ -142,10 +143,9 @@ public class UpdateReservationHandler implements RouteHandler {
             );
             context.getLogger().log("ERROR: " + e.getMessage());
             return createSimpleResponse(400, Map.of("message", userMessage), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        } catch (Exception e) {
-            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400,
-                    Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+        } catch (JsonProcessingException e) {
+            context.getLogger().log("Sign-out error: " + e.getMessage());
+            throw new RuntimeException(e);
         }
     }
 
@@ -187,7 +187,7 @@ public class UpdateReservationHandler implements RouteHandler {
         return callerId.equals(customerId) || callerId.equals(waiterId);
     }
 
-    private UpdateFields resolveFields(String body, Reservation existing) throws Exception {
+    private UpdateFields resolveFields(String body, Reservation existing) throws JsonProcessingException {
         String startTimeRaw = existing.startTime;
         String existingDate = startTimeRaw.length() >= 10 ? startTimeRaw.substring(0, 10) : "";
         String existingTimeFrom = startTimeRaw.length() >= 16 ? startTimeRaw.substring(11, 16) : "";

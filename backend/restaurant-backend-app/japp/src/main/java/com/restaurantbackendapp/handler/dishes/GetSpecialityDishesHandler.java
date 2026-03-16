@@ -55,7 +55,6 @@ public class GetSpecialityDishesHandler implements RouteHandler {
 
     @Override
     public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
-        try {
             String locationId = pathParams.get("id");
 
             // Verify location exists
@@ -83,10 +82,6 @@ public class GetSpecialityDishesHandler implements RouteHandler {
 
             return createSimpleResponse(200, Map.of("dishes", dishes), objectMapper,  HttpHeaders.DEFAULT_CORS);
 
-        } catch (Exception e) {
-            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        }
     }
 
     /**

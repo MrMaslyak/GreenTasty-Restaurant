@@ -3,9 +3,9 @@ package com.restaurantbackendapp.handler.auth;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.CognitoClientId;
 import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.router.RouteHandler;
@@ -81,9 +81,9 @@ public class RefreshTokenHandler implements RouteHandler {
             // if the token has expired or is invalid
             context.getLogger().log("Unauthorized refresh attempt: " + e.getMessage());
             return createSimpleResponse(401, Map.of("message", "Refresh token is expired or invalid"), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        } catch (Exception e) {
-            context.getLogger().log("Error refreshing token: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+        } catch (JsonProcessingException e) {
+            context.getLogger().log("Sign-out error: " + e.getMessage());
+            throw new RuntimeException(e);
         }
     }
 

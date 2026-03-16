@@ -3,6 +3,7 @@ package com.restaurantbackendapp.handler.auth;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.UserPoolId;
 import com.restaurantbackendapp.exception.InvalidTokenException;
@@ -94,9 +95,9 @@ public class SignOutHandler implements RouteHandler {
             return createSimpleResponse(401, Map.of("message", "Invalid or expired token"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (InvalidTokenException e) {
             return createSimpleResponse(401, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        } catch (Exception e) {
+        } catch (JsonProcessingException e) {
             context.getLogger().log("Sign-out error: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            throw new RuntimeException(e);
         }
     }
 

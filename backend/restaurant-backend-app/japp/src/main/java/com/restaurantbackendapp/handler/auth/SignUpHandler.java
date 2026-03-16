@@ -4,6 +4,7 @@ package com.restaurantbackendapp.handler.auth;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.CognitoClientId;
@@ -203,10 +204,9 @@ public class SignUpHandler implements RouteHandler {
             context.getLogger().log("ERROR: " + e.getMessage());
             System.out.println(e.getMessage());
             return createSimpleResponse(409, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        } catch (Exception e) {
-            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            System.out.println(e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+        } catch (JsonProcessingException e) {
+            context.getLogger().log("Sign-out error: " + e.getMessage());
+            throw new RuntimeException(e);
         }
     }
 

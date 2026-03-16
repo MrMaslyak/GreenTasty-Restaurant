@@ -107,9 +107,6 @@ public class GetAvailableTablesHandler implements RouteHandler {
 
         } catch (DateTimeException e) {
             return createSimpleResponse(400, Map.of("message", "Invalid datetime format " + e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        } catch (Exception e) {
-            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 

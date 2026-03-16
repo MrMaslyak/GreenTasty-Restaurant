@@ -3,6 +3,7 @@ package com.restaurantbackendapp.handler.auth;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.CognitoClientId;
@@ -110,9 +111,9 @@ public class SignInHandler implements RouteHandler {
             return createSimpleResponse(400, Map.of("message", userMessage), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (UserNotFoundException | NotAuthorizedException e) {
             return createSimpleResponse(401, Map.of("message", "Invalid email or password"), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        } catch (Exception e) {
-            context.getLogger().log("Sign-in error: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+        } catch (JsonProcessingException e) {
+            context.getLogger().log("Sign-out error: " + e.getMessage());
+            throw new RuntimeException(e);
         }
     }
 
