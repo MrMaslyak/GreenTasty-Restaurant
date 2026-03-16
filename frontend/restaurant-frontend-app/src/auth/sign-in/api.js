@@ -26,7 +26,7 @@ export const useSignIn = (setError) => {
       navigate(returnUrl, {state: stateToPassBack});
     },
     onError: (error) => {
-      if ((error.response?.status === 422 || error.response?.status === 404) && setError) {
+      if ((error.response?.status === 401) && setError) {
         const authErrorMessage = "Incorrect email or password. Try again or create an account.";
         setError('email', {type: 'server', message: authErrorMessage});
         setError('password', {type: 'server', message: authErrorMessage});
