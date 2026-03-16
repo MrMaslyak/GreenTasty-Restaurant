@@ -7,10 +7,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
+import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.ReservationStatus;
 import com.restaurantbackendapp.router.RouteHandler;
-import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.util.JWTUtil;
 import jakarta.inject.Inject;
 import org.joda.time.DateTime;
@@ -66,6 +66,8 @@ public class CancelReservationHandler implements RouteHandler {
             String callerEmail = JWTUtil.extractEmail(token, objectMapper);
             String reservationId = pathParams.get("id");
 
+            //FIXME: why are we using scan and not GetItem if we are getting only 1 item?
+            // Use GetItem instead
             ScanRequest scanRequest = ScanRequest.builder()
                     .tableName(TABLE_PREFIX + "-" + TABLE_NAME)
                     .filterExpression("reservationId = :reservationId")
@@ -82,20 +84,7 @@ public class CancelReservationHandler implements RouteHandler {
 
             Reservation reservation = null;
             for (var item : scanResponse.items()) {
-                String id = DynamoDbAttributeHelper.getStringOrEmpty(item, "reservationId");
-                String customerId = DynamoDbAttributeHelper.getStringOrEmpty(item, "customerId");
-                String waiterId = DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId");
-                String tableId = DynamoDbAttributeHelper.getStringOrEmpty(item, "tableId");
-                String locationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "locationId");
-                Integer guestsCount = DynamoDbAttributeHelper.getIntegerOrNull(item, "guestsCount");
-                String startTime = DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime");
-                String endTime = DynamoDbAttributeHelper.getStringOrEmpty(item, "endTime");
-                String statusStr = DynamoDbAttributeHelper.getStringOrEmpty(item, "status");
-                ReservationStatus status = ReservationStatus.valueOf(statusStr);
-                Boolean isAnonymous = DynamoDbAttributeHelper.getBooleanOrNull(item, "isAnonymous");
-                String createdBy = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdBy");
-                String createdAt = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdAt");
-                reservation = new Reservation(id, customerId, waiterId, tableId, locationId, guestsCount, startTime, endTime, status, isAnonymous, createdBy, createdAt);
+                reservation = ReservationMapper.fromAttributeValue(item);
             }
 
             if (!callerEmail.equals(reservation.customerId) && !callerEmail.equals(reservation.waiterId)) {
