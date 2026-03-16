@@ -148,9 +148,6 @@ public class GetReservationHandler implements RouteHandler {
             return createSimpleResponse(400, Map.of("message", "Missing token"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (InvalidTokenException | ExpiredTokenException e) {
             return createSimpleResponse(401, Map.of("message", "Expired or invalid token"), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        } catch (Exception e) {
-            context.getLogger().log("ERROR: " + e.getClass() + " -> " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 }

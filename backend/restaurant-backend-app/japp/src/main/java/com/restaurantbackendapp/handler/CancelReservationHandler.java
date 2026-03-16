@@ -127,9 +127,6 @@ public class CancelReservationHandler implements RouteHandler {
             return createSimpleResponse(200, updated, objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (InvalidTokenException e) {
             return createSimpleResponse(401, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        } catch (Exception e) {
-            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }
 }

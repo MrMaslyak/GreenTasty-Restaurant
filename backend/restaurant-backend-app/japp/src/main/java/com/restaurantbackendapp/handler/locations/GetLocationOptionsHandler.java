@@ -50,7 +50,6 @@ public class GetLocationOptionsHandler implements RouteHandler {
 
     @Override
     public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
-        try {
             ScanRequest scanRequest = ScanRequest.builder()
                     .tableName(TABLE_PREFIX + "-Locations")
                     .projectionExpression("locationId, address")
@@ -66,10 +65,5 @@ public class GetLocationOptionsHandler implements RouteHandler {
             }
 
             return createSimpleResponse(200, Map.of("locations", locations), objectMapper,  HttpHeaders.DEFAULT_CORS);
-
-        } catch (Exception e) {
-            context.getLogger().log("ERROR: " + e.getClass().getName() + " - " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        }
     }
 }
