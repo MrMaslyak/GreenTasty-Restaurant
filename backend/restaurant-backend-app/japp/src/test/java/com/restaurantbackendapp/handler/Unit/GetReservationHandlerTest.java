@@ -8,6 +8,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
+import com.restaurantbackendapp.model.ReservationStatus;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
 import com.restaurantbackendapp.util.JWTUtil;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,7 +99,7 @@ public class GetReservationHandlerTest {
 
     private Map<String, AttributeValue> createReservationItem(String reservationId, String customerId,
                                                               String locationId, String tableId, String waiterId,
-                                                              String status, String startTime,
+                                                              ReservationStatus status, String startTime,
                                                               String endTime, int guestsCount) {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("reservationId", DynamoDbMapper.str(reservationId));
@@ -106,7 +107,7 @@ public class GetReservationHandlerTest {
         item.put("locationId",    DynamoDbMapper.str(locationId));
         item.put("tableId",       DynamoDbMapper.str(tableId));
         item.put("waiterId",      DynamoDbMapper.str(waiterId));
-        item.put("status",        DynamoDbMapper.str(status));
+        item.put("status",        DynamoDbMapper.str(status.toString()));
         item.put("startTime",     DynamoDbMapper.str(startTime));
         item.put("endTime",       DynamoDbMapper.str(endTime));
         item.put("guestsCount",   DynamoDbMapper.num(String.valueOf(guestsCount)));
@@ -182,7 +183,7 @@ public class GetReservationHandlerTest {
 
             stubScans(
                     List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "table-1", "waiter-1",
-                            "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)),
+                            ReservationStatus.RESERVED, "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)),
                     List.of(createOrderItem("order-001", "res-001")),
                     List.of(),
                     List.of(createLocationItem("loc-1", "123 Main St")),
@@ -199,7 +200,7 @@ public class GetReservationHandlerTest {
         ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
             assertEquals(1, reservations.length);
             assertEquals("res-001",            reservations[0].reservationId());
-            assertEquals("Active",             reservations[0].status());
+            assertEquals(ReservationStatus.RESERVED, reservations[0].status());
             assertEquals("123 Main St",        reservations[0].locationAddress());
             assertEquals("2026-06-01",         reservations[0].date());
             assertEquals("10:00:00 - 11:30:00", reservations[0].timeSlot());
@@ -237,9 +238,9 @@ public class GetReservationHandlerTest {
             stubScans(
                     List.of(
                             createReservationItem("res-001", TEST_EMAIL, "loc-1", "table-1", "waiter-1",
-                                    "Active",    "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2),
+                                    ReservationStatus.RESERVED,    "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2),
                             createReservationItem("res-002", TEST_EMAIL, "loc-2", "table-2", "waiter-2",
-                                    "Completed", "2026-05-15T14:00:00", "2026-05-15T15:30:00", 4)
+                                    ReservationStatus.FINISHED, "2026-05-15T14:00:00", "2026-05-15T15:30:00", 4)
                     ),
                     List.of(),
                     List.of(),
@@ -271,7 +272,7 @@ public class GetReservationHandlerTest {
 
             stubScans(
                     List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "table-1", "waiter-1",
-                            "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 3)),
+                            ReservationStatus.RESERVED, "2026-06-01T10:00:00", "2026-06-01T11:30:00", 3)),
                     List.of(
                             createOrderItem("order-001", "res-001"),
                             createOrderItem("order-002", "res-001"),
@@ -300,7 +301,7 @@ public class GetReservationHandlerTest {
 
             stubScans(
                     List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "table-1", "waiter-1",
-                            "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)),
+                            ReservationStatus.RESERVED, "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)),
                     List.of(),
                     List.of(createFeedbackItem("fb-001", "res-001", "loc-1", "Great!", 5,
                             "John", "Doe", false, true, "CUISINE_EXPERIENCE")),
@@ -331,7 +332,7 @@ public class GetReservationHandlerTest {
 
             stubScans(
                     List.of(createReservationItem("res-001", TEST_EMAIL, "loc-unknown", "table-1", "waiter-1",
-                            "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)),
+                            ReservationStatus.RESERVED, "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)),
                     List.of(),
                     List.of(),
                     List.of(),  // empty Locations → address should fall back to ""
@@ -356,7 +357,7 @@ public class GetReservationHandlerTest {
 
             stubScans(
                     List.of(createReservationItem("res-001", TEST_EMAIL, "loc-1", "table-1", "waiter-1",
-                            "Active", "2026-06-01T09:30:00", "2026-06-01T11:00:00", 2)),
+                            ReservationStatus.RESERVED, "2026-06-01T09:30:00", "2026-06-01T11:00:00", 2)),
                     List.of(),
                     List.of(),
                     List.of(createLocationItem("loc-1", "123 Main St")),
@@ -492,7 +493,7 @@ public class GetReservationHandlerTest {
                 if (TBL_RESERVATIONS.equals(req.tableName())) {
                     return ScanResponse.builder().items(List.of(
                             createReservationItem("res-001", TEST_EMAIL, "loc-1", "table-1", "waiter-1",
-                                    "Active", "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)
+                                    ReservationStatus.RESERVED, "2026-06-01T10:00:00", "2026-06-01T11:30:00", 2)
                     )).build();
                 }
                 if (TBL_LOCATIONS.equals(req.tableName())) {

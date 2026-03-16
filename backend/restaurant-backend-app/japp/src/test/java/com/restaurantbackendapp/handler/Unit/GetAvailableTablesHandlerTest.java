@@ -7,6 +7,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetAvailableTablesHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
+import com.restaurantbackendapp.model.ReservationStatus;
 import com.restaurantbackendapp.util.S3Service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -369,7 +370,7 @@ public class GetAvailableTablesHandlerTest {
                         createTableItem("table-3", "loc-1", 4)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of(
-                        createReservationItem("table-1", "2026-01-05T10:00:00Z", "2026-01-05T22:00:00Z", "Active")
+                        createReservationItem("table-1", "2026-01-05T10:00:00Z", "2026-01-05T22:00:00Z", ReservationStatus.RESERVED)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build());
@@ -405,7 +406,7 @@ public class GetAvailableTablesHandlerTest {
                         createTableItem("table-1", "loc-1", 4)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of(
-                        createReservationItem("table-1", "2026-01-05T10:00:00Z", "2026-01-05T11:30:00Z", "Active")
+                        createReservationItem("table-1", "2026-01-05T10:00:00Z", "2026-01-05T11:30:00Z", ReservationStatus.RESERVED)
                 )).build());
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
@@ -462,7 +463,7 @@ public class GetAvailableTablesHandlerTest {
                         createTableItem("table-3", "loc-1", 4)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of(
-                        createReservationItem("table-1", LocalDate.now().plusWeeks(2).atTime(10, 0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME), LocalDate.now().plusWeeks(2).atTime(22, 0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME), "Active")
+                        createReservationItem("table-1", LocalDate.now().plusWeeks(2).atTime(10, 0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME), LocalDate.now().plusWeeks(2).atTime(22, 0).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME), ReservationStatus.RESERVED)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build());
@@ -564,7 +565,7 @@ public class GetAvailableTablesHandlerTest {
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build())
                 .thenReturn(QueryResponse.builder().items(List.of(
-                        createReservationItem("table-2", "2026-01-05T10:00:00Z", "2026-01-05T22:00:00Z", "Active")
+                        createReservationItem("table-2", "2026-01-05T10:00:00Z", "2026-01-05T22:00:00Z", ReservationStatus.RESERVED)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of()).build());
 
@@ -594,7 +595,7 @@ public class GetAvailableTablesHandlerTest {
                         createTableItem("table-1", "loc-1", 4)
                 )).build())
                 .thenReturn(QueryResponse.builder().items(List.of(
-                        createReservationItem("table-1", "2026-01-05T10:00:00Z", "2026-01-05T22:00:00Z", "Active")
+                        createReservationItem("table-1", "2026-01-05T10:00:00Z", "2026-01-05T22:00:00Z", ReservationStatus.RESERVED)
                 )).build());
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
@@ -657,12 +658,12 @@ public class GetAvailableTablesHandlerTest {
         );
     }
 
-    private Map<String, AttributeValue> createReservationItem(String tableId, String startTime, String endTime, String status) {
+    private Map<String, AttributeValue> createReservationItem(String tableId, String startTime, String endTime, ReservationStatus status) {
         return Map.of(
                 "tableId", DynamoDbMapper.str(tableId),
                 "startTime", DynamoDbMapper.str(startTime),
                 "endTime", DynamoDbMapper.str(endTime),
-                "status", DynamoDbMapper.str(status)
+                "status", DynamoDbMapper.str(status.toString())
         );
     }
 }

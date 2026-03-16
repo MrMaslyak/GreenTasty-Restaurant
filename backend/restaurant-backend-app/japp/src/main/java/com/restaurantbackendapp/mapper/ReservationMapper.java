@@ -1,8 +1,12 @@
 package com.restaurantbackendapp.mapper;
 
 import com.restaurantbackendapp.model.Reservation;
+import com.restaurantbackendapp.model.ReservationStatus;
+import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -18,7 +22,9 @@ public class ReservationMapper {
         item.put("tableId", DynamoDbMapper.str(reservation.tableId));
         item.put("startTime", DynamoDbMapper.str(reservation.startTime));
         item.put("endTime", DynamoDbMapper.str(reservation.endTime));
-        item.put("status", DynamoDbMapper.str(reservation.status));
+        //WARNING: we persist only CANCELED/RESERVED in the database, other statuses will be ignored
+        ReservationStatus status = reservation.status == ReservationStatus.CANCELED ? ReservationStatus.CANCELED : ReservationStatus.RESERVED;
+        item.put("status", DynamoDbMapper.str(status.toString()));
         item.put("createdAt", DynamoDbMapper.str(reservation.createdAt));
         item.put("createdBy", DynamoDbMapper.str(reservation.createdBy));
         item.put("isAnonymous", DynamoDbMapper.bool(Boolean.TRUE.equals(reservation.isAnonymous)));
@@ -32,5 +38,42 @@ public class ReservationMapper {
 
         return item;
     }
-}
 
+    public static Reservation fromAttributeValue(Map<String, AttributeValue> item) {
+        String reservationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "reservationId");
+        String customerId = DynamoDbAttributeHelper.getStringOrEmpty(item, "customerId");
+        String locationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "locationId");
+        String tableId = DynamoDbAttributeHelper.getStringOrEmpty(item, "tableId");
+        String startTime = DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime");
+        String endTime = DynamoDbAttributeHelper.getStringOrEmpty(item, "endTime");
+        String statusStr = DynamoDbAttributeHelper.getStringOrEmpty(item, "status");
+        ReservationStatus status = ReservationStatus.valueOf(statusStr);
+        String createdAt = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdAt");
+        String createdBy = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdBy");
+        Boolean isAnonymous = DynamoDbAttributeHelper.getBooleanOrNull(item, "isAnonymous");
+
+        String waiterId = item.containsKey("waiterId") ? DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId") : null;
+        Integer guestsCount = item.containsKey("guestsCount") ? DynamoDbAttributeHelper.getIntegerOrNull(item, "guestsCount") : null;
+
+        if (status != ReservationStatus.CANCELED) {
+            var start = LocalDateTime.parse(startTime, DateTimeFormatter.ISO_DATE_TIME);
+            var end = LocalDateTime.parse(endTime, DateTimeFormatter.ISO_DATE_TIME);
+            status = deriveStatus(start, end);
+        }
+
+        return new Reservation(reservationId, customerId, waiterId, tableId,
+                locationId, guestsCount, startTime, endTime,
+                status, isAnonymous, createdBy, createdAt);
+    }
+
+    private static ReservationStatus deriveStatus(LocalDateTime startTime, LocalDateTime endTime) {
+        var now = LocalDateTime.now();
+        if (startTime.isBefore(now) && endTime.isAfter(now) || startTime.isEqual(now)) {
+            return ReservationStatus.IN_PROGRESS;
+        }
+        if (endTime.isBefore(now)) {
+            return ReservationStatus.FINISHED;
+        }
+        return ReservationStatus.RESERVED;
+    }
+}

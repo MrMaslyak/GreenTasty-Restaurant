@@ -11,6 +11,7 @@ import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
+import com.restaurantbackendapp.model.ReservationStatus;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.request.ReservationRequest;
 import com.restaurantbackendapp.model.response.CreateReservationResponse;
@@ -152,7 +153,7 @@ public class CreateReservationHandler implements RouteHandler {
                     parsedGuestsNumber,
                     req.date + "T" + req.timeFrom + ":00Z",
                     req.date + "T" + req.timeTo + ":00Z",
-                    "Reserved",
+                    ReservationStatus.RESERVED,
                     false,
                     "Customer",
                     DynamoDbMapper.now()
@@ -253,7 +254,7 @@ public class CreateReservationHandler implements RouteHandler {
                     .expressionAttributeValues(Map.of(
                             ":tid", DynamoDbMapper.str(tableId),
                             ":date", DynamoDbMapper.str(date),
-                            ":cancelled", DynamoDbMapper.str("Cancelled")
+                            ":cancelled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())
                     ))
                     .build();
 

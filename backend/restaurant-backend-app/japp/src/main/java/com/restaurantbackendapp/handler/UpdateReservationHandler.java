@@ -7,6 +7,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.mapper.ReservationMapper;
+import com.restaurantbackendapp.model.Reservation;
+import com.restaurantbackendapp.model.ReservationStatus;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.response.UpdateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
@@ -79,25 +82,21 @@ public class UpdateReservationHandler implements RouteHandler {
                         Map.of("message", "Unauthorized"), objectMapper, HEADERS);
             }
 
-            Map<String, AttributeValue> existing = fetchReservation(reservationId);
+            Reservation existing = fetchReservation(reservationId);
             if (existing == null) {
                 return createSimpleResponse(404,
                         Map.of("message", "Reservation not found"), objectMapper, HEADERS);
             }
 
-            String customerId = DynamoDbAttributeHelper.getStringOrEmpty(existing, "customerId");
-            String waiterId = DynamoDbAttributeHelper.getStringOrEmpty(existing, "waiterId");
-            String status = DynamoDbAttributeHelper.getStringOrEmpty(existing, "status");
-            
-
-            if (!hasAccess(callerId, customerId, waiterId)) {
+            if (!hasAccess(callerId, existing.customerId, existing.waiterId)) {
                 return createSimpleResponse(403,
                         Map.of("message", "Access denied"), objectMapper, HEADERS);
             }
 
-            if (!"Reserved".equals(status)) {
+            if (existing.status != ReservationStatus.RESERVED) {
+                var message = String.format("Only reservations with status %s can be modified", ReservationStatus.RESERVED);
                 return createSimpleResponse(400,
-                        Map.of("message", "Only reservations with status 'Reserved' can be modified"),
+                        Map.of("message", message),
                         objectMapper, HEADERS);
             }
 
@@ -109,14 +108,13 @@ public class UpdateReservationHandler implements RouteHandler {
                         objectMapper, HEADERS);
             }
 
-            String tableId = DynamoDbAttributeHelper.getStringOrEmpty(existing, "tableId");
-            if (hasConflict(reservationId, tableId, fields.date(), fields.timeFrom(), fields.timeTo())) {
+            if (hasConflict(reservationId, existing.tableId, fields.date(), fields.timeFrom(), fields.timeTo())) {
                 return createSimpleResponse(409,
                         Map.of("message", "This table is already booked for the selected time"),
                         objectMapper, HEADERS);
             }
 
-            RestaurantTable table = getTable(tableId);
+            RestaurantTable table = getTable(existing.tableId);
 
             if (table == null) {
                 return createSimpleResponse(404,
@@ -134,15 +132,15 @@ public class UpdateReservationHandler implements RouteHandler {
             persistUpdate(reservationId, fields);
 
             UpdateReservationResponse response = new UpdateReservationResponse(
-                    reservationId, locationAddress, customerId, waiterId, tableId, table.tableNumber,
+                    reservationId, locationAddress, existing.customerId, existing.waiterId, existing.tableId, table.tableNumber,
                     fields.date(), fields.timeFrom() + "-" + fields.timeTo(),
-                    Integer.parseInt(fields.guests), status
+                    Integer.parseInt(fields.guests), existing.status
             );
             return createSimpleResponse(200, response, objectMapper, HEADERS);
 
         } catch (IllegalArgumentException e) {
             return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HEADERS);
-        } catch (UnrecognizedPropertyException e){
+        } catch (UnrecognizedPropertyException e) {
             String unknownField = e.getPropertyName();
             String userMessage = String.format(
                     "Unknown field \"%s\" in the query. Allowed fields: %s.",
@@ -183,24 +181,24 @@ public class UpdateReservationHandler implements RouteHandler {
         return sub != null ? sub.toString() : null;
     }
 
-    private Map<String, AttributeValue> fetchReservation(String reservationId) {
+    private Reservation fetchReservation(String reservationId) {
         var result = dynamoDB.getItem(GetItemRequest.builder()
                 .tableName(TABLE_PREFIX + "-Reservations")
                 .key(Map.of("reservationId",
                         AttributeValue.builder().s(reservationId).build()))
                 .build());
-        return result.hasItem() ? result.item() : null;
+        return result.hasItem() ? ReservationMapper.fromAttributeValue(result.item()) : null;
     }
 
     private boolean hasAccess(String callerId, String customerId, String waiterId) {
         return callerId.equals(customerId) || callerId.equals(waiterId);
     }
 
-    private UpdateFields resolveFields(String body, Map<String, AttributeValue> existing) throws Exception {
-        String startTimeRaw = existing.containsKey("startTime") ? existing.get("startTime").s() : "";
-        String existingDate     = startTimeRaw.length() >= 10 ? startTimeRaw.substring(0, 10) : "";
+    private UpdateFields resolveFields(String body, Reservation existing) throws Exception {
+        String startTimeRaw = existing.startTime;
+        String existingDate = startTimeRaw.length() >= 10 ? startTimeRaw.substring(0, 10) : "";
         String existingTimeFrom = startTimeRaw.length() >= 16 ? startTimeRaw.substring(11, 16) : "";
-        String existingGuests   = DynamoDbAttributeHelper.getStringOrEmpty(existing, "guestsCount");
+        String existingGuests = existing.guestsCount.toString();
 
         JsonNode node = objectMapper.readTree(body);
 
@@ -289,25 +287,26 @@ public class UpdateReservationHandler implements RouteHandler {
                             " AND #s <> :cancelled")
                     .expressionAttributeNames(Map.of("#s", "status"))
                     .expressionAttributeValues(Map.of(
-                            ":tid",      AttributeValue.builder().s(tableId).build(),
-                            ":date",     AttributeValue.builder().s(date).build(),
-                            ":selfId",   AttributeValue.builder().s(currentReservationId).build(),
-                            ":cancelled",AttributeValue.builder().s("Cancelled").build()
+                            ":tid", AttributeValue.builder().s(tableId).build(),
+                            ":date", AttributeValue.builder().s(date).build(),
+                            ":selfId", AttributeValue.builder().s(currentReservationId).build(),
+                            ":cancelled", AttributeValue.builder().s(ReservationStatus.CANCELED.toString()).build()
                     ))
                     .build();
 
             List<Map<String, AttributeValue>> reservations = dynamoDB.scan(scanRequest).items();
             int reqFrom = parseMinutes(timeFrom);
-            int reqTo   = parseMinutes(timeTo);
+            int reqTo = parseMinutes(timeTo);
 
             for (var res : reservations) {
                 String st = DynamoDbAttributeHelper.getStringOrEmpty(res, "startTime");
                 String et = DynamoDbAttributeHelper.getStringOrEmpty(res, "endTime");
                 int existFrom = parseMinutes(st.length() >= 16 ? st.substring(11, 16) : "");
-                int existTo   = parseMinutes(et.length() >= 16 ? et.substring(11, 16) : "") + 15;
+                int existTo = parseMinutes(et.length() >= 16 ? et.substring(11, 16) : "") + 15;
                 if (reqFrom < existTo && reqTo > existFrom) return true;
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         return false;
     }
 
@@ -338,5 +337,6 @@ public class UpdateReservationHandler implements RouteHandler {
 
     // ── inner record ───────────────────────────────────────────────────────────
 
-    private record UpdateFields(String date, String timeFrom, String timeTo, String guests) {}
+    private record UpdateFields(String date, String timeFrom, String timeTo, String guests) {
+    }
 }

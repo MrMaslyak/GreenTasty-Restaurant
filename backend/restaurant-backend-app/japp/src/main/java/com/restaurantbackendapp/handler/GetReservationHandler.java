@@ -7,15 +7,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
-import com.restaurantbackendapp.model.response.FeedbackInformation;
-import com.restaurantbackendapp.model.response.OrderInformation;
+import com.restaurantbackendapp.mapper.FeedbackInformationMapper;
+import com.restaurantbackendapp.mapper.ReservationDetailResponseMapper;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
-import com.restaurantbackendapp.model.response.WaiterInformationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.util.JWTUtil;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.*;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
+import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import software.amazon.awssdk.services.sts.model.ExpiredTokenException;
 
 import javax.inject.Inject;
@@ -48,7 +49,7 @@ public class GetReservationHandler implements RouteHandler {
     @Inject
     public GetReservationHandler(ObjectMapper objectMapper,
                                  DynamoDbClient dynamoDB,
-                                 @TablePrefix String tablePrefix){
+                                 @TablePrefix String tablePrefix) {
         this.objectMapper = objectMapper;
         this.dynamoDB = dynamoDB;
         this.TABLE_PREFIX = tablePrefix;
@@ -81,17 +82,8 @@ public class GetReservationHandler implements RouteHandler {
 
             List<ReservationDetailResponse> reservations = new ArrayList<>();
 
-            for(var item : scanResponse.items()){
+            for (var item : scanResponse.items()) {
                 String reservationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "reservationId");
-                String status = DynamoDbAttributeHelper.getStringOrEmpty(item, "status");
-                String[] dateWithTime = DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime").split("T");
-                String date = dateWithTime[0];
-                String startTime = dateWithTime[1];
-                String[] endTimeWithDate = DynamoDbAttributeHelper.getStringOrEmpty(item, "endTime").split("T");
-                String endTime = endTimeWithDate[1];
-                String timeSlot = startTime + " - " + endTime;
-                Integer guestsNumber = DynamoDbAttributeHelper.getIntegerOrNull(item, "guestsCount");
-                String waiterId = DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId");
                 String tableId = DynamoDbAttributeHelper.getStringOrEmpty(item, "tableId");
 
                 ScanRequest scanOrderRequest = ScanRequest.builder()
@@ -131,34 +123,8 @@ public class GetReservationHandler implements RouteHandler {
                         .build();
 
                 ScanResponse scanFeedbackResponse = dynamoDB.scan(scanFeedbackRequest);
+                var feedbacks = scanFeedbackResponse.items().stream().map(FeedbackInformationMapper::feedbackFromAttributeValues).toList();
 
-                List<FeedbackInformation> feedbacks = new ArrayList<>();
-
-                for(var feedbackItem : scanFeedbackResponse.items()){
-                    String feedbackId = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "feedbackId");
-                    String comment = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "comment");
-                    String createdAt = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "createdAt");
-                    String firstName = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "firstName");
-                    String lastName = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "lastName");
-                    Boolean isAnonymous = DynamoDbAttributeHelper.getBooleanOrNull(feedbackItem, "isAnonymous");
-                    Boolean isModerated = DynamoDbAttributeHelper.getBooleanOrNull(feedbackItem, "isModerated");
-                    String locationId = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "locationId");
-                    Integer rating = DynamoDbAttributeHelper.getIntegerOrNull(feedbackItem, "rating");
-                    String type = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "type");
-
-                    feedbacks.add(new FeedbackInformation(
-                            feedbackId,
-                            comment,
-                            createdAt,
-                            firstName,
-                            isAnonymous,
-                            isModerated,
-                            lastName,
-                            locationId,
-                            rating,
-                            type
-                    ));
-                }
                 String locationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "locationId");
 
                 ScanRequest scanAddressRequest = ScanRequest.builder()
@@ -176,17 +142,11 @@ public class GetReservationHandler implements RouteHandler {
                     locationAddress = DynamoDbAttributeHelper.getStringOrEmpty(scanAddressResponse.items().get(0), "address");
                 }
 
-                reservations.add(new ReservationDetailResponse(
-                        reservationId,
-                        status,
+                reservations.add(ReservationDetailResponseMapper.fromAttributeValue(
+                        item,
                         locationAddress,
-                        locationId,
                         tableNumber,
-                        date,
-                        timeSlot,
-                        guestsNumber,
                         preOrder,
-                        waiterId,
                         feedbacks
                 ));
             }
@@ -195,7 +155,7 @@ public class GetReservationHandler implements RouteHandler {
             return createSimpleResponse(400, Map.of("message", "Missing token"), objectMapper, HEADERS);
         } catch (InvalidTokenException | ExpiredTokenException e) {
             return createSimpleResponse(401, Map.of("message", "Expired or invalid token"), objectMapper, HEADERS);
-        } catch (Exception e){
+        } catch (Exception e) {
             context.getLogger().log("ERROR: " + e.getClass() + " -> " + e.getMessage());
             return createSimpleResponse(400, Map.of("message", "Bad request"), objectMapper, HEADERS);
         }
