@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
@@ -84,17 +85,17 @@ public class CancelReservationHandlerTest {
     ) {
         return Map.ofEntries(
                 Map.entry("reservationId", AttributeValue.builder().s(reservationId).build()),
-                Map.entry("customerId",    AttributeValue.builder().s(customerId).build()),
-                Map.entry("waiterId",      AttributeValue.builder().s(waiterId).build()),
-                Map.entry("tableId",       AttributeValue.builder().s(tableId).build()),
-                Map.entry("locationId",    AttributeValue.builder().s(locationId).build()),
-                Map.entry("guestsCount",   AttributeValue.builder().n(guestsCount.toString()).build()),
-                Map.entry("startTime",     AttributeValue.builder().s(startTime).build()),
-                Map.entry("endTime",       AttributeValue.builder().s(endTime).build()),
-                Map.entry("status",        AttributeValue.builder().s(status.toString()).build()),
-                Map.entry("isAnonymous",   AttributeValue.builder().bool(isAnonymous).build()),
-                Map.entry("createdBy",     AttributeValue.builder().s(createdBy).build()),
-                Map.entry("createdAt",     AttributeValue.builder().s(createdAt).build())
+                Map.entry("customerId", AttributeValue.builder().s(customerId).build()),
+                Map.entry("waiterId", AttributeValue.builder().s(waiterId).build()),
+                Map.entry("tableId", AttributeValue.builder().s(tableId).build()),
+                Map.entry("locationId", AttributeValue.builder().s(locationId).build()),
+                Map.entry("guestsCount", AttributeValue.builder().n(guestsCount.toString()).build()),
+                Map.entry("startTime", AttributeValue.builder().s(startTime).build()),
+                Map.entry("endTime", AttributeValue.builder().s(endTime).build()),
+                Map.entry("status", AttributeValue.builder().s(status.toString()).build()),
+                Map.entry("isAnonymous", AttributeValue.builder().bool(isAnonymous).build()),
+                Map.entry("createdBy", AttributeValue.builder().s(createdBy).build()),
+                Map.entry("createdAt", AttributeValue.builder().s(createdAt).build())
         );
     }
 
@@ -256,10 +257,11 @@ public class CancelReservationHandlerTest {
     @Test
     void shouldReturn400WhenCancellingWithin30MinutesOfStartTime() {
         String token = buildJwtToken(CUSTOMER_EMAIL);
+        String startTimeWithin30Minutes = LocalDateTime.now().plusMinutes(20).toString();
 
         when(dynamoDB.scan(any(ScanRequest.class)))
                 .thenReturn(ScanResponse.builder()
-                        .items(List.of(createDefaultReservationItem(CUSTOMER_EMAIL, PAST_START_TIME)))
+                        .items(List.of(createDefaultReservationItem(CUSTOMER_EMAIL, startTimeWithin30Minutes)))
                         .build());
 
         APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));

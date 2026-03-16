@@ -3,9 +3,10 @@ package com.restaurantbackendapp.mapper;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.ReservationStatus;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
-import org.joda.time.DateTime;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -55,8 +56,8 @@ public class ReservationMapper {
         Integer guestsCount = item.containsKey("guestsCount") ? DynamoDbAttributeHelper.getIntegerOrNull(item, "guestsCount") : null;
 
         if (status != ReservationStatus.CANCELED) {
-            var start = DateTime.parse(startTime);
-            var end = DateTime.parse(endTime);
+            var start = LocalDateTime.parse(startTime, DateTimeFormatter.ISO_DATE_TIME);
+            var end = LocalDateTime.parse(endTime, DateTimeFormatter.ISO_DATE_TIME);
             status = deriveStatus(start, end);
         }
 
@@ -65,11 +66,12 @@ public class ReservationMapper {
                 status, isAnonymous, createdBy, createdAt);
     }
 
-    private static ReservationStatus deriveStatus(DateTime startTime, DateTime endTime) {
-        if (startTime.isBeforeNow() && endTime.isAfterNow() || startTime.isEqualNow()) {
+    private static ReservationStatus deriveStatus(LocalDateTime startTime, LocalDateTime endTime) {
+        var now = LocalDateTime.now();
+        if (startTime.isBefore(now) && endTime.isAfter(now) || startTime.isEqual(now)) {
             return ReservationStatus.IN_PROGRESS;
         }
-        if (endTime.isBeforeNow()) {
+        if (endTime.isBefore(now)) {
             return ReservationStatus.FINISHED;
         }
         return ReservationStatus.RESERVED;

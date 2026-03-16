@@ -13,13 +13,14 @@ import com.restaurantbackendapp.model.ReservationStatus;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.JWTUtil;
 import jakarta.inject.Inject;
-import org.joda.time.DateTime;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Map;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
@@ -91,10 +92,11 @@ public class CancelReservationHandler implements RouteHandler {
                 return createSimpleResponse(403, Map.of("message", "Access denied"), objectMapper, HEADERS);
             }
             if (reservation.status != ReservationStatus.RESERVED) {
-                var errorMsg = String.format("Only reservations with status %s can be cancelled", reservation.status.toString());
+                var errorMsg = String.format("Only reservations with status %s can be cancelled", ReservationStatus.RESERVED);
                 return createSimpleResponse(400, Map.of("message", errorMsg), objectMapper, HEADERS);
             }
-            if (DateTime.now().isAfter(DateTime.parse(reservation.startTime).minusMinutes(30))) {
+            LocalDateTime reservationStart = LocalDateTime.parse(reservation.startTime, DateTimeFormatter.ISO_DATE_TIME);
+            if (LocalDateTime.now().isAfter(reservationStart.minusMinutes(30))) {
                 return createSimpleResponse(400, Map.of("message", "Cancellation is not allowed less than 30 minutes before reservation time"), objectMapper, HEADERS);
             }
 
