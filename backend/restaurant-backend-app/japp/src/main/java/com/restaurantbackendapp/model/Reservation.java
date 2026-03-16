@@ -1,6 +1,8 @@
 package com.restaurantbackendapp.model;
 
 
+import com.restaurantbackendapp.model.enums.ReservationStatus;
+
 public class Reservation {
     public String reservationId;
     public String customerId;
@@ -10,14 +12,14 @@ public class Reservation {
     public Integer guestsCount;
     public String startTime;
     public String endTime;
-    public String status;
+    public ReservationStatus status;
     public Boolean isAnonymous;
     public String createdBy;
     public String createdAt;
 
     public Reservation(String reservationId, String customerId, String waiterId,
                        String tableId, String locationId, Integer guestsCount,
-                       String startTime, String endTime, String status,
+                       String startTime, String endTime, ReservationStatus status,
                        Boolean isAnonymous, String createdBy, String createdAt) {
         this.reservationId = reservationId;
         this.customerId = customerId;

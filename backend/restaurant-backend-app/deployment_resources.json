@@ -10,11 +10,25 @@
             "dynamodb:GetItem",
             "dynamodb:Query",
             "dynamodb:PutItem",
+            "dynamodb:UpdateItem",
             "dynamodb:Batch*",
             "dynamodb:DeleteItem",
+            "dynamodb:UpdateItem",
+            "dynamodb:Scan",
             "ssm:PutParameter",
             "ssm:GetParameter",
-            "kms:Decrypt"
+            "kms:Decrypt",
+            "cognito-idp:SignUp",
+            "cognito-idp:AdminAddUserToGroup",
+            "cognito-idp:AdminGetUser",
+            "cognito-idp:ListUsersInGroup",
+            "cognito-idp:AdminListGroupsForUser",
+            "cognito-idp:AdminUpdateUserAttributes",
+            "cognito-idp:AdminConfirmSignUp",
+            "cognito-idp:GlobalSignOut",
+            "cognito-idp:RevokeToken",
+            "cognito-idp:AdminUserGlobalSignOut",
+            "s3:GetObject"
           ],
           "Effect": "Allow",
           "Resource": "*"
@@ -34,11 +48,11 @@
     "resource_type": "iam_role",
     "tags": {}
   },
-
   "Users": {
     "resource_type": "dynamodb_table",
     "hash_key_name": "userId",
     "hash_key_type": "S",
+    "billing_mode": "PAY_PER_REQUEST",
     "read_capacity": 1,
     "write_capacity": 1,
     "global_indexes": [
@@ -50,20 +64,20 @@
     ],
     "tags": {}
   },
-
   "Locations": {
     "resource_type": "dynamodb_table",
     "hash_key_name": "locationId",
     "hash_key_type": "S",
+    "billing_mode": "PAY_PER_REQUEST",
     "read_capacity": 1,
     "write_capacity": 1,
     "tags": {}
   },
-
   "Tables": {
     "resource_type": "dynamodb_table",
     "hash_key_name": "tableId",
     "hash_key_type": "S",
+    "billing_mode": "PAY_PER_REQUEST",
     "read_capacity": 1,
     "write_capacity": 1,
     "global_indexes": [
@@ -71,6 +85,18 @@
         "name": "locationId-index",
         "index_key_name": "locationId",
         "index_key_type": "S"
+      },
+      {
+        "name": "tableNumber-index",
+        "index_key_name": "tableNumber",
+        "index_key_type": "N"
+      },
+      {
+        "name": "locationId-capacity-index",
+        "index_key_name": "locationId",
+        "index_key_type": "S",
+        "index_sort_key_name": "capacity",
+        "index_sort_key_type": "N"
       }
     ],
     "tags": {}
@@ -79,6 +105,7 @@
     "resource_type": "dynamodb_table",
     "hash_key_name": "reservationId",
     "hash_key_type": "S",
+    "billing_mode": "PAY_PER_REQUEST",
     "read_capacity": 1,
     "write_capacity": 1,
     "global_indexes": [
@@ -100,11 +127,11 @@
     ],
     "tags": {}
   },
-
   "Orders": {
     "resource_type": "dynamodb_table",
     "hash_key_name": "orderId",
     "hash_key_type": "S",
+    "billing_mode": "PAY_PER_REQUEST",
     "read_capacity": 1,
     "write_capacity": 1,
     "global_indexes": [
@@ -116,27 +143,31 @@
     ],
     "tags": {}
   },
-
-
   "MenuItems": {
     "resource_type": "dynamodb_table",
     "hash_key_name": "dishId",
     "hash_key_type": "S",
+    "billing_mode": "PAY_PER_REQUEST",
     "read_capacity": 1,
     "write_capacity": 1,
     "tags": {}
   },
-
   "Feedback": {
     "resource_type": "dynamodb_table",
     "hash_key_name": "feedbackId",
     "hash_key_type": "S",
+    "billing_mode": "PAY_PER_REQUEST",
     "read_capacity": 1,
     "write_capacity": 1,
     "global_indexes": [
       {
         "name": "reservationId-index",
         "index_key_name": "reservationId",
+        "index_key_type": "S"
+      },
+      {
+        "name": "locationId-index",
+        "index_key_name": "locationId",
         "index_key_type": "S"
       }
     ],
@@ -155,5 +186,325 @@
         "attribute_type": "S"
       }
     ]
+  },
+  "${tm5-user-pool}": {
+    "resource_type": "cognito_idp",
+    "password_policy": {
+      "minimum_length": 8,
+      "require_uppercase": true,
+      "require_symbols": true,
+      "require_lowercase": true,
+      "require_numbers": true
+    },
+    "username_attributes": [
+      "email"
+    ],
+    "user_pool_clients": [
+      {
+        "client_name": "restaurant-app",
+        "generate_secret": false,
+        "explicit_auth_flows": [
+          "ALLOW_ADMIN_USER_PASSWORD_AUTH",
+          "ALLOW_USER_SRP_AUTH",
+          "ALLOW_REFRESH_TOKEN_AUTH",
+          "ALLOW_USER_PASSWORD_AUTH"
+        ],
+        "access_token_validity": 1,
+        "id_token_validity": 1,
+        "refresh_token_validity": 30,
+        "token_validity_units": {
+          "access_token": "hours",
+          "id_token": "hours",
+          "refresh_token": "days"
+        }
+      }
+    ]
+  },
+  "restaurant-api": {
+    "resource_type": "api_gateway",
+    "deploy_stage": "dev",
+    "minimum_compression_size": 0,
+    "authorizers": {
+      "tm5-user-pool-authorizer": {
+        "type": "COGNITO_USER_POOLS",
+        "identity_source": "method.request.header.Authorization",
+        "user_pools": [
+          "${tm5-user-pool}"
+        ],
+        "ttl": 300
+      }
+    },
+    "resources": {
+      "/auth/sign-up": {
+        "enable_cors": true,
+        "POST": {
+          "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/auth/sign-in": {
+        "enable_cors": true,
+        "POST": {
+          "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/auth/refresh": {
+        "enable_cors": true,
+        "POST": {
+          "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/auth/sign-out": {
+        "enable_cors": true,
+        "POST": {
+          "authorization_type": "tm5-user-pool-authorizer",
+          "authorization_scopes": [],
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/dishes/popular": {
+        "enable_cors": true,
+        "GET": {
+          "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/locations/select-options": {
+        "enable_cors": true,
+        "GET": {
+          "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/locations": {
+        "enable_cors": true,
+        "GET": {
+          "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/locations/{id}/speciality-dishes": {
+        "enable_cors": true,
+        "GET": {
+          "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/locations/{id}/feedbacks": {
+        "enable_cors": true,
+        "GET": {
+          "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/bookings/tables": {
+        "enable_cors": true,
+        "GET": {
+          "authorization_type": "NONE",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+
+      "/bookings/client": {
+        "enable_cors": true,
+        "POST": {
+          "authorization_type": "tm5-user-pool-authorizer",
+          "authorization_scopes": [],
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/reservations": {
+        "enable_cors": true,
+        "GET": {
+          "authorization_type": "tm5-user-pool-authorizer",
+          "authorization_scopes": [],
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/reservations/{id}": {
+        "enable_cors": true,
+        "DELETE": {
+          "authorization_type": "tm5-user-pool-authorizer",
+          "authorization_scopes": [],
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        },
+        "PATCH": {
+          "authorization_type": "tm5-user-pool-authorizer",
+          "authorization_scopes": [],
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      }
+    },
+    "tags": {
+      "team": "5"
+    }
+  },
+  "team-5-swagger-bucket": {
+    "resource_type": "s3_bucket",
+    "location": "eu-north-1",
+    "public_access_block": {
+      "block_public_acls": false,
+      "ignore_public_acls": true,
+      "block_public_policy": false,
+      "restrict_public_buckets": true
+    },
+    "website_hosting": {
+      "enabled": true,
+      "index_document": "index.html",
+      "error_document": "index.html"
+    },
+    "policy": {
+      "Version": "2012-10-17",
+      "Id": "Team-5-S3Policy",
+      "Statement": [
+        {
+          "Sid": "IPAllow",
+          "Effect": "Allow",
+          "Principal": "*",
+          "Action": [
+            "s3:GetObject",
+            "s3:ListBucket",
+            "s3:PutObject",
+            "s3:DeleteObject"
+          ],
+          "Resource": [
+            "arn:aws:s3:::tm5-team-5-swagger-bucket-dev",
+            "arn:aws:s3:::tm5-team-5-swagger-bucket-dev/*"
+          ],
+          "Condition": {
+            "IpAddress": {
+              "aws:SourceIp": [
+                "85.223.209.18/32",
+                "195.56.119.209"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  },
+  "team-5-images-bucket": {
+    "resource_type": "s3_bucket",
+    "location": "eu-north-1",
+    "public_access_block": {
+      "block_public_acls": true,
+      "ignore_public_acls": true,
+      "block_public_policy": true,
+      "restrict_public_buckets": true
+    }
   }
 }

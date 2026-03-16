@@ -1,0 +1,403 @@
+package com.restaurantbackendapp.handler.Integration;
+
+import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.LambdaLogger;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
+import com.restaurantbackendapp.handler.UpdateReservationHandler;
+import com.restaurantbackendapp.model.enums.ReservationStatus;
+import io.github.cdimascio.dotenv.Dotenv;
+import org.junit.jupiter.api.*;
+import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+import software.amazon.awssdk.services.dynamodb.model.*;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
+import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+class UpdateReservationHandlerIntegrationTest {
+
+    private static String tablePrefix;
+    private static DynamoDbClient dynamoDB;
+    private static UpdateReservationHandler handler;
+    private static Context context;
+    private static ObjectMapper objectMapper;
+
+    private static final String TABLE_NAME = "Reservations";
+    private static final String CUSTOMER_EMAIL = "john@example.com";
+    private static final String WAITER_EMAIL = "waiter@example.com";
+    private static final String OTHER_EMAIL = "admin@example.com";
+    private static final String TABLE_ID = "tbl-001";
+    private static final String LOCATION_ID = "loc-001";
+    private static final String RESERVATION_ID = "integ-update-" + UUID.randomUUID();
+
+    private static final String FUTURE_START_TIME = "2099-01-01T12:00:00.000Z";
+    private static final String FUTURE_END_TIME = "2099-01-01T13:30:00.000Z";
+    private static final String PAST_START_TIME = "2000-01-01T12:00:00.000Z";
+    private static final String PAST_END_TIME = "2000-01-01T13:30:00.000Z";
+
+    // Valid 90-minute update body
+    private static final String VALID_UPDATE_BODY =
+            "{\"date\":\"2099-01-01\",\"timeFrom\":\"15:00\",\"timeTo\":\"16:30\",\"guestsNumber\":\"3\"}";
+
+    private static final Map<String, String> createdReservations = new HashMap<>();
+
+    @BeforeAll
+    static void setUp() {
+        try {
+            Dotenv dotenv = Dotenv.configure()
+                    .directory("../")
+                    .filename("test.env")
+                    .ignoreIfMissing()
+                    .load();
+
+            tablePrefix = getFromDotenvOrEnv(dotenv, "TABLE_PREFIX");
+
+            AwsCredentialsProvider credentialsProvider = AwsTestCredentialsProvider.create(dotenv);
+            Region region = getRegionFromEnvOrDefault(dotenv);
+
+            dynamoDB = DynamoDbClient.builder()
+                    .region(region)
+                    .credentialsProvider(credentialsProvider)
+                    .build();
+
+            objectMapper = new ObjectMapper();
+            handler = new UpdateReservationHandler(tablePrefix, objectMapper, dynamoDB);
+
+            context = mock(Context.class);
+            LambdaLogger logger = mock(LambdaLogger.class);
+            when(context.getLogger()).thenReturn(logger);
+
+            System.out.println("UpdateReservationHandlerIntegrationTest setUp completed");
+
+        } catch (Exception e) {
+            System.out.println("setUp FAILED: " + e.getClass().getName() + " - " + e.getMessage());
+            e.printStackTrace();fail("setUp FAILED: " + e.getMessage());
+        }
+    }
+
+    @AfterAll
+    static void tearDown() {
+        createdReservations.values().forEach(UpdateReservationHandlerIntegrationTest::deleteReservationFromDynamoDB);
+        dynamoDB.close();
+    }
+
+    // ===== HELPERS =====
+
+    private APIGatewayProxyRequestEvent buildRequest(String callerEmail, String body) {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+
+        APIGatewayProxyRequestEvent.ProxyRequestContext ctx =
+                new APIGatewayProxyRequestEvent.ProxyRequestContext();
+        ctx.setAuthorizer(Map.of("claims", Map.of("email", callerEmail)));
+        request.setRequestContext(ctx);
+
+        request.setBody(body);
+        return request;
+    }
+
+    private static String createReservation(String reservationId,
+                                            String customerEmail,
+                                            String waiterEmail,
+                                            String startTime,
+                                            String endTime,
+                                            ReservationStatus status) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("reservationId", AttributeValue.builder().s(reservationId).build());
+        item.put("customerId",    AttributeValue.builder().s(customerEmail).build());
+        item.put("waiterId",      AttributeValue.builder().s(waiterEmail).build());
+        item.put("tableId",       AttributeValue.builder().s(TABLE_ID).build());
+        item.put("locationId",    AttributeValue.builder().s(LOCATION_ID).build());
+        item.put("guestsCount",   AttributeValue.builder().n("2").build());
+        item.put("startTime",     AttributeValue.builder().s(startTime).build());
+        item.put("endTime",       AttributeValue.builder().s(endTime).build());
+        item.put("status",        AttributeValue.builder().s(status.toString()).build());
+        item.put("isAnonymous",   AttributeValue.builder().bool(false).build());
+        item.put("createdBy",     AttributeValue.builder().s(customerEmail).build());
+        item.put("createdAt",     AttributeValue.builder().s("2024-01-01T10:00:00.000Z").build());
+
+        dynamoDB.putItem(PutItemRequest.builder()
+                .tableName(tablePrefix + "-" + TABLE_NAME)
+                .item(item)
+                .build());
+
+        createdReservations.put(reservationId, reservationId);
+        return reservationId;
+    }
+
+    private static Map<String, AttributeValue> getReservationFromDynamoDB(String reservationId) {
+        ScanResponse response = dynamoDB.scan(ScanRequest.builder()
+                .tableName(tablePrefix + "-" + TABLE_NAME)
+                .filterExpression("reservationId = :id")
+                .expressionAttributeValues(Map.of(
+                        ":id", AttributeValue.builder().s(reservationId).build()
+                ))
+                .build());
+
+        return response.count() > 0 ? response.items().get(0) : null;
+    }
+
+    private static void deleteReservationFromDynamoDB(String reservationId) {
+        try {
+            dynamoDB.deleteItem(DeleteItemRequest.builder()
+                    .tableName(tablePrefix + "-" + TABLE_NAME)
+                    .key(Map.of("reservationId", AttributeValue.builder().s(reservationId).build()))
+                    .build());
+        } catch (Exception e) {
+            System.out.println("Could not delete reservation: " + reservationId);
+        }
+    }
+
+    // ===== SUCCESS =====
+
+    @Test
+    @Order(1)
+    void shouldUpdateReservationWhenCallerIsCustomer() {
+
+        createReservation(RESERVATION_ID, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, ReservationStatus.RESERVED);
+
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, VALID_UPDATE_BODY), context, Map.of("id", RESERVATION_ID)
+        );
+
+        System.out.println("Response: " + response.getBody());
+        assertEquals(200, response.getStatusCode());
+        assertNotNull(response.getBody());
+        assertTrue(response.getBody().contains(RESERVATION_ID));
+    }
+
+    @Test
+    @Order(2)
+    void shouldUpdateReservationWhenCallerIsWaiter() {
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(WAITER_EMAIL, VALID_UPDATE_BODY), context, Map.of("id", RESERVATION_ID)
+        );
+
+        System.out.println("Response: " + response.getBody());
+        assertEquals(200, response.getStatusCode());
+        assertNotNull(response.getBody());
+    }
+
+    @Test
+    @Order(3)
+    void shouldReturnAllFieldsInUpdatedResponse() throws Exception {
+
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, VALID_UPDATE_BODY), context, Map.of("id", RESERVATION_ID)
+        );
+
+        assertEquals(200, response.getStatusCode());
+        Map<?, ?> body = objectMapper.readValue(response.getBody(), Map.class);
+        assertEquals(RESERVATION_ID,  body.get("reservationId"));
+        assertEquals(CUSTOMER_EMAIL, body.get("customerId"));
+        assertEquals(WAITER_EMAIL,   body.get("waiterId"));
+        assertEquals(TABLE_ID,       body.get("tableId"));
+        assertNotNull(body.get("date"));
+        assertNotNull(body.get("time"));    // "15:00-16:30"
+        assertNotNull(body.get("guests"));
+        assertNotNull(body.get("status"));
+    }
+
+
+    @Test
+    @Order(4)
+    void shouldPersistUpdatedFieldsInDynamoDB() {
+
+        handler.handle(buildRequest(CUSTOMER_EMAIL, VALID_UPDATE_BODY), context, Map.of("id", RESERVATION_ID));
+
+        Map<String, AttributeValue> item = getReservationFromDynamoDB(RESERVATION_ID);
+        assertNotNull(item);
+        // guestsCount should be updated to 3
+        assertEquals("3", item.get("guestsCount").n());
+        // startTime and endTime should reflect the new date/time
+        assertTrue(item.get("startTime").s().contains("2099-01-01"));
+        assertTrue(item.get("startTime").s().contains("15:00"));
+        assertTrue(item.get("endTime").s().contains("16:30"));
+        // unchanged fields should remain
+        assertEquals(CUSTOMER_EMAIL, item.get("customerId").s());
+        assertEquals(WAITER_EMAIL,   item.get("waiterId").s());
+        assertEquals(TABLE_ID,       item.get("tableId").s());
+    }
+
+    @Test
+    @Order(5)
+    void shouldUpdateOnlyGuestsWhenPartialBodyProvided() {
+
+        String partialBody = "{\"guestsNumber\":\"4\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, partialBody), context, Map.of("id", RESERVATION_ID)
+        );
+
+        System.out.println("Response: " + response.getBody());
+        assertEquals(200, response.getStatusCode());
+
+        Map<String, AttributeValue> item = getReservationFromDynamoDB(RESERVATION_ID);
+        assertNotNull(item);
+        assertEquals("4", item.get("guestsCount").n());
+        // startTime and endTime should be unchanged (taken from existing reservation)
+        assertTrue(item.get("startTime").s().contains("2099-01-01"));
+    }
+
+    @Test
+    @Order(6)
+    void shouldHaveCorsHeadersInSuccessResponse() {
+
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, VALID_UPDATE_BODY), context, Map.of("id", RESERVATION_ID)
+        );
+
+        assertNotNull(response.getHeaders());
+        assertEquals("application/json", response.getHeaders().get("Content-Type"));
+        assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
+        assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Headers"));
+        assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Methods"));
+    }
+
+    // ===== NOT FOUND 404 =====
+
+    @Test
+    @Order(7)
+    void shouldReturn404WhenReservationDoesNotExist() {
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, VALID_UPDATE_BODY),
+                context,
+                Map.of("id", "non-existent-id-" + UUID.randomUUID())
+        );
+
+        System.out.println("Response: " + response.getBody());
+        assertEquals(404, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation not found"));
+    }
+
+    // ===== FORBIDDEN 403 =====
+
+    @Test
+    @Order(8)
+    void shouldReturn403WhenCallerIsNeitherCustomerNorWaiter() {
+        String reservationId = "integ-update-403-" + UUID.randomUUID();
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, ReservationStatus.RESERVED);
+
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(OTHER_EMAIL, VALID_UPDATE_BODY), context, Map.of("id", reservationId)
+        );
+
+        System.out.println("Response: " + response.getBody());
+        assertEquals(403, response.getStatusCode());
+        assertTrue(response.getBody().contains("Access denied"));
+
+        // Verify DynamoDB record is NOT updated
+        Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
+        assertNotNull(item);
+        assertEquals("2", item.get("guestsCount").n());
+    }
+
+    // ===== BAD REQUEST 400 =====
+
+    @Test
+    @Order(9)
+    void shouldReturn400WhenDurationIsNot90Minutes() {
+        String reservationId = "integ-update-400-duration-" + UUID.randomUUID();
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, ReservationStatus.RESERVED);
+
+        String invalidBody = "{\"date\":\"2099-06-15\",\"timeFrom\":\"10:00\",\"timeTo\":\"12:00\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, invalidBody), context, Map.of("id", reservationId)
+        );
+
+        System.out.println("Response: " + response.getBody());
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Reservation duration must be exactly 90 minutes"));
+
+        // Verify DynamoDB record is NOT updated
+        Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
+        assertNotNull(item);
+        assertEquals(FUTURE_START_TIME, item.get("startTime").s());
+    }
+
+    @Test
+    @Order(10)
+    void shouldReturn400WhenModificationIsWithin30MinutesOfStartTime() {
+        String reservationId = "integ-update-400-past-" + UUID.randomUUID();
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, PAST_START_TIME, PAST_END_TIME, ReservationStatus.RESERVED);
+
+        String body = "{\"date\":\"2000-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", reservationId)
+        );
+
+        System.out.println("Response: " + response.getBody());
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Modification is not allowed less than 30 minutes before reservation time"));
+    }
+
+    // ===== CONFLICT 409 =====
+
+    @Test
+    @Order(11)
+    void shouldReturn409WhenTableIsAlreadyBookedForSelectedTime() {
+        // Create the reservation to be updated
+        String reservationId = "integ-update-409-target-" + UUID.randomUUID();
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, ReservationStatus.RESERVED);
+
+        // Create a conflicting reservation on the same table at the new target time
+        String conflictingId = "integ-update-409-conflict-" + UUID.randomUUID();
+        createReservation(conflictingId, "other-customer@example.com", WAITER_EMAIL,
+                "2099-01-01T15:00:00.000Z", "2099-01-01T16:30:00.000Z", ReservationStatus.RESERVED);
+
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, VALID_UPDATE_BODY), context, Map.of("id", reservationId)
+        );
+
+        System.out.println("Response: " + response.getBody());
+        assertEquals(409, response.getStatusCode());
+        assertTrue(response.getBody().contains("This table is already booked for the selected time"));
+    }
+
+    // ===== UNAUTHORIZED 401 =====
+
+    @Test
+    @Order(12)
+    void shouldReturn401WhenAuthorizerClaimsAreMissing() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        APIGatewayProxyRequestEvent.ProxyRequestContext ctx =
+                new APIGatewayProxyRequestEvent.ProxyRequestContext();
+        ctx.setAuthorizer(Map.of()); // no claims
+        request.setRequestContext(ctx);
+        request.setBody(VALID_UPDATE_BODY);
+
+        APIGatewayProxyResponseEvent response = handler.handle(
+                request, context, Map.of("id", "any-id")
+        );
+
+        assertEquals(401, response.getStatusCode());
+        assertTrue(response.getBody().contains("Unauthorized"));
+    }
+
+    // ===== CORS on error =====
+
+    @Test
+    @Order(13)
+    void shouldHaveCorsHeadersInErrorResponse() {
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, VALID_UPDATE_BODY),
+                context,
+                Map.of("id", "non-existent-id-" + UUID.randomUUID())
+        );
+
+        assertNotNull(response.getHeaders());
+        assertEquals("application/json", response.getHeaders().get("Content-Type"));
+        assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
+    }
+}

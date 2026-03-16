@@ -1,0 +1,1598 @@
+{
+  "openapi": "3.0.1",
+  "info": {
+    "title": "Restaurant API",
+    "description": "Documentation for the Restaurant backend by Team Lambda Lions.\n\nThis API provides comprehensive endpoints for managing restaurant operations, including user authentication, table reservations, menu browsing, and customer feedback.\n\n### Key Features:\n* **Authentication:** Secure user registration, login, and token management.\n* **Locations & Menus:** Browse restaurant locations, view available tables, and explore speciality and popular dishes.\n* **Bookings & Reservations:** Book tables as a customer and manage active reservations.\n\n### Getting Started:\n1. Register a new user via `/auth/sign-up`.\n2. Sign in via `/auth/sign-in` to get your tokens.\n3. Click the **Authorize** button at the top right and paste your `idToken`.",
+    "version": "v1.1",
+    "contact": {
+      "name": "Team Lambda Lions"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://lmqizt3609.execute-api.eu-north-1.amazonaws.com/{basePath}",
+      "description": "Dev API Gateway",
+      "variables": {
+        "basePath": {
+          "default": "dev"
+        }
+      }
+    }
+  ],
+  "tags": [
+    {
+      "description": "",
+      "name": "Auth"
+    },
+    {
+      "description": "",
+      "name": "Dishes"
+    },
+    {
+      "description": "",
+      "name": "Locations"
+    },
+    {
+      "description": "",
+      "name": "Bookings"
+    },
+    {
+      "description": "",
+      "name": "Reservations"
+    }
+  ],
+  "paths": {
+    "/auth/sign-up": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Register a new user account",
+        "description": "Creates a new user account in the system. Validates input fields (firstName, lastName, email, and password), checks if the email is already registered, and creates the user in AWS Cognito. The user's role (CUSTOMER, WAITER, or ADMIN) is automatically determined by checking if their email exists in the StaffEmailList table.",
+        "operationId": "signup",
+        "requestBody": {
+          "description": "User parameters",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpRequest"
+              },
+              "examples": {
+                "Valid SignUpRequest": {
+                  "summary": "Valid SignUpRequest",
+                  "value": {
+                    "firstName": "John",
+                    "lastName": "Smith",
+                    "email": "jhon_smith@example.com",
+                    "password": "Y2kjqKHXs32.d"
+                  }
+                },
+                "Modified value": {
+                  "summary": "Modified value",
+                  "value": {
+                    "firstName": "John",
+                    "lastName": "Smith",
+                    "email": "plainaddress",
+                    "password": "123"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "User registered successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "User registered successfully"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Email cannot be blank"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Email address already exists",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Email address already exists"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-in": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Authenticate user and obtain tokens",
+        "description": "Authenticates a user with their email and password using AWS Cognito. On successful authentication, returns three tokens (idToken, accessToken, refreshToken) along with the user's full name and assigned role (CUSTOMER, WAITER, or ADMIN).",
+        "operationId": "login",
+        "requestBody": {
+          "description": "User parameters",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInRequest"
+              },
+              "examples": {
+                "Valid SignInRequest": {
+                  "summary": "Valid SignInRequest",
+                  "value": {
+                    "email": "jhon_smith@example.com",
+                    "password": "Y2kjqKHXs32.d"
+                  }
+                },
+                "Modified value": {
+                  "summary": "Modified value",
+                  "value": {
+                    "email": "jhon_smith@example.com",
+                    "password": "wrong_password123"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SignInResponse"
+                },
+                "example": {
+                  "idToken": "eyJhbGciOiJIUzI1NiJ9...",
+                  "accessToken": "eyJhbGciOiJIUzI1NiJ9...",
+                  "refreshToken": "eyJhbGciOiJIUzI1NiJ9...",
+                  "username": "John Smith",
+                  "role": "CUSTOMER"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Email cannot be blank"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "User not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "User not found"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "User not authorized (e.g. wrong password)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "User not authorized"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/refresh": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Refresh access and ID tokens",
+        "description": "Exchanges a valid refresh token for new access and ID tokens. Use this endpoint when your access token is about to expire.",
+        "operationId": "refreshToken",
+        "requestBody": {
+          "description": "Refresh token parameter",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshTokenRequest"
+              },
+              "examples": {
+                "Valid Refresh": {
+                  "summary": "Valid Refresh Token",
+                  "value": {
+                    "refreshToken": "eyJjdHkiOiJKV1QiLCJlbmMiOiJBMjU2R0NNIi..."
+                  }
+                },
+                "Modified value": {
+                  "summary": "Modified value",
+                  "value": {
+                    "refreshToken": ""
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful operation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshTokenResponse"
+                },
+                "example": {
+                  "accessToken": "eyJhbGciOiJIUzI1NiJ9...",
+                  "idToken": "eyJhbGciOiJIUzI1NiJ9..."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Refresh token is required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Refresh token is required"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Refresh token is expired or invalid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Refresh token is expired or invalid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-out": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sign out the authenticated user",
+        "description": "Invalidates all tokens for the authenticated user across all devices and sessions.",
+        "operationId": "signOut",
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully logged out",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Successfully logged out"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authorization header is required OR Invalid/expired token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Authorization header is required"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/dishes/popular": {
+      "get": {
+        "tags": [
+          "Dishes"
+        ],
+        "summary": "Retrieve the most popular dishes",
+        "description": "Returns up to 4 of the most popular dishes based on order count. Only dishes with an order count of 10 or higher are included.",
+        "operationId": "getPopularDishes",
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved popular dishes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dishes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DishResponse"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "dishes": [
+                    {
+                      "id": "dish-002",
+                      "name": "Grilled Salmon",
+                      "price": 25.5,
+                      "weight": 350,
+                      "imageUrl": "https://s3.amazonaws.com/your-bucket/salmon.png?X-Amz-Algorithm=..."
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/locations": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Retrieve all restaurant locations",
+        "description": "Returns a list of all restaurant locations with complete details including ID, address, description, total table capacity, average occupancy percentage, image URL, and overall rating.",
+        "operationId": "getLocations",
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved locations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LocationResponse"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/locations/select-options": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Retrieve location options for dropdown selection",
+        "description": "Returns a simplified list of all restaurant locations containing only essential fields: ID and address.",
+        "operationId": "getLocationOptions",
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved location options",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "locations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/LocationBriefResponse"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/locations/{id}/speciality-dishes": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Retrieve speciality dishes for a specific location",
+        "description": "Returns all dishes marked as specialities (isSpecial=true) for a given restaurant location.",
+        "operationId": "getSpecialityDishes",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the restaurant location",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "loc-001"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved speciality dishes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "dishes": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DishResponse"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Location not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Location not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/locations/{id}/feedbacks": {
+      "get": {
+        "tags": [
+          "Locations"
+        ],
+        "summary": "Retrieve paginated feedbacks for a location",
+        "description": "Returns a paginated list of customer feedbacks for a specific restaurant location, filtered by feedback type (CUISINE_EXPERIENCE or SERVICE_QUALITY).",
+        "operationId": "getFeedbacks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "ID of the restaurant location",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "loc-001"
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "description": "Type of feedback (CUISINE_EXPERIENCE or SERVICE_QUALITY)",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "Cuisine": {
+                "value": "CUISINE_EXPERIENCE"
+              },
+              "Service": {
+                "value": "SERVICE_QUALITY"
+              }
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Zero-based page index (0..N). Default is 0.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "The size of the page to be returned. Default is 4.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 4
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Sorting criteria in the format: property,direction (rate,desc|asc / date,desc|asc).",
+            "required": false,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved paginated feedbacks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageFeedbackListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid or missing feedback type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Missing or invalid 'type' query parameter."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings/tables": {
+      "get": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Search for available tables for reservation",
+        "description": "Returns a list of available tables matching the search criteria. Supports filtering by location, date, time, and number of guests. All query parameters are optional. When date and time are provided, the endpoint checks table availability and includes available time slots (15-minute intervals) for each table.",
+        "operationId": "getTables",
+        "parameters": [
+          {
+            "name": "locationId",
+            "in": "query",
+            "description": "Location ID",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "loc-001"
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "description": "Date in YYYY-MM-DD format",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-03-11"
+          },
+          {
+            "name": "time",
+            "in": "query",
+            "description": "Time in HH:mm format",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "12:00"
+          },
+          {
+            "name": "guests",
+            "in": "query",
+            "description": "Minimum number of guests the table should accommodate",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "example": 4
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved available tables",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tables": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TableResponse"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (e.g., invalid date/time format, outside working hours)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "examples": {
+                  "Invalid Time": {
+                    "value": {
+                      "message": "Time must be within a single day."
+                    }
+                  },
+                  "Outside Hours": {
+                    "value": {
+                      "message": "Start time must be after 10 and before 22."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Location not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Location with ID loc-0012 not found."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings/client": {
+      "post": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Create a table reservation",
+        "description": "Books a table for the authenticated customer. Extracts the customer ID from the Authorization token and validates all required reservation fields. The system checks for booking conflicts with existing reservations.",
+        "operationId": "bookTable",
+        "requestBody": {
+          "description": "Reservation request parameters",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservationRequest"
+              },
+              "example": {
+                "locationId": "loc-001",
+                "tableNumber": "1",
+                "date": "2026-03-11",
+                "guestsNumber": "4",
+                "timeFrom": "12:15",
+                "timeTo": "14:00"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Table booked successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateReservationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing required fields or invalid tableNumber",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "examples": {
+                  "Missing Fields": {
+                    "value": {
+                      "message": "Missing required fields"
+                    }
+                  },
+                  "Invalid Number": {
+                    "value": {
+                      "message": "tableNumber must be a valid number"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Table not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Table not found for locationId: loc-001 and tableNumber: 1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Table conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "This table is already booked for the selected time"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ]
+      }
+    },
+    "/reservations": {
+      "get": {
+        "tags": [
+          "Reservations"
+        ],
+        "summary": "Retrieve all reservations for the authenticated user",
+        "description": "Returns a list of all active and past reservations for the authenticated customer. Extracts the customer ID from the Authorization token.",
+        "operationId": "getReservations",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reservations": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReservationDetailResponse"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Missing token"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Expired or invalid token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Expired or invalid token"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ]
+      }
+    },
+    "/reservations/{id}": {
+      "patch": {
+        "tags": [
+          "Reservations"
+        ],
+        "summary": "Update an existing reservation (partial)",
+        "description": "Partially updates an existing reservation. The customer can only modify their own reservations. All fields in the request body are optional; only provided fields are updated.",
+        "operationId": "updateReservation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID of the reservation to update",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "Fields to update in the reservation. All fields are optional.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservationPatchRequest"
+              },
+              "examples": {
+                "Update all allowed fields": {
+                  "summary": "Update all allowed fields",
+                  "value": {
+                    "timeFrom": "12:00",
+                    "guestsNumber": "4"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Reservation updated successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateReservationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation error (e.g., invalid duration, too late to modify)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "examples": {
+                  "Invalid Duration": {
+                    "summary": "Invalid Duration",
+                    "value": {
+                      "message": "Reservation duration must be exactly 90 minutes"
+                    }
+                  },
+                  "Too Late": {
+                    "summary": "Too Late to Modify",
+                    "value": {
+                      "message": "Modification is not allowed less than 30 minutes before reservation time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Unauthorized"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Access denied"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Reservation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Reservation not found"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Table conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "This table is already booked for the selected time"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Reservations"
+        ],
+        "summary": "Cancel an existing reservation",
+        "description": "Cancels a reservation by changing its status to CANCELLED.",
+        "operationId": "deleteReservation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID of the reservation to cancel",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reservation cancelled successfully",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelledReservationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Too late to cancel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Cancellation is not allowed less than 30 minutes before reservation time"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Unauthorized"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Access denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Access denied"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Reservation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Reservation not found"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "MessageResponse": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "SignUpRequest": {
+        "type": "object",
+        "properties": {
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "firstName",
+          "lastName",
+          "email",
+          "password"
+        ]
+      },
+      "SignInRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "SignInResponse": {
+        "type": "object",
+        "properties": {
+          "idToken": {
+            "type": "string"
+          },
+          "accessToken": {
+            "type": "string"
+          },
+          "refreshToken": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "RefreshTokenRequest": {
+        "type": "object",
+        "properties": {
+          "refreshToken": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "refreshToken"
+        ]
+      },
+      "RefreshTokenResponse": {
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "idToken": {
+            "type": "string"
+          }
+        }
+      },
+      "DishResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique identifier of the dish"
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the dish"
+          },
+          "price": {
+            "type": "number",
+            "format": "double",
+            "description": "Price of the dish"
+          },
+          "weight": {
+            "type": "integer",
+            "description": "Weight of the dish in grams"
+          },
+          "imageUrl": {
+            "type": "string",
+            "description": "Presigned S3 URL for the dish image"
+          }
+        }
+      },
+      "LocationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "totalCapacity": {
+            "type": "integer"
+          },
+          "averageOccupancy": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          },
+          "imageUrl": {
+            "type": "string"
+          },
+          "rating": {
+            "type": "number",
+            "format": "double",
+            "nullable": true
+          }
+        }
+      },
+      "LocationBriefResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          }
+        }
+      },
+      "FeedbackByLocationResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "rate": {
+            "type": "integer"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "userAvatarUrl": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          }
+        }
+      },
+      "PageFeedbackListResponse": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackByLocationResponse"
+            }
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "last": {
+            "type": "boolean"
+          },
+          "sort": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SortObject"
+            }
+          },
+          "numberOfElements": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SortObject": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string"
+          },
+          "property": {
+            "type": "string"
+          },
+          "ascending": {
+            "type": "boolean"
+          },
+          "nullHandling": {
+            "type": "string"
+          },
+          "ignoreCase": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TableResponse": {
+        "type": "object",
+        "properties": {
+          "tableId": {
+            "type": "string"
+          },
+          "tableNumber": {
+            "type": "integer"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "locationAddress": {
+            "type": "string"
+          },
+          "locationImgUrl": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "integer"
+          },
+          "availableSlots": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReservationRequest": {
+        "type": "object",
+        "properties": {
+          "locationId": {
+            "type": "string"
+          },
+          "tableNumber": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "guestsNumber": {
+            "type": "string"
+          },
+          "timeFrom": {
+            "type": "string"
+          },
+          "timeTo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "locationId",
+          "tableNumber",
+          "date",
+          "timeFrom",
+          "timeTo"
+        ]
+      },
+      "CreateReservationResponse": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "waiterId": {
+            "type": "string",
+            "nullable": true
+          },
+          "tableId": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "guests": {
+            "type": "integer",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "ReservationPatchRequest": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "description": "New reservation date (optional)"
+          },
+          "timeFrom": {
+            "type": "string",
+            "description": "New start time (optional)"
+          },
+          "timeTo": {
+            "type": "string",
+            "description": "New end time (optional)"
+          },
+          "guestsNumber": {
+            "type": "string",
+            "description": "New number of guests (optional)"
+          }
+        }
+      },
+      "UpdateReservationResponse": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string"
+          },
+          "locationAddress": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "waiterId": {
+            "type": "string"
+          },
+          "tableId": {
+            "type": "string"
+          },
+          "tableNumber": {
+            "type": "integer"
+          },
+          "date": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "guests": {
+            "type": "integer",
+            "description": "Number of guests"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      },
+      "FeedbackInformation": {
+        "type": "object",
+        "properties": {
+          "feedbackId": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "isAnonymous": {
+            "type": "boolean"
+          },
+          "isModerated": {
+            "type": "boolean"
+          },
+          "lastName": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "rating": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      },
+      "ReservationDetailResponse": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "locationAddress": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "tableNumber": {
+            "type": "integer"
+          },
+          "date": {
+            "type": "string"
+          },
+          "timeSlot": {
+            "type": "string"
+          },
+          "guestsNumber": {
+            "type": "integer"
+          },
+          "preOrder": {
+            "type": "integer"
+          },
+          "waiter": {
+            "type": "string"
+          },
+          "feedbacks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FeedbackInformation"
+            }
+          }
+        }
+      },
+      "CancelledReservationResponse": {
+        "type": "object",
+        "properties": {
+          "reservationId": {
+            "type": "string"
+          },
+          "customerId": {
+            "type": "string"
+          },
+          "waiterId": {
+            "type": "string"
+          },
+          "tableId": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "guestsCount": {
+            "type": "integer"
+          },
+          "startTime": {
+            "type": "string"
+          },
+          "endTime": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "isAnonymous": {
+            "type": "boolean"
+          },
+          "createdBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "tm5-user-pool-authorizer": {
+        "type": "apiKey",
+        "name": "Authorization",
+        "in": "header",
+        "description": "Paste your **Token**, obtained after a successful login.\n\n**Note:** Paste only the token itself, do not include the `Bearer ` prefix.",
+        "x-amazon-apigateway-authtype": "cognito_user_pools"
+      }
+    }
+  }
+}
