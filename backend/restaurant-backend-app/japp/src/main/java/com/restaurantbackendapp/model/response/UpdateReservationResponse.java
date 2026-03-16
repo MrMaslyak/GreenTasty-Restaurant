@@ -1,5 +1,7 @@
 package com.restaurantbackendapp.model.response;
 
+import com.restaurantbackendapp.model.ReservationStatus;
+
 public record UpdateReservationResponse(
         String reservationId,
         String locationAddress,
@@ -10,6 +12,6 @@ public record UpdateReservationResponse(
         String date,
         String time,
         Integer guests,
-        String status
+        ReservationStatus status
 ) {
 }

@@ -1,10 +1,12 @@
 package com.restaurantbackendapp.model.response;
 
-import java.util.*;
+import com.restaurantbackendapp.model.ReservationStatus;
+
+import java.util.List;
 
 public record ReservationDetailResponse(
         String reservationId,
-        String status,
+        ReservationStatus status,
         String locationAddress,
         String locationId,
         Integer tableNumber,

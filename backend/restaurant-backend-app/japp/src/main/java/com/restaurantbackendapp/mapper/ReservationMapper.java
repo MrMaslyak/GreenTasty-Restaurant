@@ -18,7 +18,7 @@ public class ReservationMapper {
         item.put("tableId", DynamoDbMapper.str(reservation.tableId));
         item.put("startTime", DynamoDbMapper.str(reservation.startTime));
         item.put("endTime", DynamoDbMapper.str(reservation.endTime));
-        item.put("status", DynamoDbMapper.str(reservation.status));
+        item.put("status", DynamoDbMapper.str(reservation.status.toString()));
         item.put("createdAt", DynamoDbMapper.str(reservation.createdAt));
         item.put("createdBy", DynamoDbMapper.str(reservation.createdBy));
         item.put("isAnonymous", DynamoDbMapper.bool(Boolean.TRUE.equals(reservation.isAnonymous)));

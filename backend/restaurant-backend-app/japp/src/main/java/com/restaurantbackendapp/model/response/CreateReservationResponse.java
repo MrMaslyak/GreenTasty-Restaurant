@@ -1,5 +1,7 @@
 package com.restaurantbackendapp.model.response;
 
+import com.restaurantbackendapp.model.ReservationStatus;
+
 public record CreateReservationResponse(
         String reservationId,
         String customerId,
@@ -8,6 +10,6 @@ public record CreateReservationResponse(
         String date,
         String time,
         Integer guests,
-        String status
+        ReservationStatus status
 ) {
 }

@@ -6,6 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.mapper.LocationResponseMapper;
+import com.restaurantbackendapp.model.ReservationStatus;
 import com.restaurantbackendapp.model.parser.TableAvailabilityQueryParser;
 import com.restaurantbackendapp.model.query.TableAvailabilityQuery;
 import com.restaurantbackendapp.model.response.LocationResponse;
@@ -272,7 +273,7 @@ public class GetAvailableTablesHandler implements RouteHandler {
                     .expressionAttributeValues(Map.of(
                             ":tid", AttributeValue.builder().s(tableId).build(),
                             ":date", AttributeValue.builder().s(date).build(),
-                            ":cancelled", AttributeValue.builder().s("Cancelled").build()
+                            ":cancelled", AttributeValue.builder().s(ReservationStatus.CANCELED.toString()).build()
                     ))
                     .build();
 

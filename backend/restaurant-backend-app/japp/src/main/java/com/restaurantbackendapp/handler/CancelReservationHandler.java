@@ -8,13 +8,17 @@ import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.Reservation;
+import com.restaurantbackendapp.model.ReservationStatus;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.util.JWTUtil;
 import jakarta.inject.Inject;
 import org.joda.time.DateTime;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.*;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
+import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
+import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
 import java.util.Map;
 
@@ -86,7 +90,8 @@ public class CancelReservationHandler implements RouteHandler {
                 Integer guestsCount = DynamoDbAttributeHelper.getIntegerOrNull(item, "guestsCount");
                 String startTime = DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime");
                 String endTime = DynamoDbAttributeHelper.getStringOrEmpty(item, "endTime");
-                String status = DynamoDbAttributeHelper.getStringOrEmpty(item, "status");
+                String statusStr = DynamoDbAttributeHelper.getStringOrEmpty(item, "status");
+                ReservationStatus status = ReservationStatus.valueOf(statusStr);
                 Boolean isAnonymous = DynamoDbAttributeHelper.getBooleanOrNull(item, "isAnonymous");
                 String createdBy = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdBy");
                 String createdAt = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdAt");
@@ -96,8 +101,9 @@ public class CancelReservationHandler implements RouteHandler {
             if (!callerEmail.equals(reservation.customerId) && !callerEmail.equals(reservation.waiterId)) {
                 return createSimpleResponse(403, Map.of("message", "Access denied"), objectMapper, HEADERS);
             }
-            if (!reservation.status.equals("Reserved")) {
-                return createSimpleResponse(400, Map.of("message", "Only reservations with status 'Reserved' can be cancelled"), objectMapper, HEADERS);
+            if (reservation.status != ReservationStatus.RESERVED) {
+                var errorMsg = String.format("Only reservations with status %s can be cancelled", reservation.status.toString());
+                return createSimpleResponse(400, Map.of("message", errorMsg), objectMapper, HEADERS);
             }
             if (DateTime.now().isAfter(DateTime.parse(reservation.startTime).minusMinutes(30))) {
                 return createSimpleResponse(400, Map.of("message", "Cancellation is not allowed less than 30 minutes before reservation time"), objectMapper, HEADERS);
@@ -114,7 +120,7 @@ public class CancelReservationHandler implements RouteHandler {
                     .key(key)
                     .updateExpression("SET #s = :status")
                     .expressionAttributeNames(Map.of("#s", "status"))
-                    .expressionAttributeValues(Map.of(":status", DynamoDbMapper.str("Cancelled")))
+                    .expressionAttributeValues(Map.of(":status", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())))
                     .build();
 
             dynamoDB.updateItem(updateItemRequest);
@@ -128,7 +134,7 @@ public class CancelReservationHandler implements RouteHandler {
                     reservation.guestsCount,
                     reservation.startTime,
                     reservation.endTime,
-                    "Cancelled",
+                    ReservationStatus.CANCELED,
                     reservation.isAnonymous,
                     reservation.createdBy,
                     reservation.createdAt

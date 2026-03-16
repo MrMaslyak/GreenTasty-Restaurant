@@ -7,6 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
+import com.restaurantbackendapp.model.ReservationStatus;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.response.OrderInformation;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
@@ -83,7 +84,8 @@ public class GetReservationHandler implements RouteHandler {
 
             for(var item : scanResponse.items()){
                 String reservationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "reservationId");
-                String status = DynamoDbAttributeHelper.getStringOrEmpty(item, "status");
+                String statusStr = DynamoDbAttributeHelper.getStringOrEmpty(item, "status");
+                ReservationStatus status = ReservationStatus.valueOf(statusStr);
                 String[] dateWithTime = DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime").split("T");
                 String date = dateWithTime[0];
                 String startTime = dateWithTime[1];
