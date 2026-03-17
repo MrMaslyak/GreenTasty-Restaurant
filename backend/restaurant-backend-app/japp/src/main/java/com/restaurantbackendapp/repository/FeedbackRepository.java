@@ -5,7 +5,6 @@ import com.restaurantbackendapp.mapper.FeedbackInformationMapper;
 import com.restaurantbackendapp.mapper.FeedbackResponseMapper;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
-import com.restaurantbackendapp.util.S3Service;
 import javax.inject.Inject;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -20,13 +19,11 @@ import java.util.Map;
 public class FeedbackRepository {
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
-    private final S3Service s3Service;
 
     @Inject
-    public FeedbackRepository(DynamoDbClient dynamoDB, @TablePrefix String tablePrefix, S3Service s3Service) {
+    public FeedbackRepository(DynamoDbClient dynamoDB, @TablePrefix String tablePrefix) {
         this.dynamoDB = dynamoDB;
         this.TABLE_PREFIX = tablePrefix;
-        this.s3Service = s3Service;
     }
 
     /**
@@ -53,7 +50,7 @@ public class FeedbackRepository {
         List<FeedbackByLocationResponse> result = new ArrayList<>();
 
         for (var item : dynamoDB.queryPaginator(queryRequest).items()) {
-            result.add(FeedbackResponseMapper.fromDynamoItem(item, s3Service));
+            result.add(FeedbackResponseMapper.fromDynamoItem(item));
         }
 
         return result;

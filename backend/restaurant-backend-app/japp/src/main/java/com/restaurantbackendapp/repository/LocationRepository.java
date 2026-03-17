@@ -7,7 +7,6 @@ import com.restaurantbackendapp.mapper.LocationResponseMapper;
 import com.restaurantbackendapp.model.response.LocationBriefResponse;
 import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
-import com.restaurantbackendapp.util.S3Service;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
@@ -22,14 +21,12 @@ import java.util.Map;
 public class LocationRepository {
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
-    private final S3Service s3Service;
     private final String LOCATIONS_TABLE_NAME;
 
     @Inject
-    public LocationRepository(DynamoDbClient dynamoDB, @TablePrefix String tablePrefix, S3Service s3Service) {
+    public LocationRepository(DynamoDbClient dynamoDB, @TablePrefix String tablePrefix) {
         this.dynamoDB = dynamoDB;
         this.TABLE_PREFIX = tablePrefix;
-        this.s3Service = s3Service;
         this.LOCATIONS_TABLE_NAME = TABLE_PREFIX + "-Locations";
     }
 
@@ -46,7 +43,7 @@ public class LocationRepository {
 
         List<LocationResponse> locations = new ArrayList<>();
         for (var item : scanResponse.items()) {
-            locations.add(LocationResponseMapper.fromAttributeValue(item, s3Service));
+            locations.add(LocationResponseMapper.fromAttributeValue(item));
         }
         return locations;
     }
@@ -108,7 +105,7 @@ public class LocationRepository {
                         .build()
         );
         if (result.hasItem()) {
-            return LocationResponseMapper.fromAttributeValue(result.item(), s3Service);
+            return LocationResponseMapper.fromAttributeValue(result.item());
         }
         return null;
     }

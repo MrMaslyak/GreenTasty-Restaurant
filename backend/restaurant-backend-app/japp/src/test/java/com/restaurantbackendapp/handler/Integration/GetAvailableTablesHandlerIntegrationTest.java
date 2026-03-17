@@ -37,7 +37,6 @@ class GetAvailableTablesHandlerIntegrationTest {
 
     private static String tablePrefix;
     private static DynamoDbClient dynamoDB;
-    private static S3Presigner s3Presigner;
     private static GetAvailableTablesHandler handler;
     private static Context context;
     private static ObjectMapper objectMapper;
@@ -67,11 +66,6 @@ class GetAvailableTablesHandlerIntegrationTest {
             Region region = getRegionFromEnvOrDefault(dotenv);
 
             dynamoDB = DynamoDbClient.builder()
-                    .region(region)
-                    .credentialsProvider(credentialsProvider)
-                    .build();
-
-            s3Presigner = S3Presigner.builder()
                     .region(region)
                     .credentialsProvider(credentialsProvider)
                     .build();
