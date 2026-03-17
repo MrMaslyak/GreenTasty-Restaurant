@@ -501,10 +501,39 @@
     "resource_type": "s3_bucket",
     "location": "eu-north-1",
     "public_access_block": {
-      "block_public_acls": true,
-      "ignore_public_acls": true,
-      "block_public_policy": true,
-      "restrict_public_buckets": true
+      "block_public_acls": false,
+      "ignore_public_acls": false,
+      "block_public_policy": false,
+      "restrict_public_buckets": false
+    },
+    "policy": {
+      "Version": "2012-10-17",
+      "Id": "Team-5-S3Policy",
+      "Statement": [
+        {
+          "Sid": "IPAllow",
+          "Effect": "Allow",
+          "Principal": "*",
+          "Action": [
+            "s3:GetObject",
+            "s3:ListBucket",
+            "s3:PutObject",
+            "s3:DeleteObject"
+          ],
+          "Resource": [
+            "arn:aws:s3:::tm5-team-5-images-bucket-dev",
+            "arn:aws:s3:::tm5-team-5-images-bucket-dev/*"
+          ],
+          "Condition": {
+            "IpAddress": {
+              "aws:SourceIp": [
+                "85.223.209.18/32",
+                "195.56.119.209"
+              ]
+            }
+          }
+        }
+      ]
     }
   }
 }

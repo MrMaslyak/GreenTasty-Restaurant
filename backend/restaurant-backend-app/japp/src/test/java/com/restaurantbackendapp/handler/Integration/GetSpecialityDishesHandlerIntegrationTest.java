@@ -9,7 +9,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.dishes.GetSpecialityDishesHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.model.response.DishResponse;
-import com.restaurantbackendapp.util.S3Service;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -19,7 +18,6 @@ import software.amazon.awssdk.services.dynamodb.model.*;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -37,7 +35,6 @@ class GetSpecialityDishesHandlerIntegrationTest {
     private static GetSpecialityDishesHandler handler;
     private static Context context;
     private static ObjectMapper objectMapper;
-    private static S3Service s3Service;
 
     // Test location and dish IDs
     private static final String TEST_PREFIX = "loc-speciality-test";
@@ -71,13 +68,7 @@ class GetSpecialityDishesHandlerIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            s3Service = new S3Service(
-                    S3Presigner.builder()
-                            .region(region)
-                            .credentialsProvider(credentialsProvider)
-                            .build(),
-                    dotenv.get("S3_BUCKET_IMAGE_NAME", "tm5-team-5-images-bucket-dev"));
-            handler = new GetSpecialityDishesHandler(tablePrefix, objectMapper, dynamoDB, s3Service);
+            handler = new GetSpecialityDishesHandler(tablePrefix, objectMapper, dynamoDB);
 
             // Mock Lambda Context and Logger
             context = mock(Context.class);

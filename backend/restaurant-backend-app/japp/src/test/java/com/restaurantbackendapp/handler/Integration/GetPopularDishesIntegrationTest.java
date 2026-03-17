@@ -9,7 +9,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.dishes.GetPopularDishesHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.model.response.DishResponse;
-import com.restaurantbackendapp.util.S3Service;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -36,7 +35,6 @@ class GetPopularDishesIntegrationTest {
     private static GetPopularDishesHandler handler;
     private static Context context;
     private static ObjectMapper objectMapper;
-    private static S3Service s3Service;
     
     private String dishAbove1, dishAbove2, dishAbove3, dishAbove4, dishAbove5;
     private String dishBelow1;
@@ -64,14 +62,7 @@ class GetPopularDishesIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            s3Service = new S3Service(
-                    S3Presigner.builder()
-                            .region(region)
-                            .credentialsProvider(credentialsProvider)
-                            .build(),
-                    dotenv.get("S3_BUCKET_IMAGE_NAME", "tm5-team-5-images-bucket-dev"));
-
-            handler = new GetPopularDishesHandler(objectMapper, dynamoDB, tablePrefix, s3Service);
+            handler = new GetPopularDishesHandler(objectMapper, dynamoDB, tablePrefix);
 
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);

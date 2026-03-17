@@ -8,7 +8,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.dishes.GetSpecialityDishesHandler;
 import com.restaurantbackendapp.model.response.DishResponse;
-import com.restaurantbackendapp.util.S3Service;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -40,9 +39,6 @@ public class GetSpecialityDishesHandlerTest {
     @Mock
     private LambdaLogger logger;
 
-    @Mock
-    private S3Service s3Service;
-
     private GetSpecialityDishesHandler handler;
     private ObjectMapper objectMapper;
 
@@ -51,7 +47,7 @@ public class GetSpecialityDishesHandlerTest {
         // Context logger is stubbed but only needed in error cases, use lenient to avoid unnecessary stubbing
         lenient().when(context.getLogger()).thenReturn(logger);
         objectMapper = new ObjectMapper();
-        handler = new GetSpecialityDishesHandler(TABLE_PREFIX, objectMapper, dynamoDB, s3Service);
+        handler = new GetSpecialityDishesHandler(TABLE_PREFIX, objectMapper, dynamoDB);
     }
 
     // ===== HELPER METHODS =====
@@ -109,7 +105,6 @@ public class GetSpecialityDishesHandlerTest {
     @DisplayName("Should return 200 with speciality dishes when location exists and has specialities")
     void shouldReturn200WithSpecialityDishesWhenLocationExists() throws Exception {
         // Arrange - mock location existence and speciality dishes
-        when(s3Service.generateSignedUrl(any())).thenReturn("http://mocked-url/image.jpg");
         when(dynamoDB.getItem(any(GetItemRequest.class)))
                 .thenReturn(GetItemResponse.builder().item(locationItem(TEST_LOCATION_ID)).build());
 
@@ -163,7 +158,6 @@ public class GetSpecialityDishesHandlerTest {
     @DisplayName("Should correctly map speciality dish attributes")
     void shouldCorrectlyMapDishAttributes() throws Exception {
         // Arrange
-        when(s3Service.generateSignedUrl(any())).thenReturn("http://mocked-url/image.jpg");
         when(dynamoDB.getItem(any(GetItemRequest.class)))
                 .thenReturn(GetItemResponse.builder().item(locationItem(TEST_LOCATION_ID)).build());
 
@@ -187,30 +181,6 @@ public class GetSpecialityDishesHandlerTest {
         assertNotNull(dish.imageUrl());
 
         System.out.println("Test passed: All attributes mapped correctly");
-    }
-
-    @Test
-    @DisplayName("Should use S3 service to generate signed URLs")
-    void shouldUseS3ServiceForSignedUrls() throws Exception {
-        // Arrange
-        when(s3Service.generateSignedUrl(any())).thenReturn("http://mocked-url/image.jpg");
-        when(dynamoDB.getItem(any(GetItemRequest.class)))
-                .thenReturn(GetItemResponse.builder().item(locationItem(TEST_LOCATION_ID)).build());
-
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenReturn(ScanResponse.builder().items(List.of(
-                        specialityDishItem("dish-sp-1", "Special Sushi", "28.0", "350", "dishes/sushi.jpg")
-                )).build());
-
-        // Act
-        APIGatewayProxyResponseEvent response = handleRequest(TEST_LOCATION_ID);
-
-        // Assert
-        verify(s3Service, times(1)).generateSignedUrl("dishes/sushi.jpg");
-        DishResponse[] dishes = parseDishesResponse(response.getBody());
-        assertEquals("http://mocked-url/image.jpg", dishes[0].imageUrl());
-
-        System.out.println("Test passed: S3 service used for signed URLs");
     }
 
     // ===== ERROR CASES =====

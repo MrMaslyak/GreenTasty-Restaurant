@@ -8,7 +8,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
-import com.restaurantbackendapp.util.S3Service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,9 +42,6 @@ public class GetLocationFeedbacksHandlerTest {
     @Mock
     private QueryIterable queryIterable;
 
-    @Mock
-    private S3Service s3Service;
-
     private ObjectMapper objectMapper;
     private GetLocationFeedbacksHandler handler;
     private final String TEST_TABLE_PREFIX = "test-prefix";
@@ -54,10 +50,9 @@ public class GetLocationFeedbacksHandlerTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        handler = new GetLocationFeedbacksHandler(TEST_TABLE_PREFIX, objectMapper, dynamoDbClient, s3Service);
+        handler = new GetLocationFeedbacksHandler(TEST_TABLE_PREFIX, objectMapper, dynamoDbClient);
         lenient().when(context.getLogger()).thenReturn(lambdaLogger);
     }
-
     // ========== SUCCESS CASE TESTS ==========
 
     @Test
