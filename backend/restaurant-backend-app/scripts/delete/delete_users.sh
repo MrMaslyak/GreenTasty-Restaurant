@@ -11,9 +11,12 @@ fi
 # Configuration
 REGION="eu-north-1"
 POOL_NAME="tm5-user-pool"
-TABLE_NAME="dev-Users"
+DEV_TABLE_NAME="dev-Users"
+TEST_TABLE_NAME="test-Users"
 
-echo "Deleting users from DynamoDB and Cognito..."
+echo "=========================================="
+echo "🧨 WIPE ALL USERS INITIATED"
+echo "=========================================="
 
 # 1. Fetch User Pool ID dynamically
 POOL_ID=$(aws cognito-idp list-user-pools \
@@ -28,76 +31,79 @@ if [ -z "$POOL_ID" ] || [ "$POOL_ID" == "None" ]; then
 fi
 
 echo "  Found User Pool: $POOL_ID"
+echo ""
 
-# 2. Function to delete user from DynamoDB
-delete_from_dynamodb() {
-    local EMAIL=$1
+# 2. Wipe Cognito Users
+echo "--- Wiping Cognito Users ---"
+# Get all usernames (UUIDs) from Cognito
+COGNITO_USERNAMES=$(aws cognito-idp list-users \
+    --user-pool-id "$POOL_ID" \
+    --region "$REGION" \
+    --query "Users[*].Username" \
+    --output text)
 
-    aws dynamodb delete-item \
-        --table-name "$TABLE_NAME" \
-        --key "{\"userId\": {\"S\": \"$EMAIL\"}}" \
-        --region "$REGION" > /dev/null 2>&1
-
-    if [ $? -eq 0 ]; then
-        echo "     ✓ Removed from DynamoDB"
-    else
-        echo "     ! Failed to remove from DynamoDB (may not exist)"
-    fi
-}
-
-# 3. Function to delete user from Cognito by email
-delete_from_cognito() {
-    local EMAIL=$1
-
-    # Find the Cognito username (UUID) by email
-    COGNITO_USERNAME=$(aws cognito-idp list-users \
-        --user-pool-id "$POOL_ID" \
-        --filter "email = \"$EMAIL\"" \
-        --region "$REGION" \
-        --query "Users[0].Username" \
-        --output text 2>/dev/null)
-
-    if [ -z "$COGNITO_USERNAME" ] || [ "$COGNITO_USERNAME" == "None" ]; then
-        echo "     ! User not found in Cognito (may already be deleted)"
-        return
-    fi
-
-    aws cognito-idp admin-delete-user \
-        --user-pool-id "$POOL_ID" \
-        --username "$COGNITO_USERNAME" \
-        --region "$REGION" > /dev/null 2>&1
-
-    if [ $? -eq 0 ]; then
-        echo "     ✓ Removed from Cognito"
-    else
-        echo "     ! Failed to remove from Cognito"
-    fi
-}
-
-# 4. Main delete function
-delete_user() {
-    local EMAIL=$1
-
-    echo "  -> Deleting $EMAIL..."
-    delete_from_cognito "$EMAIL"
-    delete_from_dynamodb "$EMAIL"
-    echo "     Done"
-}
-
-# ==========================================
-# Execute Deletions
-# Format: delete_user <email>
-# ==========================================
-
-delete_user "john@example.com"
-delete_user "jane@example.com"
-delete_user "waiter@example.com"
-delete_user "admin@example.com"
-delete_user "waiter1@example.com"
-delete_user "waiter2@example.com"
-delete_user "waiter3@example.com"
-delete_user "customer1@example.com"
-delete_user "customer2@example.com"
+if [ -z "$COGNITO_USERNAMES" ] || [ "$COGNITO_USERNAMES" == "None" ]; then
+    echo "  Cognito is already empty."
+else
+    for USERNAME in $COGNITO_USERNAMES; do
+        echo "  -> Deleting Cognito User: $USERNAME"
+        aws cognito-idp admin-delete-user \
+            --user-pool-id "$POOL_ID" \
+            --username "$USERNAME" \
+            --region "$REGION" > /dev/null 2>&1
+    done
+    echo "  ✓ Cognito wipe complete."
+fi
 
 echo ""
-echo "✓ Deletion complete."
+
+# 3. Wipe DynamoDB Users
+echo "--- Wiping DynamoDB Users ($DEV_TABLE_NAME) ---"
+# Scan the table to get all userIds
+# Note: Assuming your Partition Key is exactly "userId" of type String (S)
+DYNAMO_USER_IDS=$(aws dynamodb scan \
+    --table-name "$DEV_TABLE_NAME" \
+    --region "$REGION" \
+    --query "Items[*].userId.S" \
+    --output text)
+
+if [ -z "$DYNAMO_USER_IDS" ] || [ "$DYNAMO_USER_IDS" == "None" ]; then
+    echo "  DynamoDB table is already empty."
+else
+    for USER_ID in $DYNAMO_USER_IDS; do
+        echo "  -> Deleting DynamoDB User: $USER_ID"
+        aws dynamodb delete-item \
+            --table-name "$DEV_TABLE_NAME" \
+            --key "{\"userId\": {\"S\": \"$USER_ID\"}}" \
+            --region "$REGION" > /dev/null 2>&1
+    done
+    echo "  ✓ DynamoDB wipe complete."
+fi
+
+# 4. Wipe DynamoDB Users
+echo "--- Wiping DynamoDB Users ($TEST_TABLE_NAME) ---"
+# Scan the table to get all userIds
+# Note: Assuming your Partition Key is exactly "userId" of type String (S)
+DYNAMO_USER_IDS=$(aws dynamodb scan \
+    --table-name "$TEST_TABLE_NAME" \
+    --region "$REGION" \
+    --query "Items[*].userId.S" \
+    --output text)
+
+if [ -z "$DYNAMO_USER_IDS" ] || [ "$DYNAMO_USER_IDS" == "None" ]; then
+    echo "  DynamoDB table is already empty."
+else
+    for USER_ID in $DYNAMO_USER_IDS; do
+        echo "  -> Deleting DynamoDB User: $USER_ID"
+        aws dynamodb delete-item \
+            --table-name "$TEST_TABLE_NAME" \
+            --key "{\"userId\": {\"S\": \"$USER_ID\"}}" \
+            --region "$REGION" > /dev/null 2>&1
+    done
+    echo "  ✓ DynamoDB wipe complete."
+fi
+
+echo ""
+echo "=========================================="
+echo "✓ All users have been successfully purged."
+echo "=========================================="
