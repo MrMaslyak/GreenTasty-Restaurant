@@ -8,7 +8,6 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.dishes.GetPopularDishesHandler;
 import com.restaurantbackendapp.model.response.DishResponse;
-import com.restaurantbackendapp.util.S3Service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,18 +44,14 @@ public class GetPopularDishesHandlerTest {
     @Mock
     private LambdaLogger lambdaLogger;
 
-    @Mock
-    private S3Service s3Service;
-
     private ObjectMapper objectMapper;
     private GetPopularDishesHandler handler;
 
     @BeforeEach
     void setUp() {
         lenient().when(context.getLogger()).thenReturn(lambdaLogger);
-        lenient().when(s3Service.generateSignedUrl(any())).thenAnswer(inv -> SIGNED_URL_PREFIX + inv.getArgument(0));
-        objectMapper = new ObjectMapper();
-        handler = new GetPopularDishesHandler(objectMapper, dynamoDB, TABLE_PREFIX, s3Service);
+       objectMapper = new ObjectMapper();
+        handler = new GetPopularDishesHandler(objectMapper, dynamoDB, TABLE_PREFIX);
     }
 
     // ===== HAPPY PATH =====
@@ -142,46 +137,6 @@ public class GetPopularDishesHandlerTest {
         assertEquals(200, response.getStatusCode());
         DishResponse[] dishes = parseResponse(response.getBody());
         assertEquals(0, dishes.length);
-    }
-
-    @Test
-    @DisplayName("Should correctly map all dish attributes including signed S3 URL")
-    void shouldCorrectlyMapDishAttributes() throws IOException {
-        
-        when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
-                createDishItem("dish-1", "Lobster", "68.50", "450", "dishes/lobster.jpg", 25)
-        )).build());
-
-        
-        APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, new HashMap<>());
-
-        
-        assertEquals(200, response.getStatusCode());
-        DishResponse[] dishes = parseResponse(response.getBody());
-        assertEquals(1, dishes.length);
-
-        DishResponse dish = dishes[0];
-        assertEquals("dish-1", dish.id());
-        assertEquals("Lobster", dish.name());
-        assertEquals(68.50, dish.price());
-        assertEquals(450, dish.weight());
-        assertEquals(SIGNED_URL_PREFIX + "dishes/lobster.jpg", dish.imageUrl());
-    }
-
-    @Test
-    @DisplayName("Should generate signed URL via S3Service for each dish")
-    void shouldGenerateSignedUrlForEachDish() {
-        
-        when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of(
-                createDishItem("dish-1", "Dish1", "10.00", "200", "img1.jpg", 15),
-                createDishItem("dish-2", "Dish2", "11.00", "210", "img2.jpg", 20)
-        )).build());
-
-        
-        handler.handle(new APIGatewayProxyRequestEvent(), context, new HashMap<>());
-
-        
-        verify(s3Service, times(2)).generateSignedUrl(any());
     }
 
     // ===== FILTER EXPRESSION VALIDATION =====

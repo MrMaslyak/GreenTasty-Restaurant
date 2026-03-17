@@ -8,7 +8,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetAvailableTablesHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
-import com.restaurantbackendapp.util.S3Service;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,9 +40,6 @@ public class GetAvailableTablesHandlerTest {
     @Mock
     private LambdaLogger logger;
 
-    @Mock
-    private S3Service s3Service;
-
     private GetAvailableTablesHandler handler;
 
     @BeforeEach
@@ -52,7 +48,7 @@ public class GetAvailableTablesHandlerTest {
         lenient().when(dynamoDB.getItem(any(GetItemRequest.class))).thenReturn(GetItemResponse.builder().build());
         lenient().when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder().items(List.of()).build());
         lenient().when(dynamoDB.scan(any(ScanRequest.class))).thenReturn(ScanResponse.builder().items(List.of()).build());
-        handler = new GetAvailableTablesHandler(TABLE_PREFIX, new ObjectMapper(), dynamoDB, s3Service);
+        handler = new GetAvailableTablesHandler(TABLE_PREFIX, new ObjectMapper(), dynamoDB);
     }
 
     // === Validation and non-conflict tests ===

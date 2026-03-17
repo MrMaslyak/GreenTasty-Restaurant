@@ -10,7 +10,6 @@ import com.restaurantbackendapp.handler.GetAvailableTablesHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.response.TableResponse;
-import com.restaurantbackendapp.util.S3Service;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -82,13 +81,8 @@ class GetAvailableTablesHandlerIntegrationTest {
             if (imageBucketName == null || imageBucketName.isBlank())
                 throw new RuntimeException("S3_BUCKET_IMAGE_NAME var not set");
 
-            S3Service s3Service = new S3Service(
-                    s3Presigner,
-                    imageBucketName
-            );
-
             objectMapper = new ObjectMapper();
-            handler = new GetAvailableTablesHandler(tablePrefix, objectMapper, dynamoDB, s3Service);
+            handler = new GetAvailableTablesHandler(tablePrefix, objectMapper, dynamoDB);
 
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);

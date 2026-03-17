@@ -8,7 +8,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
-import com.restaurantbackendapp.util.S3Service;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -37,7 +36,6 @@ class GetLocationFeedbacksIntegrationTest {
     private static GetLocationFeedbacksHandler handler;
     private static Context context;
     private static ObjectMapper objectMapper;
-    private static S3Service s3Service;
 
     private static final String TEST_LOCATION_ID = "loc-001";
     private static final String TEST_LOCATION_ID_2 = "loc-002";
@@ -74,13 +72,7 @@ class GetLocationFeedbacksIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            s3Service = new S3Service(
-                    S3Presigner.builder()
-                            .region(region)
-                            .credentialsProvider(credentialsProvider)
-                            .build(),
-                    dotenv.get("S3_BUCKET_IMAGE_NAME", "tm5-team-5-images-bucket-dev"));
-            handler = new GetLocationFeedbacksHandler(tablePrefix, objectMapper, dynamoDB, s3Service);
+            handler = new GetLocationFeedbacksHandler(tablePrefix, objectMapper, dynamoDB);
 
             // Mock Lambda Context and Logger
             context = mock(Context.class);

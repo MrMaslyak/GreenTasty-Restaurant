@@ -6,13 +6,10 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.mapper.LocationResponseMapper;
-import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
-import com.restaurantbackendapp.util.S3Service;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
@@ -28,19 +25,16 @@ public class GetLocationsHandler implements RouteHandler {
     private final ObjectMapper objectMapper;
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
-    private final S3Service s3Service;
 
     @Inject
     public GetLocationsHandler(
             @TablePrefix String tablePrefix,
             ObjectMapper objectMapper,
-            DynamoDbClient dynamoDB,
-            S3Service s3Service
+            DynamoDbClient dynamoDB
     ) {
         this.objectMapper = objectMapper;
         this.dynamoDB = dynamoDB;
         this.TABLE_PREFIX = tablePrefix;
-        this.s3Service = s3Service;
     }
 
     @Override
@@ -63,7 +57,7 @@ public class GetLocationsHandler implements RouteHandler {
 
             List<LocationResponse> locations = new ArrayList<>();
             for (var item : scanResponse.items()) {
-                LocationResponse location = LocationResponseMapper.fromAttributeValue(item, s3Service);
+                LocationResponse location = LocationResponseMapper.fromAttributeValue(item);
                 locations.add(location);
             }
 

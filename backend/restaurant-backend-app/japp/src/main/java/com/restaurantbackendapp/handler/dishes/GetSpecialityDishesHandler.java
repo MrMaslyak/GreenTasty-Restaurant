@@ -11,7 +11,6 @@ import com.restaurantbackendapp.mapper.DishResponseMapper;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.response.DishResponse;
 import com.restaurantbackendapp.router.RouteHandler;
-import com.restaurantbackendapp.util.S3Service;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
 import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
@@ -28,19 +27,16 @@ public class GetSpecialityDishesHandler implements RouteHandler {
     private final ObjectMapper objectMapper;
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
-    private final S3Service s3Service;
 
     @Inject
     public GetSpecialityDishesHandler(
             @TablePrefix String tablePrefix,
             ObjectMapper objectMapper,
-            DynamoDbClient dynamoDB,
-            S3Service s3Service
+            DynamoDbClient dynamoDB
     ) {
         this.TABLE_PREFIX = tablePrefix;
         this.objectMapper = objectMapper;
         this.dynamoDB = dynamoDB;
-        this.s3Service = s3Service;
     }
 
     @Override
@@ -76,7 +72,7 @@ public class GetSpecialityDishesHandler implements RouteHandler {
 
             List<DishResponse> dishes = new ArrayList<>();
             for (var item : scanResponse.items()) {
-                DishResponse dish = DishResponseMapper.fromAttributeValue(item, s3Service);
+                DishResponse dish = DishResponseMapper.fromAttributeValue(item);
                 dishes.add(dish);
             }
 
