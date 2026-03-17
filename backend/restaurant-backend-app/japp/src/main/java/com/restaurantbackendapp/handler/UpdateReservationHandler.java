@@ -330,6 +330,6 @@ public class UpdateReservationHandler implements RouteHandler {
 
     // ── inner record ───────────────────────────────────────────────────────────
 
-    private record UpdateFields(String date, String timeFrom, String timeTo, String guests) {
+    public record UpdateFields(String date, String timeFrom, String timeTo, String guests) {
     }
 }
