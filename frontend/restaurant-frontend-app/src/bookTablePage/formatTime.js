@@ -51,3 +51,29 @@ export const parseUtcTimeRange = (utcTimeRange) => {
 
   return `${formatStrict(startZ)}-${formatStrict(endZ)}`;
 };
+
+export const isToday = (dateStr) => {
+  const todayStr = new Date().toLocaleDateString('en-CA');
+  return dateStr === todayStr;
+};
+
+export const getNextAvailableSlot = () => {
+  const now = new Date();
+  const currentTotalMinutes = now.getHours() * 60 + now.getMinutes();
+
+  const allMinutes = [];
+  for (let h = 10; h <= 20; h++) {
+    for (let m = 0; m < 60; m += 15) {
+      allMinutes.push(h * 60 + m);
+    }
+  }
+
+  const nextSlotInMinutes = allMinutes.find(minutes => minutes > currentTotalMinutes);
+
+  if (!nextSlotInMinutes) return '10:00';
+
+  const h = Math.floor(nextSlotInMinutes / 60);
+  const m = nextSlotInMinutes % 60;
+
+  return `${h}:${m === 0 ? '00' : m}`;
+};

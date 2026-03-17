@@ -11,7 +11,7 @@ const ProfileMenu = () => {
   const formattedRole = rawRole.charAt(0).toUpperCase() + rawRole.slice(1).toLowerCase();
 
   return (
-    <div className="absolute top-[150%] right-0 bg-neutral-0 rounded-[8px] p-6 shadow-[0px_0px_10px_4px_rgba(218,218,218,0.7)] z-50 flex flex-col gap-4 cursor-default">
+    <div className="absolute top-[150%] right-0 bg-neutral-0 rounded-[8px] p-6 shadow-neutral-card z-50 flex flex-col gap-4 cursor-default">
 
       <div className="flex flex-col w-fill gap-1">
         <span className="text-body-bold text-neutral-900 whitespace-nowrap">
