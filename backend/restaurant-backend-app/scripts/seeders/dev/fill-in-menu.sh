@@ -129,11 +129,11 @@ add_menu_item "dish-sp-102" "Churchkhela Parfait"        "DESSERT"     "11" "220
 
 add_menu_item "dish-sp-103" "Adjarian Khachapuri"        "APPETIZER"   "15" "400" true \
   '{"S": "dough"}, {"S": "sulguni cheese"}, {"S": "egg"}, {"S": "butter"}' \
-  "9" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_3.png" true "loc-001"
+  "9" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_8.png" true "loc-001"
 
 add_menu_item "dish-sp-401" "Chavchavadze Duck Breast"   "MAIN_COURSE" "38" "420" true \
   '{"S": "duck breast"}, {"S": "cherry sauce"}, {"S": "thyme"}, {"S": "orange zest"}' \
-  "9" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_2.png" true "loc-001"
+  "9" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_5.png" true "loc-001"
 
 add_menu_item "dish-sp-402" "Smoked Salmon Tartare"      "APPETIZER"   "18" "200" true \
   '{"S": "smoked salmon"}, {"S": "capers"}, {"S": "red onion"}, {"S": "dill"}, {"S": "cream cheese"}' \
@@ -154,11 +154,11 @@ add_menu_item "dish-sp-202" "Pkhali Trio"                "APPETIZER"   "13" "250
 
 add_menu_item "dish-sp-203" "Honey-Walnut Baklava"       "DESSERT"     "9"  "180" true \
   '{"S": "phyllo dough"}, {"S": "walnut"}, {"S": "honey"}, {"S": "cinnamon"}' \
-  "4" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_6.png" true "loc-002"
+  "4" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_3.png" true "loc-002"
 
 add_menu_item "dish-sp-501" "Kostava Truffle Tagliatelle" "MAIN_COURSE" "33" "380" true \
   '{"S": "tagliatelle"}, {"S": "black truffle"}, {"S": "parmesan"}, {"S": "cream"}' \
-  "7" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_5.png" true "loc-002"
+  "7" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_1.png" true "loc-002"
 
 add_menu_item "dish-sp-502" "Burrata & Heirloom Tomato"  "APPETIZER"   "16" "220" true \
   '{"S": "burrata"}, {"S": "heirloom tomato"}, {"S": "basil oil"}, {"S": "sea salt"}' \
@@ -179,15 +179,15 @@ add_menu_item "dish-sp-302" "Lobiani Flatbread"          "APPETIZER"   "12" "300
 
 add_menu_item "dish-sp-303" "Gozinaki Cheesecake"        "DESSERT"     "10" "200" true \
   '{"S": "cream cheese"}, {"S": "gozinaki"}, {"S": "honey"}, {"S": "walnut"}' \
-  "5" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_1.png" true "loc-003"
+  "5" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_6.png" true "loc-003"
 
 add_menu_item "dish-sp-601" "Pekini Slow-Roast Pork Ribs" "MAIN_COURSE" "40" "600" true \
   '{"S": "pork ribs"}, {"S": "BBQ sauce"}, {"S": "garlic"}, {"S": "smoked paprika"}' \
-  "10" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_8.png" true "loc-003"
+  "10" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_3.png" true "loc-003"
 
 add_menu_item "dish-sp-602" "Stuffed Vine Leaves"        "APPETIZER"   "14" "280" true \
   '{"S": "vine leaves"}, {"S": "rice"}, {"S": "minced meat"}, {"S": "herbs"}, {"S": "lemon"}' \
-  "7" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_1.png" true "loc-003"
+  "7" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_5.png" true "loc-003"
 
 add_menu_item "dish-sp-603" "Rose & Pistachio Tart"      "DESSERT"     "12" "190" true \
   '{"S": "pastry"}, {"S": "pistachio cream"}, {"S": "rose water"}, {"S": "raspberry"}' \
