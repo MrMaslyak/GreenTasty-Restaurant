@@ -1,20 +1,18 @@
-import {apiClient} from "../api/client";
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
-
-const getSelectOptions = async () => {
-  const {data} = await apiClient.get('/locations/select-options');
-  return data.locations;
-};
+import { apiClient } from "../api/client";
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 export const useSelectOptions = () => {
   return useQuery({
     queryKey: ['selectOptions'],
-    queryFn: getSelectOptions,
+    queryFn: async () => {
+      const { data } = await apiClient.get('/locations/select-options');
+      return data.locations;
+    },
   });
 };
 
 export const getAvailableTables = async (params) => {
-  const {data} = await apiClient.get('/bookings/tables', {params});
+  const { data } = await apiClient.get('/bookings/tables', { params });
   return data.tables;
 };
 
@@ -30,11 +28,11 @@ export const useCreateBooking = () => {
 
   return useMutation({
     mutationFn: async (formData) => {
-      const {data} = await apiClient.post('/bookings/client', formData);
+      const { data } = await apiClient.post('/bookings/client', formData);
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({queryKey: ['availableTables']});
+      queryClient.invalidateQueries({ queryKey: ['availableTables'] });
     }
   })
 };
@@ -48,7 +46,7 @@ export const useDeleteBooking = () => {
     },
     onSuccess: async () => {
       console.log('Successfully deleted booking');
-      queryClient.invalidateQueries({queryKey: ['availableTables']});
+      queryClient.invalidateQueries({ queryKey: ['availableTables'] });
     },
     onError: (error) => {
       console.log(error);
@@ -60,13 +58,13 @@ export const useUpdateBooking = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({id, formData}) => {
-      const {data} = await apiClient.patch(`/reservations/${id}`, formData);
+    mutationFn: async ({ id, formData }) => {
+      const { data } = await apiClient.patch(`/reservations/${id}`, formData);
       return data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({queryKey: ['availableTables']});
-      queryClient.invalidateQueries({queryKey: ['reservations']});
+      queryClient.invalidateQueries({ queryKey: ['availableTables'] });
+      queryClient.invalidateQueries({ queryKey: ['reservations'] });
     }
   });
 };

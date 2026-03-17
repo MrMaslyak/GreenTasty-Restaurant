@@ -1,6 +1,6 @@
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { signupSchema } from "../../schemas/signup.schema";
+import { signupSchema } from "../schemas/signup.schema";
 
 export const UseValidation = () => {
   const {

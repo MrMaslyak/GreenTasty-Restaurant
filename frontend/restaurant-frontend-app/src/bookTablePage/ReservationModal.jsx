@@ -4,21 +4,16 @@ import close from "./icons/close.svg";
 import GuestsInput from "./inputs/GuestsInput";
 import TimeSelectInput from "./inputs/TimeSelectInput";
 import {formatDateDisplay} from "./formatTime";
-import {useCreateBooking, useUpdateBooking} from "./api";
-import {useNavigate, useLocation} from "react-router-dom";
-import {useAuth} from "../auth/AuthContext";
+import useReservationSubmit from "./useReservationSubmit";
 
 const ReservationModal = ({isOpen, onClose, onSuccessCallback, data}) => {
-  const {isAuthenticated} = useAuth();
-  const navigate = useNavigate();
-  const location = useLocation();
-
   const [guestsCount, setGuestsCount] = useState(1);
   const [selectedSlot, setSelectedSlot] = useState("");
   const [isTimeFromOpen, setIsTimeFromOpen] = useState(false);
 
-  const {mutate: createBooking, isPending: isCreating} = useCreateBooking();
-  const {mutate: updateBooking, isPending: isUpdating} = useUpdateBooking();
+  const {handleSubmit, isPending, isEditMode, timeFrom, timeTo} = useReservationSubmit({
+    data, guestsCount, selectedSlot, onClose, onSuccessCallback,
+  });
 
   useEffect(() => {
     if (data) {
@@ -34,13 +29,8 @@ const ReservationModal = ({isOpen, onClose, onSuccessCallback, data}) => {
 
   if (!data) return null;
 
-  const isEditMode = !!data.reservationId;
-  const isPending = isCreating || isUpdating;
-
   const {locationAddress, tableNumber, capacity, date, availableSlots = []} = data;
   const displayDate = formatDateDisplay(date);
-
-  const [timeFrom, timeTo] = selectedSlot ? selectedSlot.split('-') : ["", ""];
 
   const availableFromTimes = availableSlots.map(slot => slot.split('-')[0]);
 
@@ -51,56 +41,6 @@ const ReservationModal = ({isOpen, onClose, onSuccessCallback, data}) => {
     }
   };
 
-  const handleSubmit = () => {
-    if (isEditMode) {
-      const updateData = {
-        guestsNumber: guestsCount,
-        timeFrom: timeFrom,
-        timeTo: timeTo,
-        date: date
-      };
-
-      updateBooking({id: data.reservationId, formData: updateData}, {
-        onSuccess: (responseData) => {
-          onClose();
-          if (onSuccessCallback) onSuccessCallback(responseData);
-        }
-      });
-    } else {
-      const formData = {
-        locationId: data.locationId,
-        tableNumber: data.tableNumber,
-        date: data.date,
-        guestsNumber: guestsCount,
-        timeFrom: timeFrom,
-        timeTo: timeTo,
-      };
-
-      if (!isAuthenticated) {
-        onClose();
-
-        navigate('/auth/sign-in', {
-          state: {
-            returnTo: location.pathname,
-            openReservationModal: true,
-            savedModalData: {
-              ...data,
-              guests: guestsCount,
-              timeSlot: selectedSlot
-            }
-          }
-        });
-        return;
-      }
-
-      createBooking(formData, {
-        onSuccess: (responseData) => {
-          onClose();
-          if (onSuccessCallback) onSuccessCallback(responseData);
-        }
-      });
-    }
-  };
 
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
