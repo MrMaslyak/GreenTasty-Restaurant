@@ -6,7 +6,6 @@ import com.restaurantbackendapp.mapper.DishResponseMapper;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.response.DishResponse;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
-import com.restaurantbackendapp.util.S3Service;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
@@ -19,13 +18,11 @@ import java.util.Map;
 public class DishRepository {
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
-    private final S3Service s3Service;
 
     @Inject
-    public DishRepository(DynamoDbClient dynamoDB, @TablePrefix String tablePrefix, S3Service s3Service) {
+    public DishRepository(DynamoDbClient dynamoDB, @TablePrefix String tablePrefix) {
         this.dynamoDB = dynamoDB;
         this.TABLE_PREFIX = tablePrefix;
-        this.s3Service = s3Service;
     }
 
     /**
@@ -52,7 +49,7 @@ public class DishRepository {
                     return Integer.compare(cb, ca); // descending
                 })
                 .limit(limit)
-                .map(item -> DishResponseMapper.fromAttributeValue(item, s3Service))
+                .map(item -> DishResponseMapper.fromAttributeValue(item))
                 .toList();
     }
     /**
@@ -74,7 +71,7 @@ public class DishRepository {
 
         List<DishResponse> dishes = new ArrayList<>();
         for (var item : scanResponse.items()) {
-            dishes.add(DishResponseMapper.fromAttributeValue(item, s3Service));
+            dishes.add(DishResponseMapper.fromAttributeValue(item));
         }
         return dishes;
     }

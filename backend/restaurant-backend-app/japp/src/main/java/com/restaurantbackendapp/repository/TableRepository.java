@@ -1,7 +1,6 @@
 package com.restaurantbackendapp.repository;
 
 import com.restaurantbackendapp.di.annotation.TablePrefix;
-import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
