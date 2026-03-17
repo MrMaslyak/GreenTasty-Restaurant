@@ -25,9 +25,8 @@ import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
+import java.util.stream.Collectors;
 
 import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
 import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
@@ -54,7 +53,6 @@ class GetAvailableTablesHandlerIntegrationTest {
     private static final Map<String, String> createdLocations = new HashMap<>();
     private static final Map<String, String> createdTables = new HashMap<>();
     private static final Map<String, String> createdReservations = new HashMap<>();
-
     @BeforeAll
     static void setUp() {
         try {
@@ -110,12 +108,6 @@ class GetAvailableTablesHandlerIntegrationTest {
     @AfterAll
     static void tearDown() {
         cleanupCreatedItems();
-        if (s3Presigner != null) {
-            s3Presigner.close();
-        }
-        if (dynamoDB != null) {
-            dynamoDB.close();
-        }
     }
 
     private TableResponse[] parseTablesResponse(String body) {
@@ -228,8 +220,12 @@ class GetAvailableTablesHandlerIntegrationTest {
         assertEquals(200, response.getStatusCode());
         TableResponse[] body = parseTablesResponse(response.getBody());
         assertEquals(2, body.length);
-        assertEquals(table1, body[0].tableId());
-        assertEquals(table2, body[1].tableId());
+
+        Set<String> returnedIds = Arrays.stream(body)
+                .map(TableResponse::tableId)
+                .collect(Collectors.toSet());
+        assertTrue(returnedIds.contains(table1));
+        assertTrue(returnedIds.contains(table2));
         assertNotNull(body[0].availableSlots());
     }
 

@@ -43,14 +43,18 @@ add_location() {
 
 add_location "loc-001" "48 Rustaveli Avenue" \
   "Located on bustling Rustaveli Avenue, this branch offers a perfect mix of city energy and a cozy atmosphere. Known for our fresh, locally sourced dishes, we focus on health and sustainability, featuring Georgian cuisine with a modern twist. The menu includes vegetarian and vegan options, along with exclusive seasonal specials. With its spacious outdoor terrace, this location is ideal for both casual lunches and intimate dinners." \
-  "10" "90" "locations/location_1.jpg" "4.73"
+  "10" "90" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/locations/location_1.jpg" "4.73"
 
 add_location "loc-002" "14 Baratashvili Street" \
   "Located on bustling Baratashvili Street, this branch offers a perfect mix of city energy and a cozy atmosphere. Known for our fresh, locally sourced dishes, we focus on health and sustainability, featuring Georgian cuisine with a modern twist. The menu includes vegetarian and vegan options, along with exclusive seasonal specials. With its spacious outdoor terrace, this location is ideal for both casual lunches and intimate dinners." \
-  "16" "78" "locations/location_2.jpg" "4.73"
+  "16" "78" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/locations/location_2.jpg" "4.73"
 
 add_location "loc-003" "9 Abashidze Street" \
   "Located on bustling Abashidze Street, this branch offers a perfect mix of city energy and a cozy atmosphere. Known for our fresh, locally sourced dishes, we focus on health and sustainability, featuring Georgian cuisine with a modern twist. The menu includes vegetarian and vegan options, along with exclusive seasonal specials. With its spacious outdoor terrace, this location is ideal for both casual lunches and intimate dinners." \
-  "20" "99" "locations/location_3.jpg" "4.73"
+  "20" "99" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/locations/location_3.jpg" "4.73"
 
-echo "Done! Total: 6 locations added."
+add_location "loc-004" "5 Chavchavadze Avenue" \
+  "Located on bustling Chavchavadze Avenue, this branch offers a perfect mix of city energy and a cozy atmosphere. Known for our fresh, locally sourced dishes, we focus on health and sustainability, featuring Georgian cuisine with a modern twist. The menu includes vegetarian and vegan options, along with exclusive seasonal specials. With its spacious outdoor terrace, this location is ideal for both casual lunches and intimate dinners." \
+  "12" "85" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/locations/location_4.jpg" "4.73"
+
+echo "Done! Total: 4 locations added."
