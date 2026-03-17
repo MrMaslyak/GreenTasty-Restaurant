@@ -1,11 +1,11 @@
-import React, {useState, useRef, useEffect} from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import logo from '../auth/logo.svg';
 import cart from './cart.svg';
 import bell from './bell.svg';
 import user from './user.svg';
 import ProfileMenu from './profileMenu';
-import {Link} from "react-router-dom";
-import {useAuth} from "../auth/AuthContext";
+import { Link } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
 import Cookies from "js-cookie";
 import NavigationLinks from "./NavigationLinks";
 
@@ -13,7 +13,7 @@ const Header = () => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const menuRef = useRef(null);
 
-  const {isAuthenticated} = useAuth();
+  const { isAuthenticated } = useAuth();
 
   const userRole = isAuthenticated ? Cookies.get('role').toLowerCase() : null;
 
@@ -38,7 +38,7 @@ const Header = () => {
         </span>
       </div>
 
-      <NavigationLinks />
+      <NavigationLinks/>
 
       {isAuthenticated ?
         <div className='flex items-center justify-center gap-5 absolute top-1/2 -translate-y-1/2 right-10'>
@@ -53,7 +53,6 @@ const Header = () => {
           }
 
           <div className='relative flex items-center justify-center' ref={menuRef}>
-
             <button
               className='hover:opacity-80 transition-opacity'
               onClick={() => setIsProfileOpen(!isProfileOpen)}

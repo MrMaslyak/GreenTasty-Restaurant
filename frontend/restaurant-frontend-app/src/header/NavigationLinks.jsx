@@ -1,24 +1,24 @@
 import React from 'react';
-import {Link, useLocation} from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import Cookies from "js-cookie";
 
 const NAVIGATION_CONFIG = {
   GUEST: [
-    {id: 'main', label: 'Main page', path: '/'},
-    {id: 'book', label: 'Book a Table', path: '/book'},
+    { id: 'main', label: 'Main page', path: '/' },
+    { id: 'book', label: 'Book a Table', path: '/book' },
   ],
   CUSTOMER: [
-    {id: 'main', label: 'Main page', path: '/'},
-    {id: 'book', label: 'Book a Table', path: '/book'},
-    {id: 'reservations', label: 'Reservations', path: '/reservations'},
+    { id: 'main', label: 'Main page', path: '/' },
+    { id: 'book', label: 'Book a Table', path: '/book' },
+    { id: 'reservations', label: 'Reservations', path: '/reservations' },
   ],
   WAITER: [
-    {id: 'reservations', label: 'Reservations', path: '/waiter/reservations'},
-    {id: 'menu', label: 'Menu', path: '/waiter/menu'},
+    { id: 'reservations', label: 'Reservations', path: '/waiter/reservations' },
+    { id: 'menu', label: 'Menu', path: '/waiter/menu' },
   ],
   ADMIN: [
-    {id: 'reports', label: 'Reports', path: '/admin/reports'},
-    {id: 'staff', label: 'Staff', path: '/admin/staff'},
+    { id: 'reports', label: 'Reports', path: '/admin/reports' },
+    { id: 'staff', label: 'Staff', path: '/admin/staff' },
   ]
 };
 
