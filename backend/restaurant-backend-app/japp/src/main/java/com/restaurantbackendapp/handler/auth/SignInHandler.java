@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.di.annotation.CognitoClientId;
 import com.restaurantbackendapp.di.annotation.UserPoolId;
 import com.restaurantbackendapp.handler.HttpHeaders;
+import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.request.SignInRequest;
 import com.restaurantbackendapp.model.response.SignInResponse;
 import com.restaurantbackendapp.model.validator.SignInValidator;
@@ -83,24 +84,30 @@ public class SignInHandler implements RouteHandler {
                     .username(signInRequest.getEmail())
                     .build());
 
-            String role = groupsResponse.groups().stream()
-                    .map(GroupType::groupName)
-                    .findFirst()
-                    .orElse("CUSTOMER");
+            UserRole role = UserRole.CUSTOMER; // Default value
+            try {
+                role = groupsResponse.groups().stream()
+                        .map(GroupType::groupName)
+                        .findFirst()
+                        .map(UserRole::valueOf)
+                        .orElse(UserRole.CUSTOMER);
+            } catch (IllegalArgumentException e) {
+                context.getLogger().log(e.getClass() + ": " + e.getMessage());
+            }
 
             SignInResponse responseBody = new SignInResponse(
                     authResult.idToken(),
                     authResult.accessToken(),
                     authResult.refreshToken(),
                     (firstName + " " + lastName).trim(),
-                    role
+                    role.toString()
             );
 
-            return createSimpleResponse(200, responseBody, objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(200, responseBody, objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (IllegalArgumentException e) {
             // Validator returns descriptive error messages by design
-            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        } catch (UnrecognizedPropertyException e){
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+        } catch (UnrecognizedPropertyException e) {
             String unknownField = e.getPropertyName();
             String userMessage = String.format(
                     "Unknown field \"%s\" in the query. Allowed fields: %s.",
@@ -108,9 +115,9 @@ public class SignInHandler implements RouteHandler {
                     String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
             );
             context.getLogger().log("ERROR: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (UserNotFoundException | NotAuthorizedException e) {
-            return createSimpleResponse(401, Map.of("message", "Invalid email or password"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(401, Map.of("message", "Invalid email or password"), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (JsonProcessingException e) {
             context.getLogger().log("Sign-out error: " + e.getMessage());
             throw new RuntimeException(e);

@@ -7,6 +7,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.handler.auth.SignUpHandler;
+import com.restaurantbackendapp.model.enums.UserRole;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -135,7 +136,7 @@ class SignUpHandlerIntegrationTest {
         assertEquals(TEST_EMAIL_CUSTOMER, item.get("email").s());
         assertEquals(FIRST_NAME, item.get("firstName").s());
         assertEquals(LAST_NAME, item.get("lastName").s());
-        assertEquals("CUSTOMER", item.get("role").s());
+        assertEquals(UserRole.CUSTOMER.toString(), item.get("role").s());
     }
 
     // ===== ROLE ASSIGNMENT =====
@@ -153,10 +154,10 @@ class SignUpHandlerIntegrationTest {
         // Verify WAITER role in DynamoDB
         Map<String, AttributeValue> item = getUserFromDynamoDB(TEST_EMAIL_WAITER);
         assertNotNull(item);
-        assertEquals("WAITER", item.get("role").s());
+        assertEquals(UserRole.WAITER.toString(), item.get("role").s());
 
         // Verify WAITER group in Cognito
-        assertTrue(isUserInCognitoGroup(TEST_EMAIL_WAITER, "WAITER"));
+        assertTrue(isUserInCognitoGroup(TEST_EMAIL_WAITER, UserRole.WAITER.toString()));
     }
 
     @Test
@@ -172,10 +173,10 @@ class SignUpHandlerIntegrationTest {
         // Verify ADMIN role in DynamoDB
         Map<String, AttributeValue> item = getUserFromDynamoDB(TEST_EMAIL_ADMIN);
         assertNotNull(item);
-        assertEquals("ADMIN", item.get("role").s());
+        assertEquals(UserRole.ADMIN.toString(), item.get("role").s());
 
         // Verify ADMIN group in Cognito
-        assertTrue(isUserInCognitoGroup(TEST_EMAIL_ADMIN, "ADMIN"));
+        assertTrue(isUserInCognitoGroup(TEST_EMAIL_ADMIN, UserRole.ADMIN.toString()));
     }
 
     // ===== UNKNOWN FIELD 400 =====
@@ -220,7 +221,7 @@ class SignUpHandlerIntegrationTest {
         assertEquals(TEST_EMAIL_CUSTOMER, item.get("email").s());
         assertEquals(FIRST_NAME, item.get("firstName").s());
         assertEquals(LAST_NAME, item.get("lastName").s());
-        assertEquals("CUSTOMER", item.get("role").s());
+        assertEquals(UserRole.CUSTOMER.toString(), item.get("role").s());
         assertNotNull(item.get("createdAt"));
         assertNotNull(item.get("updatedAt"));
     }

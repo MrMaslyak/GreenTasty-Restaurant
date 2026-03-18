@@ -6,6 +6,7 @@ import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.util.AvailabilityScheduler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
@@ -168,43 +169,55 @@ public class ReservationRepository {
                 .build());
     }
 
-    public boolean hasConflict(String currentReservationId, String tableId,
-                               String date, String timeFrom, String timeTo) {
+    /**
+     * Retrieves all taken time slots for a specific table on a specific date.
+     * Used by AvailabilityScheduler to calculate free slots.
+     *
+     * @param tableId The unique identifier of the table.
+     * @param date    The date to check in format YYYY-MM-DD.
+     * @return A list of Interval objects representing taken time slots.
+     */
+    public List<AvailabilityScheduler.Interval> findTakenSlots(String tableId, String date) {
         try {
-            ScanRequest scanRequest = ScanRequest.builder()
+            QueryRequest queryRequest = QueryRequest.builder()
                     .tableName(tableFullName)
-                    .filterExpression("tableId = :tid" +
-                            " AND begins_with(startTime, :date)" +
-                            " AND reservationId <> :selfId" +
-                            " AND #s <> :cancelled")
-                    .expressionAttributeNames(Map.of("#s", "status"))
+                    .indexName("tableId-index")
+                    .keyConditionExpression("tableId = :tid")
+                    .filterExpression("begins_with(startTime, :date) AND #status <> :cancelled")
+                    .expressionAttributeNames(Map.of("#status", "status"))
                     .expressionAttributeValues(Map.of(
                             ":tid", AttributeValue.builder().s(tableId).build(),
                             ":date", AttributeValue.builder().s(date).build(),
-                            ":selfId", AttributeValue.builder().s(currentReservationId).build(),
                             ":cancelled", AttributeValue.builder().s(ReservationStatus.CANCELED.toString()).build()
                     ))
                     .build();
 
-            List<Map<String, AttributeValue>> reservations = dynamoDB.scan(scanRequest).items();
-            int reqFrom = parseMinutes(timeFrom);
-            int reqTo = parseMinutes(timeTo);
+            QueryResponse response = dynamoDB.query(queryRequest);
 
-            for (var res : reservations) {
-                String st = DynamoDbAttributeHelper.getStringOrEmpty(res, "startTime");
-                String et = DynamoDbAttributeHelper.getStringOrEmpty(res, "endTime");
-                int existFrom = parseMinutes(st.length() >= 16 ? st.substring(11, 16) : "");
-                int existTo = parseMinutes(et.length() >= 16 ? et.substring(11, 16) : "") + 15;
-                if (reqFrom < existTo && reqTo > existFrom) return true;
+            List<AvailabilityScheduler.Interval> takenSlots = new ArrayList<>();
+            for (var item : response.items()) {
+                String startIso = DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime");
+                String endIso = DynamoDbAttributeHelper.getStringOrEmpty(item, "endTime");
+                takenSlots.add(new AvailabilityScheduler.Interval(
+                        parseIsoToMinutes(startIso),
+                        parseIsoToMinutes(endIso)
+                ));
             }
-        } catch (Exception ignored) {
+
+            return takenSlots;
+
+        } catch (Exception e) {
+            return new ArrayList<>();
         }
-        return false;
     }
 
-    private int parseMinutes(String time) {
-        if (time == null || !time.contains(":")) return 0;
-        String[] parts = time.split(":");
-        return Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
+    private int parseIsoToMinutes(String isoString) {
+        int tIndex = isoString.indexOf('T');
+        if (tIndex != -1 && isoString.length() >= tIndex + 6) {
+            int hours = Integer.parseInt(isoString.substring(tIndex + 1, tIndex + 3));
+            int mins = Integer.parseInt(isoString.substring(tIndex + 4, tIndex + 6));
+            return hours * 60 + mins;
+        }
+        return 0;
     }
 }

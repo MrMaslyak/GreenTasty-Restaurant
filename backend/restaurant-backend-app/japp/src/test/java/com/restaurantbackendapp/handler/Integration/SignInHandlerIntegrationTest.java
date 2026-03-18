@@ -7,6 +7,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.handler.auth.SignInHandler;
+import com.restaurantbackendapp.model.enums.UserRole;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -120,12 +121,12 @@ public class SignInHandlerIntegrationTest {
         assertFalse(extractField(response, "idToken").isEmpty(), "idToken має бути присутній");
         assertFalse(extractField(response, "accessToken").isEmpty(), "accessToken має бути присутній");
         assertFalse(extractField(response, "refreshToken").isEmpty(), "refreshToken має бути присутній");
-        assertEquals("CUSTOMER", extractField(response, "role"));
+        assertEquals(UserRole.CUSTOMER.toString(), extractField(response, "role"));
 
         Map<String, AttributeValue> item = getUserFromDynamoDB(TEST_EMAIL_CUSTOMER);
         assertNotNull(item);
         assertEquals(TEST_EMAIL_CUSTOMER, item.get("email").s());
-        assertEquals("CUSTOMER", item.get("role").s());
+        assertEquals(UserRole.CUSTOMER.toString(), item.get("role").s());
     }
 
     @Test
@@ -138,12 +139,12 @@ public class SignInHandlerIntegrationTest {
         assertEquals(200, response.getStatusCode());
 
         assertFalse(extractField(response, "idToken").isEmpty());
-        assertEquals("WAITER", extractField(response, "role"));
+        assertEquals(UserRole.WAITER.toString(), extractField(response, "role"));
 
         Map<String, AttributeValue> item = getUserFromDynamoDB(TEST_EMAIL_WAITER);
         assertNotNull(item);
         assertEquals(TEST_EMAIL_WAITER, item.get("email").s());
-        assertEquals("WAITER", item.get("role").s());
+        assertEquals(UserRole.WAITER.toString(), item.get("role").s());
     }
 
     @Test
@@ -156,12 +157,12 @@ public class SignInHandlerIntegrationTest {
         assertEquals(200, response.getStatusCode());
 
         assertFalse(extractField(response, "idToken").isEmpty());
-        assertEquals("ADMIN", extractField(response, "role"));
+        assertEquals(UserRole.ADMIN.toString(), extractField(response, "role"));
 
         Map<String, AttributeValue> item = getUserFromDynamoDB(TEST_EMAIL_ADMIN);
         assertNotNull(item);
         assertEquals(TEST_EMAIL_ADMIN, item.get("email").s());
-        assertEquals("ADMIN", item.get("role").s());
+        assertEquals(UserRole.ADMIN.toString(), item.get("role").s());
     }
 
     // ===== RESPONSE STRUCTURE =====

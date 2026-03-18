@@ -2,6 +2,7 @@ package com.restaurantbackendapp.mapper;
 
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
@@ -26,7 +27,7 @@ public class ReservationMapper {
         ReservationStatus status = reservation.status == ReservationStatus.CANCELED ? ReservationStatus.CANCELED : ReservationStatus.RESERVED;
         item.put("status", DynamoDbMapper.str(status.toString()));
         item.put("createdAt", DynamoDbMapper.str(reservation.createdAt));
-        item.put("createdBy", DynamoDbMapper.str(reservation.createdBy));
+        item.put("createdBy", DynamoDbMapper.str(reservation.createdBy.toString()));
         item.put("isAnonymous", DynamoDbMapper.bool(Boolean.TRUE.equals(reservation.isAnonymous)));
 
         if (reservation.waiterId != null) {
@@ -49,7 +50,8 @@ public class ReservationMapper {
         String statusStr = DynamoDbAttributeHelper.getStringOrEmpty(item, "status");
         ReservationStatus status = ReservationStatus.valueOf(statusStr);
         String createdAt = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdAt");
-        String createdBy = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdBy");
+        String createdByStr = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdBy");
+        UserRole createdBy = UserRole.valueOf(createdByStr);
         Boolean isAnonymous = DynamoDbAttributeHelper.getBooleanOrNull(item, "isAnonymous");
 
         String waiterId = item.containsKey("waiterId") ? DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId") : null;

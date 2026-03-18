@@ -1,7 +1,7 @@
 package com.restaurantbackendapp.model;
 
-
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.model.enums.UserRole;
 
 public class Reservation {
     public String reservationId;
@@ -14,13 +14,13 @@ public class Reservation {
     public String endTime;
     public ReservationStatus status;
     public Boolean isAnonymous;
-    public String createdBy;
+    public UserRole createdBy;
     public String createdAt;
 
     public Reservation(String reservationId, String customerId, String waiterId,
                        String tableId, String locationId, Integer guestsCount,
                        String startTime, String endTime, ReservationStatus status,
-                       Boolean isAnonymous, String createdBy, String createdAt) {
+                       Boolean isAnonymous, UserRole createdBy, String createdAt) {
         this.reservationId = reservationId;
         this.customerId = customerId;
         this.waiterId = waiterId;
