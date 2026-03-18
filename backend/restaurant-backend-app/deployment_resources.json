@@ -157,6 +157,11 @@
         "index_key_type": "S",
         "index_sort_key_name": "orderCount",
         "index_sort_key_type": "N"
+      },
+      {
+        "name": "Location-Index",
+        "index_key_name": "locationId",
+        "index_key_type": "S"
       }
     ],
     "tags": {}

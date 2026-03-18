@@ -66,14 +66,27 @@ public class DishRepository {
                 .map(DishResponseMapper::fromAttributeValue)
                 .toList();
     }
+
     /**
-     * Extracted from GetSpecialityDishesHandler.
-     * Use this to fetch dishes marked as 'special' for a specific location.
+     * Retrieves a list of speciality dishes available at a specific restaurant location.
+     * <p>
+     * This method performs an efficient lookup using the {@code Location-Index} Global Secondary
+     * Index (GSI). It uses the {@code locationId} as the partition key to isolate the search to a
+     * single restaurant, and then applies a filter expression ({@code isSpecial = true}) to return
+     * only the highlighted dishes.
+     *
+     * @param locationId The unique identifier of the restaurant location to query.
+     * @return A {@link List} of {@link DishResponse} objects representing the speciality dishes
+     * for the specified location. Returns an empty list if no special dishes are found.
+     * @throws software.amazon.awssdk.services.dynamodb.model.DynamoDbException if the AWS SDK
+     * encounters a service or network error during the query operation.
      */
     public List<DishResponse> getSpecialityDishes(String locationId) {
-        ScanRequest scanRequest = ScanRequest.builder()
+        QueryRequest queryRequest = QueryRequest.builder()
                 .tableName(TABLE_PREFIX + "-MenuItems")
-                .filterExpression("locationId = :locationId AND #special = :isSpecial")
+                .indexName("Location-Index")
+                .keyConditionExpression("locationId = :locationId")
+                .filterExpression("#special = :isSpecial")
                 .expressionAttributeNames(Map.of("#special", "isSpecial"))
                 .expressionAttributeValues(Map.of(
                         ":locationId", DynamoDbMapper.str(locationId),
@@ -81,12 +94,10 @@ public class DishRepository {
                 ))
                 .build();
 
-        ScanResponse scanResponse = dynamoDB.scan(scanRequest);
+        QueryResponse queryResponse = dynamoDB.query(queryRequest);
 
-        List<DishResponse> dishes = new ArrayList<>();
-        for (var item : scanResponse.items()) {
-            dishes.add(DishResponseMapper.fromAttributeValue(item));
-        }
-        return dishes;
+        return queryResponse.items().stream()
+                .map(DishResponseMapper::fromAttributeValue)
+                .toList();
     }
 }
