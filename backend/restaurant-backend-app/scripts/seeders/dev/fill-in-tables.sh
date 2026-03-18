@@ -24,6 +24,7 @@ add_table() {
         --table-name "$TABLE_NAME" \
         --item "{
             \"tableId\": {\"S\": \"$TABLE_ID\"},
+            \"itemType\": {\"S\": \"TABLE\"},
             \"locationId\": {\"S\": \"$LOCATION_ID\"},
             \"tableNumber\": {\"N\": \"$TABLE_NUMBER\"},
             \"capacity\": {\"N\": \"$CAPACITY\"},
