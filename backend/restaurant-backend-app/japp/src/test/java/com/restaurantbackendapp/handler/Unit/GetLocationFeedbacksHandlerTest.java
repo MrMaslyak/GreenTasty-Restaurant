@@ -5,7 +5,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.handler.GetLocationFeedbacksHandler;
+import com.restaurantbackendapp.handler.locations.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import org.junit.jupiter.api.BeforeEach;

@@ -5,7 +5,7 @@ import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.handler.GetLocationFeedbacksHandler;
+import com.restaurantbackendapp.handler.locations.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import io.github.cdimascio.dotenv.Dotenv;
@@ -14,7 +14,6 @@ import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
-import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 import java.util.HashMap;
 import java.util.Map;
