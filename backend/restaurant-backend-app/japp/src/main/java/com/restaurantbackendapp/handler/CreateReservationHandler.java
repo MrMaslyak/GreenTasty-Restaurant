@@ -15,6 +15,7 @@ import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.RestaurantTable;
+import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.request.ReservationRequest;
 import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
@@ -150,7 +151,7 @@ public class CreateReservationHandler implements RouteHandler {
                     req.date + "T" + req.timeTo + ":00Z",
                     ReservationStatus.RESERVED,
                     false,
-                    "Customer",
+                    UserRole.CUSTOMER,
                     DynamoDbMapper.now()
             );
             saveReservation(reservation);

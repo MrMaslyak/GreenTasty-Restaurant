@@ -222,4 +222,3 @@ public class SignUpHandler implements RouteHandler {
         return generalResponse.count() > 0;
     }
 }
-
