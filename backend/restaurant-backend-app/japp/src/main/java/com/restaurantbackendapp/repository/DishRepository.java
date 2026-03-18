@@ -5,11 +5,9 @@ import javax.inject.Inject;
 import com.restaurantbackendapp.mapper.DishResponseMapper;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.response.DishResponse;
-import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
