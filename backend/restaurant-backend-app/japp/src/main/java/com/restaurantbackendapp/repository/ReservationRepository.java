@@ -12,10 +12,10 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
-import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.*;
+import java.util.stream.Collectors;
 
 import static com.restaurantbackendapp.util.RestaurantConstants.TIME_TO_CLEAN_MIN;
 
@@ -192,7 +192,7 @@ public class ReservationRepository {
                             parseIsoToMinutes(DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime")),
                             parseIsoToMinutes(DynamoDbAttributeHelper.getStringOrEmpty(item, "endTime"))
                     ))
-                    .toList();
+                    .collect(Collectors.toCollection(ArrayList::new));
         } catch (Exception e) {
             return Collections.emptyList();
         }
