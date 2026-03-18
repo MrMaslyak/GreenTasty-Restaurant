@@ -1,7 +1,8 @@
 package com.restaurantbackendapp.service;
 
 import com.restaurantbackendapp.exception.ItemNotFoundException;
-import com.restaurantbackendapp.handler.UpdateReservationHandler;
+import com.restaurantbackendapp.handler.HttpHeaders;
+import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.RestaurantTable;
@@ -13,6 +14,8 @@ import com.restaurantbackendapp.repository.FeedbackRepository;
 import com.restaurantbackendapp.repository.LocationRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
 import com.restaurantbackendapp.repository.TableRepository;
+import com.restaurantbackendapp.util.DateUtils;
+import com.restaurantbackendapp.util.RestaurantConstants;
 
 import javax.inject.Inject;
 import java.nio.file.AccessDeniedException;
@@ -20,9 +23,13 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+
+import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
 
 public class ReservationService {
 
@@ -79,6 +86,82 @@ public class ReservationService {
         return result;
     }
 
+    public CreateReservationResponse createReservation(String customerId, ReservationRequest req)
+            throws ItemNotFoundException {
+
+        if (req.locationId == null || req.tableNumber == null ||
+                req.date == null || req.timeFrom == null || req.timeTo == null || req.guestsNumber == null) {
+            throw new IllegalArgumentException("Missing required fields in reservation request");
+        }
+        int parsedNumber;
+        try {
+            Integer.parseInt(req.tableNumber);
+            parsedNumber = Integer.parseInt(req.guestsNumber);
+            if (parsedNumber <= 0) {
+                throw new NumberFormatException("guestsNumber must be a valid positive number");
+            }
+        } catch (NumberFormatException e) {
+            throw new NumberFormatException("tableNumber must be a valid number");
+        }
+
+
+
+        if (!DateUtils.isValidDateTimeFormat(req.date, req.timeFrom, req.timeTo)) {
+            throw new IllegalArgumentException("Invalid date or time format. Expected YYYY-MM-DD and HH:mm");
+        }
+
+        if (DateUtils.isDateInPast(req.date, req.timeFrom)) {
+            throw new IllegalArgumentException("Reservation time cannot be in the past");
+        }
+
+        if (!DateUtils.isTimeRangeValid(req.timeFrom, req.timeTo)) {
+            throw new IllegalArgumentException("timeTo must be after timeFrom");
+        }
+
+        RestaurantTable table = tableRepository.findByLocationAndNumber(req.locationId, req.tableNumber)
+                .orElseThrow(() -> new ItemNotFoundException(
+                        "Table not found for locationId: " + req.locationId + " and tableNumber: " + req.tableNumber));
+
+        if (table.capacity != null && parsedNumber > table.capacity) {
+            throw new IllegalArgumentException(String.format(
+                    "Table %s capacity (%d) is not enough for %d guests",
+                    req.tableNumber, table.capacity, parsedNumber));
+        }
+
+        if (reservationRepository.hasConflictCreation(table.tableId, req.date, req.timeFrom, req.timeTo)) {
+            throw new IllegalStateException("This table is already booked for the selected time");
+        }
+
+        String reservationId = UUID.randomUUID().toString();
+        Reservation reservation = new Reservation(
+                reservationId,
+                customerId,
+                table.waiterId,
+                table.tableId,
+                table.locationId,
+                parsedNumber,
+                req.date + "T" + req.timeFrom + ":00Z",
+                req.date + "T" + req.timeTo + ":00Z",
+                ReservationStatus.RESERVED,
+                false,
+                UserRole.CUSTOMER,
+                DynamoDbMapper.now()
+        );
+
+        reservationRepository.save(reservation);
+
+        return new CreateReservationResponse(
+                reservationId,
+                customerId,
+                reservation.waiterId,
+                reservation.tableId,
+                req.date,
+                req.timeFrom + "-" + req.timeTo,
+                reservation.guestsCount,
+                reservation.status
+        );
+    }
+
     public UpdateReservationResponse updateReservation(String reservationId, String callerId, UpdateReservationHandler.UpdateFields fields)
             throws ItemNotFoundException, AccessDeniedException {
 
@@ -93,24 +176,48 @@ public class ReservationService {
             throw new IllegalArgumentException("Only reservations with status RESERVED can be modified");
         }
 
-        if (isTooLateToModify(fields.date(), fields.timeFrom())) {
+        LocalTime timeFrom = parseTime(fields.timeFrom());
+        LocalTime timeTo = timeFrom.plusMinutes(RestaurantConstants.TIME_TO_EAT_MIN);
+
+        LocalTime opening = LocalTime.of(RestaurantConstants.WORK_START_HOUR, 0);
+        LocalTime closing = LocalTime.of(RestaurantConstants.WORK_END_HOUR, 0);
+
+        if (timeFrom.isBefore(opening)) {
+            throw new IllegalArgumentException("Reservation start time cannot be before opening hours (10:00).");
+        }
+        if (timeTo.isAfter(closing) || timeTo.isBefore(timeFrom)) {
+            throw new IllegalArgumentException("Reservation duration exceeds closing time (22:00).");
+        }
+
+        int guests;
+        try {
+            guests = Integer.parseInt(fields.guestsNumber());
+            if (guests <= 0) throw new IllegalArgumentException("Guests count must be a positive number.");
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Guests count must be a valid number.");
+        }
+
+        String date = extractDate(existing.startTime);
+        String timeToStr = timeTo.format(DateTimeFormatter.ofPattern("HH:mm"));
+
+        if (isTooLateToModify(date, fields.timeFrom())) {
             throw new IllegalArgumentException("Modification is not allowed less than 30 minutes before reservation time");
         }
 
-        if (reservationRepository.hasConflict(existing.tableId, fields.date(), fields.timeFrom(), fields.timeTo())) {
+        if (reservationRepository.hasConflictUpdate(reservationId, existing.tableId, date, fields.timeFrom(), timeToStr)) {
             throw new IllegalStateException("This table is already booked for the selected time");
         }
 
         RestaurantTable table = tableRepository.findById(existing.tableId)
                 .orElseThrow(() -> new ItemNotFoundException("Table not found"));
 
-        if (table.capacity < Integer.parseInt(fields.guests())) {
+        if (table.capacity != null && guests > table.capacity) {
             throw new IllegalArgumentException("Table capacity is not enough");
         }
 
         String locationAddress = locationRepository.getLocationAddressById(table.locationId);
 
-        reservationRepository.update(reservationId, fields);
+        reservationRepository.update(reservationId, date, fields.timeFrom(), timeToStr, String.valueOf(guests));
 
         return new UpdateReservationResponse(
                 reservationId,
@@ -119,9 +226,9 @@ public class ReservationService {
                 existing.waiterId,
                 existing.tableId,
                 table.tableNumber,
-                fields.date(),
-                fields.timeFrom() + "-" + fields.timeTo(),
-                Integer.parseInt(fields.guests()),
+                date,
+                fields.timeFrom() + "-" + timeToStr,
+                guests,
                 existing.status
         );
     }
@@ -165,53 +272,6 @@ public class ReservationService {
         );
     }
 
-    public CreateReservationResponse createReservation(String customerId, ReservationRequest req, int parsedGuestsNumber)
-            throws ItemNotFoundException {
-
-        RestaurantTable table = tableRepository.findByLocationAndNumber(req.locationId, req.tableNumber)
-                .orElseThrow(() -> new ItemNotFoundException(
-                        "Table not found for locationId: " + req.locationId + " and tableNumber: " + req.tableNumber));
-
-        if (table.capacity != null && parsedGuestsNumber > table.capacity) {
-            throw new IllegalArgumentException(String.format(
-                    "Table %s capacity (%d) is not enough for %d guests",
-                    req.tableNumber, table.capacity, parsedGuestsNumber));
-        }
-
-        if (reservationRepository.hasConflict(table.tableId, req.date, req.timeFrom, req.timeTo)) {
-            throw new IllegalStateException("This table is already booked for the selected time");
-        }
-
-        String reservationId = UUID.randomUUID().toString();
-        Reservation reservation = new Reservation(
-                reservationId,
-                customerId,
-                table.waiterId,
-                table.tableId,
-                table.locationId,
-                parsedGuestsNumber,
-                req.date + "T" + req.timeFrom + ":00Z",
-                req.date + "T" + req.timeTo + ":00Z",
-                ReservationStatus.RESERVED,
-                false,
-                UserRole.CUSTOMER,
-                DynamoDbMapper.now()
-        );
-
-        reservationRepository.save(reservation);
-
-        return new CreateReservationResponse(
-                reservationId,
-                customerId,
-                reservation.waiterId,
-                reservation.tableId,
-                req.date,
-                req.timeFrom + "-" + req.timeTo,
-                reservation.guestsCount,
-                reservation.status
-        );
-    }
-
     // ── private helpers ────────────────────────────────────────────────────────
 
     private boolean isTooLateToModify(String date, String timeFrom) {
@@ -236,5 +296,13 @@ public class ReservationService {
         }
         int tIndex = dateTime.indexOf('T');
         return (tIndex >= 0 && tIndex + 1 < dateTime.length()) ? dateTime.substring(tIndex + 1) : "";
+    }
+
+    private LocalTime parseTime(String time) {
+        try {
+            return LocalTime.parse(time, DateTimeFormatter.ofPattern("HH:mm"));
+        } catch (DateTimeParseException e) {
+            throw new IllegalArgumentException("timeFrom must be in a valid HH:mm format.");
+        }
     }
 }

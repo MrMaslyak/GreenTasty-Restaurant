@@ -1,7 +1,7 @@
 package com.restaurantbackendapp.repository;
 
 import com.restaurantbackendapp.di.annotation.TablePrefix;
-import com.restaurantbackendapp.handler.UpdateReservationHandler;
+import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
@@ -49,7 +49,7 @@ public class ReservationRepository {
      *
      * @param reservationId The UUID of the reservation to fetch.
      * @return An {@link Optional} containing the {@link Reservation} if found, or an empty Optional if it does not exist.
-     * @throws software.amazon.awssdk.services.dynamodb.model.DynamoDbException if the AWS SDK encounters a service or network error.
+     * @throws DynamoDbException if the AWS SDK encounters a service or network error.
      */
     public Optional<Reservation> findById(String reservationId) {
         GetItemRequest request = GetItemRequest.builder()
@@ -76,8 +76,8 @@ public class ReservationRepository {
      * @param reservationId The UUID of the reservation to update.
      * @param status        The new status to apply. Must exactly match a defined {@link ReservationStatus} enum name.
      * @throws IllegalArgumentException if the provided status string does not match any valid {@link ReservationStatus}.
-     * @throws software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException if the reservationId does not exist in the table.
-     * @throws software.amazon.awssdk.services.dynamodb.model.DynamoDbException if the AWS SDK encounters a service or network error.
+     * @throws ConditionalCheckFailedException if the reservationId does not exist in the table.
+     * @throws DynamoDbException if the AWS SDK encounters a service or network error.
      */
     public void updateStatus(String reservationId, String status) {
         UpdateItemRequest updateItemRequest = UpdateItemRequest.builder()
@@ -99,8 +99,8 @@ public class ReservationRepository {
      * that it does not accidentally overwrite an existing reservation with the same ID.
      *
      * @param reservation The {@link Reservation} object to be saved.
-     * @throws software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException if a reservation with the exact same ID already exists.
-     * @throws software.amazon.awssdk.services.dynamodb.model.DynamoDbException if the AWS SDK encounters a service or network error.
+     * @throws ConditionalCheckFailedException if a reservation with the exact same ID already exists.
+     * @throws DynamoDbException if the AWS SDK encounters a service or network error.
      */
     public void save(Reservation reservation) {
         dynamoDB.putItem(PutItemRequest.builder()
@@ -121,7 +121,7 @@ public class ReservationRepository {
      * @param customerId The unique identifier of the customer whose reservations are to be fetched.
      * @return A {@link List} of {@link Reservation} objects. Returns an empty list if no
      * reservations are found for the provided customerId.
-     * @throws software.amazon.awssdk.services.dynamodb.model.DynamoDbException if the AWS SDK encounters a service or network error.
+     * @throws DynamoDbException if the AWS SDK encounters a service or network error.
      */
     public List<Reservation> findByCustomerId(String customerId) {
         QueryRequest queryRequest = QueryRequest.builder()
@@ -153,23 +153,23 @@ public class ReservationRepository {
      * rather than creating a new, incomplete record (preventing an accidental upsert).
      *
      * @param reservationId The unique identifier of the reservation to update.
-     * @param fields        The {@link UpdateReservationHandler.UpdateFields} object containing the new date,
+     * @param date        The {@link UpdateReservationHandler.UpdateFields} object containing the new date,
      * start time, end time, and guest count.
-     * @throws software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException if a reservation
+     * @throws ConditionalCheckFailedException if a reservation
      * with the specified ID does not exist in the table.
-     * @throws software.amazon.awssdk.services.dynamodb.model.DynamoDbException if the AWS SDK encounters a
+     * @throws DynamoDbException if the AWS SDK encounters a
      * service or network error.
      */
-    public void update(String reservationId, UpdateReservationHandler.UpdateFields fields) {
+    public void update(String reservationId, String date, String timeFrom, String timeTo, String guests) {
         dynamoDB.updateItem(UpdateItemRequest.builder()
                 .tableName(tableFullName)
                 .key(Map.of("reservationId", AttributeValue.builder().s(reservationId).build()))
                 .updateExpression("SET startTime = :st, endTime = :et, guestsCount = :gc")
                 .conditionExpression("attribute_exists(reservationId)")
                 .expressionAttributeValues(Map.of(
-                        ":st", DynamoDbMapper.str(fields.date() + "T" + fields.timeFrom() + ":00Z"),
-                        ":et", DynamoDbMapper.str(fields.date() + "T" + fields.timeTo() + ":00Z"),
-                        ":gc", DynamoDbMapper.num(fields.guests())
+                        ":st", DynamoDbMapper.str(date + "T" + timeFrom + ":00Z"),
+                        ":et", DynamoDbMapper.str(date + "T" + timeTo + ":00Z"),
+                        ":gc", DynamoDbMapper.num(guests)
                 ))
                 .build());
     }
@@ -225,7 +225,7 @@ public class ReservationRepository {
         return 0;
     }
 
-    public boolean hasConflict(String tableId, String date, String timeFrom, String timeTo) {
+    public boolean hasConflictCreation(String tableId, String date, String timeFrom, String timeTo) {
         try {
             ScanRequest scanRequest = ScanRequest.builder()
                     .tableName(tableFullName)
@@ -280,6 +280,45 @@ public class ReservationRepository {
         }
 
         return false;
+    }
+
+    public boolean hasConflictUpdate(String currentReservationId, String tableId,
+                                     String date, String timeFrom, String timeTo) {
+        try {
+            ScanRequest scanRequest = ScanRequest.builder()
+                    .tableName(tableFullName)
+                    .filterExpression("tableId = :tid" +
+                            " AND begins_with(startTime, :date)" +
+                            " AND reservationId <> :selfId" +
+                            " AND #s <> :cancelled")
+                    .expressionAttributeNames(Map.of("#s", "status"))
+                    .expressionAttributeValues(Map.of(
+                            ":tid", AttributeValue.builder().s(tableId).build(),
+                            ":date", AttributeValue.builder().s(date).build(),
+                            ":selfId", AttributeValue.builder().s(currentReservationId).build(),
+                            ":cancelled", AttributeValue.builder().s(ReservationStatus.CANCELED.toString()).build()
+                    ))
+                    .build();
+
+            List<Map<String, AttributeValue>> reservations = dynamoDB.scan(scanRequest).items();
+            int reqFrom = parseMinutes(timeFrom);
+            int reqTo = parseMinutes(timeTo);
+
+            for (var res : reservations) {
+                String st = DynamoDbAttributeHelper.getStringOrEmpty(res, "startTime");
+                String et = DynamoDbAttributeHelper.getStringOrEmpty(res, "endTime");
+                int existFrom = parseMinutes(st.length() >= 16 ? st.substring(11, 16) : "");
+                int existTo = parseMinutes(et.length() >= 16 ? et.substring(11, 16) : "") + 15;
+                if (reqFrom < existTo && reqTo > existFrom) return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+    private int parseMinutes(String time) {
+        if (time == null || !time.contains(":")) return 0;
+        String[] parts = time.split(":");
+        return Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
     }
 
     private static OffsetDateTime tryParseIsoDateTime(String isoDateTime) {
