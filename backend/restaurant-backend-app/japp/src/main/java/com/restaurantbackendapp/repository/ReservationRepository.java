@@ -171,19 +171,23 @@ public class ReservationRepository {
 
     /**
      * Retrieves all taken time slots for a specific table on a specific date.
-     * Used by AvailabilityScheduler to calculate free slots.
+     * <p>
+     * Optimized to use a composite GSI (tableId-startTime-index). By moving the date check
+     * from a FilterExpression to a KeyConditionExpression using 'begins_with',
+     * DynamoDB only reads the relevant items for that specific day.
      *
      * @param tableId The unique identifier of the table.
-     * @param date    The date to check in format YYYY-MM-DD.
-     * @return A list of Interval objects representing taken time slots.
+     * @param date    The date to check (YYYY-MM-DD).
+     * @return A list of {@link AvailabilityScheduler.Interval} objects representing occupied slots.
      */
     public List<AvailabilityScheduler.Interval> findTakenSlots(String tableId, String date) {
         try {
             QueryRequest queryRequest = QueryRequest.builder()
                     .tableName(tableFullName)
-                    .indexName("tableId-index")
-                    .keyConditionExpression("tableId = :tid")
-                    .filterExpression("begins_with(startTime, :date) AND #status <> :cancelled")
+                    .indexName("tableId-startTime-index")
+                    .keyConditionExpression("tableId = :tid AND begins_with(startTime, :date)")
+                    .filterExpression("#status <> :cancelled")
+                    .projectionExpression("startTime, endTime")
                     .expressionAttributeNames(Map.of("#status", "status"))
                     .expressionAttributeValues(Map.of(
                             ":tid", AttributeValue.builder().s(tableId).build(),
@@ -194,17 +198,12 @@ public class ReservationRepository {
 
             QueryResponse response = dynamoDB.query(queryRequest);
 
-            List<AvailabilityScheduler.Interval> takenSlots = new ArrayList<>();
-            for (var item : response.items()) {
-                String startIso = DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime");
-                String endIso = DynamoDbAttributeHelper.getStringOrEmpty(item, "endTime");
-                takenSlots.add(new AvailabilityScheduler.Interval(
-                        parseIsoToMinutes(startIso),
-                        parseIsoToMinutes(endIso)
-                ));
-            }
-
-            return takenSlots;
+            return response.items().stream()
+                    .map(item -> new AvailabilityScheduler.Interval(
+                            parseIsoToMinutes(DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime")),
+                            parseIsoToMinutes(DynamoDbAttributeHelper.getStringOrEmpty(item, "endTime"))
+                    ))
+                    .toList();
 
         } catch (Exception e) {
             return new ArrayList<>();

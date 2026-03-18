@@ -95,7 +95,7 @@ public class TableService {
     private List<TableResponse> getAllTablesWithSlots(
             Integer guests, LocalDate date, LocalTime timeFrom) {
 
-        List<RestaurantTable> tables = tableRepository.findAll(guests);
+        List<RestaurantTable> tables = tableRepository.findByCapacity(guests);
 
         Map<String, LocationResponse> locationCache = new HashMap<>();
 
