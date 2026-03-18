@@ -1,6 +1,7 @@
 package com.restaurantbackendapp.repository;
 
 import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -117,5 +118,36 @@ public class TableRepository {
                 DynamoDbAttributeHelper.getIntegerOrNull(item, "tableNumber"),
                 DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId")
         );
+    }
+
+    public Integer findTableNumberById(String tableId) {
+        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
+                .tableName(TABLE_NAME)
+                .key(Map.of("tableId", AttributeValue.builder().s(tableId).build()))
+                .build());
+
+        if (!response.hasItem()) {
+            return 0;
+        }
+
+        AttributeValue tableNumberAttr = response.item().get("tableNumber");
+
+        return (tableNumberAttr != null && tableNumberAttr.n() != null)
+                ? Integer.parseInt(tableNumberAttr.n())
+                : 0;
+    }
+
+    public Integer findCapacityById(String tableId) {
+        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
+                .tableName(TABLE_NAME)
+                .key(Map.of("tableId", AttributeValue.builder().s(tableId).build()))
+                .build());
+        if (!response.hasItem()) {
+            return 0;
+        }
+        AttributeValue capacityAttr = response.item().get("capacity");
+        return (capacityAttr != null && capacityAttr.n() != null)
+                ? Integer.parseInt(capacityAttr.n())
+                : 0;
     }
 }

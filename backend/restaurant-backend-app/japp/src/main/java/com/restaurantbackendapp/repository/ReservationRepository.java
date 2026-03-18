@@ -6,6 +6,7 @@ import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
@@ -165,5 +166,45 @@ public class ReservationRepository {
                         ":gc", DynamoDbMapper.num(fields.guests())
                 ))
                 .build());
+    }
+
+    public boolean hasConflict(String currentReservationId, String tableId,
+                               String date, String timeFrom, String timeTo) {
+        try {
+            ScanRequest scanRequest = ScanRequest.builder()
+                    .tableName(tableFullName)
+                    .filterExpression("tableId = :tid" +
+                            " AND begins_with(startTime, :date)" +
+                            " AND reservationId <> :selfId" +
+                            " AND #s <> :cancelled")
+                    .expressionAttributeNames(Map.of("#s", "status"))
+                    .expressionAttributeValues(Map.of(
+                            ":tid", AttributeValue.builder().s(tableId).build(),
+                            ":date", AttributeValue.builder().s(date).build(),
+                            ":selfId", AttributeValue.builder().s(currentReservationId).build(),
+                            ":cancelled", AttributeValue.builder().s(ReservationStatus.CANCELED.toString()).build()
+                    ))
+                    .build();
+
+            List<Map<String, AttributeValue>> reservations = dynamoDB.scan(scanRequest).items();
+            int reqFrom = parseMinutes(timeFrom);
+            int reqTo = parseMinutes(timeTo);
+
+            for (var res : reservations) {
+                String st = DynamoDbAttributeHelper.getStringOrEmpty(res, "startTime");
+                String et = DynamoDbAttributeHelper.getStringOrEmpty(res, "endTime");
+                int existFrom = parseMinutes(st.length() >= 16 ? st.substring(11, 16) : "");
+                int existTo = parseMinutes(et.length() >= 16 ? et.substring(11, 16) : "") + 15;
+                if (reqFrom < existTo && reqTo > existFrom) return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    private int parseMinutes(String time) {
+        if (time == null || !time.contains(":")) return 0;
+        String[] parts = time.split(":");
+        return Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
     }
 }
