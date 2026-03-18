@@ -9,6 +9,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.dishes.GetPopularDishesHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.model.response.DishResponse;
+import com.restaurantbackendapp.repository.DishRepository;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.service.DishService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -62,7 +65,11 @@ class GetPopularDishesIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            handler = new GetPopularDishesHandler(objectMapper, dynamoDB, tablePrefix);
+            DishRepository dishRepository = new DishRepository(dynamoDB, tablePrefix);
+            LocationRepository locationRepository = new LocationRepository(dynamoDB,tablePrefix);
+            DishService feedbackService = new DishService(dishRepository, locationRepository);
+
+            handler = new GetPopularDishesHandler(objectMapper, feedbackService);
 
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);

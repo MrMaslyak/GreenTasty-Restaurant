@@ -8,6 +8,9 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.dishes.GetSpecialityDishesHandler;
 import com.restaurantbackendapp.model.response.DishResponse;
+import com.restaurantbackendapp.repository.DishRepository;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.service.DishService;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -47,7 +50,12 @@ public class GetSpecialityDishesHandlerTest {
         // Context logger is stubbed but only needed in error cases, use lenient to avoid unnecessary stubbing
         lenient().when(context.getLogger()).thenReturn(logger);
         objectMapper = new ObjectMapper();
-        handler = new GetSpecialityDishesHandler(TABLE_PREFIX, objectMapper, dynamoDB);
+
+        DishRepository dishRepository = new DishRepository(dynamoDB, TABLE_PREFIX);
+        LocationRepository locationRepository = new LocationRepository(dynamoDB, TABLE_PREFIX);
+        DishService dishService = new DishService(dishRepository, locationRepository);
+
+        handler = new GetSpecialityDishesHandler(objectMapper, dishService);
     }
 
     // ===== HELPER METHODS =====

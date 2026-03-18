@@ -8,6 +8,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.locations.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
+import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.service.FeedbackService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -71,7 +73,12 @@ class GetLocationFeedbacksIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            handler = new GetLocationFeedbacksHandler(tablePrefix, objectMapper, dynamoDB);
+
+            FeedbackRepository feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
+
+            FeedbackService feedbackService = new FeedbackService(feedbackRepository);
+
+            handler = new GetLocationFeedbacksHandler(objectMapper, feedbackService);
 
             // Mock Lambda Context and Logger
             context = mock(Context.class);

@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.util.HashMap;
 import java.util.Map;
 
+import static com.restaurantbackendapp.service.FeedbackService.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 @DisplayName("FeedbacksListValidator Tests")
@@ -17,69 +18,69 @@ public class FeedbacksListValidatorTest {
     @DisplayName("Should validate CUISINE_EXPERIENCE type as valid")
     void testValidCuisineExperienceType() {
         // Arrange & Act & Assert
-        assertTrue(FeedbacksListValidator.isValidFeedbackType("CUISINE_EXPERIENCE"));
+        assertTrue(isValidFeedbackType("CUISINE_EXPERIENCE"));
     }
 
     @Test
     @DisplayName("Should validate SERVICE_QUALITY type as valid")
     void testValidServiceQualityType() {
         // Arrange & Act & Assert
-        assertTrue(FeedbacksListValidator.isValidFeedbackType("SERVICE_QUALITY"));
+        assertTrue(isValidFeedbackType("SERVICE_QUALITY"));
     }
 
     @Test
     @DisplayName("Should reject invalid feedback type")
     void testInvalidFeedbackType() {
         // Arrange & Act & Assert
-        assertFalse(FeedbacksListValidator.isValidFeedbackType("INVALID_TYPE"));
+        assertFalse(isValidFeedbackType("INVALID_TYPE"));
     }
 
     @Test
     @DisplayName("Should reject null feedback type")
     void testNullFeedbackType() {
         // Arrange & Act & Assert
-        assertFalse(FeedbacksListValidator.isValidFeedbackType(null));
+        assertFalse(isValidFeedbackType(null));
     }
 
     @Test
     @DisplayName("Should reject empty feedback type")
     void testEmptyFeedbackType() {
         // Arrange & Act & Assert
-        assertFalse(FeedbacksListValidator.isValidFeedbackType(""));
+        assertFalse(isValidFeedbackType(""));
     }
 
     @Test
     @DisplayName("Should reject lowercase feedback type")
     void testLowercaseFeedbackType() {
         // Arrange & Act & Assert
-        assertFalse(FeedbacksListValidator.isValidFeedbackType("cuisine_experience"));
-        assertFalse(FeedbacksListValidator.isValidFeedbackType("service_quality"));
+        assertFalse(isValidFeedbackType("cuisine_experience"));
+        assertFalse(isValidFeedbackType("service_quality"));
     }
 
     @Test
     @DisplayName("Should reject mixed case feedback type")
     void testMixedCaseFeedbackType() {
         // Arrange & Act & Assert
-        assertFalse(FeedbacksListValidator.isValidFeedbackType("Cuisine_Experience"));
-        assertFalse(FeedbacksListValidator.isValidFeedbackType("Service_Quality"));
+        assertFalse(isValidFeedbackType("Cuisine_Experience"));
+        assertFalse(isValidFeedbackType("Service_Quality"));
     }
 
     @Test
     @DisplayName("Should reject feedback type with extra whitespace")
     void testFeedbackTypeWithWhitespace() {
         // Arrange & Act & Assert
-        assertFalse(FeedbacksListValidator.isValidFeedbackType(" CUISINE_EXPERIENCE"));
-        assertFalse(FeedbacksListValidator.isValidFeedbackType("CUISINE_EXPERIENCE "));
-        assertFalse(FeedbacksListValidator.isValidFeedbackType(" CUISINE_EXPERIENCE "));
+        assertFalse(isValidFeedbackType(" CUISINE_EXPERIENCE"));
+        assertFalse(isValidFeedbackType("CUISINE_EXPERIENCE "));
+        assertFalse(isValidFeedbackType(" CUISINE_EXPERIENCE "));
     }
 
     @Test
     @DisplayName("Should reject similar but incorrect feedback type")
     void testSimilarButIncorrectFeedbackType() {
         // Arrange & Act & Assert
-        assertFalse(FeedbacksListValidator.isValidFeedbackType("CUISINE_EXPERIENCES")); // plural
-        assertFalse(FeedbacksListValidator.isValidFeedbackType("SERVICE_QUALITIES")); // plural
-        assertFalse(FeedbacksListValidator.isValidFeedbackType("CUISINE_EXPERIENEC")); // typo
+        assertFalse(isValidFeedbackType("CUISINE_EXPERIENCES")); // plural
+        assertFalse(isValidFeedbackType("SERVICE_QUALITIES")); // plural
+        assertFalse(isValidFeedbackType("CUISINE_EXPERIENEC")); // typo
     }
 
     // ========== PAGE PARSING TESTS ==========
@@ -91,7 +92,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("page", "5");
 
         // Act
-        int result = FeedbacksListValidator.parsePage(queryParams);
+        int result = parsePage(queryParams);
 
         // Assert
         assertEquals(5, result);
@@ -105,7 +106,7 @@ public class FeedbacksListValidatorTest {
         queryParams.put("size", "20"); // Other params present
 
         // Act
-        int result = FeedbacksListValidator.parsePage(queryParams);
+        int result = parsePage(queryParams);
 
         // Assert
         assertEquals(0, result);
@@ -115,7 +116,7 @@ public class FeedbacksListValidatorTest {
     @DisplayName("Should default to 0 when queryParams is null")
     void testParsePageNullParams() {
         // Arrange & Act
-        int result = FeedbacksListValidator.parsePage(null);
+        int result = parsePage(null);
 
         // Assert
         assertEquals(0, result);
@@ -128,7 +129,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("page", "not-a-number");
 
         // Act
-        int result = FeedbacksListValidator.parsePage(queryParams);
+        int result = parsePage(queryParams);
 
         // Assert
         assertEquals(0, result);
@@ -141,7 +142,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("page", "-5");
 
         // Act
-        int result = FeedbacksListValidator.parsePage(queryParams);
+        int result = parsePage(queryParams);
 
         // Assert
         assertEquals(0, result); // Negative values are clamped to 0
@@ -154,7 +155,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("page", "");
 
         // Act
-        int result = FeedbacksListValidator.parsePage(queryParams);
+        int result = parsePage(queryParams);
 
         // Assert
         assertEquals(0, result);
@@ -167,7 +168,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("page", "0");
 
         // Act
-        int result = FeedbacksListValidator.parsePage(queryParams);
+        int result = parsePage(queryParams);
 
         // Assert
         assertEquals(0, result);
@@ -180,7 +181,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("page", "1000");
 
         // Act
-        int result = FeedbacksListValidator.parsePage(queryParams);
+        int result = parsePage(queryParams);
 
         // Assert
         assertEquals(1000, result);
@@ -193,7 +194,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("page", "5.7");
 
         // Act
-        int result = FeedbacksListValidator.parsePage(queryParams);
+        int result = parsePage(queryParams);
 
         // Assert
         assertEquals(0, result); // Invalid format, defaults to 0
@@ -208,7 +209,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("size", "50");
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(50, result);
@@ -222,7 +223,7 @@ public class FeedbacksListValidatorTest {
         queryParams.put("page", "0"); // Other params present
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(20, result);
@@ -232,7 +233,7 @@ public class FeedbacksListValidatorTest {
     @DisplayName("Should default to 20 when queryParams is null")
     void testParseSizeNullParams() {
         // Arrange & Act
-        int result = FeedbacksListValidator.parseSize(null);
+        int result = parseSize(null);
 
         // Assert
         assertEquals(20, result);
@@ -245,7 +246,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("size", "not-a-number");
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(20, result);
@@ -258,7 +259,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("size", "-10");
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(20, result); // Negative values default to 20
@@ -271,7 +272,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("size", "0");
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(20, result); // Zero defaults to 20
@@ -284,7 +285,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("size", "");
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(20, result);
@@ -297,7 +298,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("size", "1");
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(1, result);
@@ -310,7 +311,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("size", "20");
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(20, result);
@@ -323,7 +324,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("size", "1000");
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(1000, result);
@@ -336,7 +337,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("size", "50.7");
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(20, result); // Invalid format, defaults to 20
@@ -351,8 +352,8 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("page", "3", "size", "25");
 
         // Act
-        int page = FeedbacksListValidator.parsePage(queryParams);
-        int size = FeedbacksListValidator.parseSize(queryParams);
+        int page = parsePage(queryParams);
+        int size = parseSize(queryParams);
 
         // Assert
         assertEquals(3, page);
@@ -366,8 +367,8 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("page", "  5  ", "size", "  30  ");
 
         // Act
-        int page = FeedbacksListValidator.parsePage(queryParams);
-        int size = FeedbacksListValidator.parseSize(queryParams);
+        int page = parsePage(queryParams);
+        int size = parseSize(queryParams);
 
         // Assert
         assertEquals(0, page); // Whitespace makes it invalid
@@ -381,8 +382,8 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = new HashMap<>();
 
         // Act
-        int page = FeedbacksListValidator.parsePage(queryParams);
-        int size = FeedbacksListValidator.parseSize(queryParams);
+        int page = parsePage(queryParams);
+        int size = parseSize(queryParams);
 
         // Assert
         assertEquals(0, page);
@@ -398,7 +399,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("page", String.valueOf(Integer.MAX_VALUE));
 
         // Act
-        int result = FeedbacksListValidator.parsePage(queryParams);
+        int result = parsePage(queryParams);
 
         // Assert
         assertEquals(Integer.MAX_VALUE, result);
@@ -411,7 +412,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("size", String.valueOf(Integer.MAX_VALUE));
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(Integer.MAX_VALUE, result);
@@ -424,7 +425,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("page", String.valueOf(Integer.MIN_VALUE));
 
         // Act
-        int result = FeedbacksListValidator.parsePage(queryParams);
+        int result = parsePage(queryParams);
 
         // Assert
         assertEquals(0, result); // Negative values clamped to 0
@@ -437,7 +438,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("size", String.valueOf(Integer.MIN_VALUE));
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(20, result); // Negative values default to 20
@@ -450,7 +451,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("page", "1e5");
 
         // Act
-        int result = FeedbacksListValidator.parsePage(queryParams);
+        int result = parsePage(queryParams);
 
         // Assert
         assertEquals(0, result); // Invalid format
@@ -463,7 +464,7 @@ public class FeedbacksListValidatorTest {
         Map<String, String> queryParams = Map.of("size", "1e5");
 
         // Act
-        int result = FeedbacksListValidator.parseSize(queryParams);
+        int result = parseSize(queryParams);
 
         // Assert
         assertEquals(20, result); // Invalid format

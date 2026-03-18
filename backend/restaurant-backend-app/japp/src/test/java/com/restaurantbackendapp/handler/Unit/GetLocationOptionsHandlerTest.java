@@ -8,6 +8,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.locations.GetLocationOptionsHandler;
 import com.restaurantbackendapp.model.response.LocationBriefResponse;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.service.LocationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,7 +50,9 @@ public class GetLocationOptionsHandlerTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        handler = new GetLocationOptionsHandler(TABLE_PREFIX, objectMapper, dynamoDbClient);
+        LocationRepository locationRepository = new LocationRepository(dynamoDbClient, TABLE_PREFIX);
+        LocationService locationService = new LocationService(locationRepository);
+        handler = new GetLocationOptionsHandler(objectMapper, locationService);
     }
 
     // ===== SUCCESS CASES =====
