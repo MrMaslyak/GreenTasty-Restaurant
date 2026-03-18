@@ -55,7 +55,6 @@ public class FeedbackRepository {
      * a service or network error during the query operation.
      */
     public List<FeedbackByLocationResponse> getFeedbacksByLocationIdIndex(String locationId, String type) {
-        Map<String, String> expressionAttributesNames = Map.of("#typ", "type");
         Map<String, AttributeValue> expressionAttributeValues = Map.of(
                 ":locId", AttributeValue.builder().s(locationId).build(),
                 ":typeVal", AttributeValue.builder().s(type).build()
@@ -66,7 +65,11 @@ public class FeedbackRepository {
                 .indexName("locationId-index")
                 .keyConditionExpression("locationId = :locId")
                 .filterExpression("#typ = :typeVal")
-                .expressionAttributeNames(expressionAttributesNames)
+                .projectionExpression("feedbackId, rating, #comment, createdAt, isAnonymous, firstName, avatarUrl")
+                .expressionAttributeNames(Map.of(
+                        "#typ", "type",
+                        "#comment", "comment" // 'comment' is occasionally a reserved word in some DB contexts; safer to alias
+                ))
                 .expressionAttributeValues(expressionAttributeValues)
                 .build();
 
@@ -76,23 +79,28 @@ public class FeedbackRepository {
     }
 
     /**
-     * Retrieves a list of feedback associated with a specific reservation.
+     * Retrieves all feedback associated with a specific reservation.
      * <p>
-     * This method performs a highly efficient lookup by querying the {@code reservationId-index}
-     * Global Secondary Index (GSI). It uses the reservation ID as the partition key to instantly
-     * locate the relevant feedback, completely avoiding a full table scan.
+     * This method utilizes the {@code reservationId-index} GSI to perform a targeted
+     * query. It uses a ProjectionExpression to fetch only the fields required by
+     * {@link FeedbackInformation}, ensuring efficient memory usage and network
+     * throughput. Reserved words such as 'comment', 'rating', and 'type' are
+     * handled via Expression Attribute Names.
      *
-     * @param reservationId The unique identifier of the reservation to fetch feedback for.
-     * @return A {@link List} of {@link FeedbackInformation} objects containing the feedback details.
-     * Returns an empty list if no feedback is found for the given reservation.
-     * @throws software.amazon.awssdk.services.dynamodb.model.DynamoDbException if the AWS SDK
-     * encounters a service or network error during the query operation.
+     * @param reservationId The unique identifier for the reservation.
+     * @return A {@link List} of {@link FeedbackInformation} objects.
      */
     public List<FeedbackInformation> getFeedbacksByReservationId(String reservationId) {
         QueryRequest queryRequest = QueryRequest.builder()
                 .tableName(TABLE_PREFIX + "-Feedback")
                 .indexName("reservationId-index")
                 .keyConditionExpression("reservationId = :reservationId")
+                .projectionExpression("feedbackId, #comm, createdAt, firstName, lastName, isAnonymous, isModerated, locationId, #rate, #typ")
+                .expressionAttributeNames(Map.of(
+                        "#comm", "comment",
+                        "#rate", "rating",
+                        "#typ", "type"
+                ))
                 .expressionAttributeValues(Map.of(
                         ":reservationId", AttributeValue.builder().s(reservationId).build()
                 ))

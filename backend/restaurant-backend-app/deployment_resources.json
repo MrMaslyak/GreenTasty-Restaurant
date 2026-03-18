@@ -196,12 +196,26 @@
         "index_sort_key_name": "orderCount",
         "index_sort_key_type": "N",
         "projection_type": "INCLUDE",
-        "attributes_to_project": ["dishId", "name", "price", "weight", "dishUrl"]
+        "attributes_to_project": [
+          "dishId",
+          "name",
+          "price",
+          "weight",
+          "dishUrl"
+        ]
       },
       {
         "name": "Location-Index",
         "index_key_name": "locationId",
-        "index_key_type": "S"
+        "index_key_type": "S",
+        "projection_type": "INCLUDE",
+        "attributes_to_project": [
+          "dishId",
+          "name",
+          "price",
+          "weight",
+          "dishUrl"
+        ]
       }
     ],
     "tags": {}
@@ -217,12 +231,36 @@
       {
         "name": "reservationId-index",
         "index_key_name": "reservationId",
-        "index_key_type": "S"
+        "index_key_type": "S",
+        "projection_type": "INCLUDE",
+        "attributes_to_project": [
+          "feedbackId",
+          "rating",
+          "comment",
+          "createdAt",
+          "isAnonymous",
+          "firstName",
+          "lastName",
+          "isModerated",
+          "locationId",
+          "type",
+          "avatarUrl"
+        ]
       },
       {
         "name": "locationId-index",
         "index_key_name": "locationId",
-        "index_key_type": "S"
+        "index_key_type": "S",
+        "projection_type": "INCLUDE",
+        "attributes_to_project": [
+          "feedbackId",
+          "rating",
+          "comment",
+          "createdAt",
+          "isAnonymous",
+          "firstName",
+          "avatarUrl"
+        ]
       }
     ],
     "tags": {}
