@@ -96,7 +96,45 @@
         "index_key_name": "locationId",
         "index_key_type": "S",
         "index_sort_key_name": "capacity",
-        "index_sort_key_type": "N"
+        "index_sort_key_type": "N",
+        "projection_type": "INCLUDE",
+        "attributes_to_project": [
+          "tableId",
+          "locationId",
+          "tableNumber",
+          "capacity",
+          "waiterId"
+        ]
+      },
+      {
+        "name": "Location-TableNumber-Index",
+        "index_key_name": "locationId",
+        "index_key_type": "S",
+        "index_sort_key_name": "tableNumber",
+        "index_sort_key_type": "N",
+        "projection_type": "INCLUDE",
+        "attributes_to_project": [
+          "tableId",
+          "locationId",
+          "tableNumber",
+          "capacity",
+          "waiterId"
+        ]
+      },
+      {
+        "name": "ItemType-Capacity-Index",
+        "index_key_name": "itemType",
+        "index_key_type": "S",
+        "index_sort_key_name": "capacity",
+        "index_sort_key_type": "N",
+        "projection_type": "INCLUDE",
+        "attributes_to_project": [
+          "tableId",
+          "locationId",
+          "tableNumber",
+          "capacity",
+          "waiterId"
+        ]
       }
     ],
     "tags": {}
