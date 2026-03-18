@@ -51,7 +51,7 @@ public class ReservationMapper {
         ReservationStatus status = ReservationStatus.valueOf(statusStr);
         String createdAt = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdAt");
         String createdByStr = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdBy");
-        UserRole createdBy = UserRole.valueOf(createdByStr);
+        UserRole createdBy = UserRole.valueOf(createdByStr.toUpperCase());
         Boolean isAnonymous = DynamoDbAttributeHelper.getBooleanOrNull(item, "isAnonymous");
 
         String waiterId = item.containsKey("waiterId") ? DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId") : null;
