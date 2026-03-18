@@ -1,10 +1,7 @@
 package com.restaurantbackendapp;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.di.AwsClientsModule;
-import com.restaurantbackendapp.di.ConfigModule;
-import com.restaurantbackendapp.di.RouteHandlersModule;
-import com.restaurantbackendapp.di.SerializationModule;
+import com.restaurantbackendapp.di.*;
 import com.restaurantbackendapp.router.Router;
 import dagger.Component;
 
@@ -12,9 +9,12 @@ import dagger.Component;
         SerializationModule.class,
         RouteHandlersModule.class,
         AwsClientsModule.class,
-        ConfigModule.class
+        ConfigModule.class,
+        RepositoriesModule.class,
+        ServicesModule.class
 })
 public interface LambdaComponent {
     Router router();
+
     ObjectMapper objectMapper();
 }

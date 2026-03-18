@@ -1,0 +1,39 @@
+package com.restaurantbackendapp.di;
+
+import com.restaurantbackendapp.repository.*;
+import com.restaurantbackendapp.service.*;
+import dagger.Module;
+import dagger.Provides;
+
+@Module
+public class ServicesModule {
+    @Provides
+    ReservationService provideReservationService(ReservationRepository reservationRepository,
+                                                 TableRepository tableRepository,
+                                                 LocationRepository locationRepository,
+                                                 FeedbackRepository feedbackRepository) {
+        return new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository);
+    }
+
+    @Provides
+    LocationService provideLocationService(LocationRepository locationRepository) {
+        return new LocationService(locationRepository);
+    }
+
+    @Provides
+    TableService provideTableService(ReservationRepository reservationRepository,
+                                     TableRepository tableRepository,
+                                     LocationRepository locationRepository) {
+        return new TableService(tableRepository, locationRepository, reservationRepository);
+    }
+
+    @Provides
+    FeedbackService provideFeedbackService(FeedbackRepository feedbackRepository) {
+        return new FeedbackService(feedbackRepository);
+    }
+
+    @Provides
+    DishService provideDishService(DishRepository dishRepository, LocationRepository locationRepository) {
+        return new DishService(dishRepository, locationRepository);
+    }
+}
