@@ -3,10 +3,10 @@ package com.restaurantbackendapp.service;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.UpdateReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
-import com.restaurantbackendapp.mapper.ReservationDetailResponseMapper;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.request.ReservationRequest;
 import com.restaurantbackendapp.model.response.*;
 import com.restaurantbackendapp.repository.FeedbackRepository;
@@ -97,7 +97,7 @@ public class ReservationService {
             throw new IllegalArgumentException("Modification is not allowed less than 30 minutes before reservation time");
         }
 
-        if (reservationRepository.hasConflict(reservationId, existing.tableId, fields.date(), fields.timeFrom(), fields.timeTo())) {
+        if (reservationRepository.hasConflict(existing.tableId, fields.date(), fields.timeFrom(), fields.timeTo())) {
             throw new IllegalStateException("This table is already booked for the selected time");
         }
 
@@ -178,7 +178,7 @@ public class ReservationService {
                     req.tableNumber, table.capacity, parsedGuestsNumber));
         }
 
-        if (reservationRepository.hasConflict(null, table.tableId, req.date, req.timeFrom, req.timeTo)) {
+        if (reservationRepository.hasConflict(table.tableId, req.date, req.timeFrom, req.timeTo)) {
             throw new IllegalStateException("This table is already booked for the selected time");
         }
 
@@ -194,7 +194,7 @@ public class ReservationService {
                 req.date + "T" + req.timeTo + ":00Z",
                 ReservationStatus.RESERVED,
                 false,
-                "Customer",
+                UserRole.CUSTOMER,
                 DynamoDbMapper.now()
         );
 

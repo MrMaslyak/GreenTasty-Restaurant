@@ -12,7 +12,12 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
 import java.util.*;
+
+import static com.restaurantbackendapp.util.RestaurantConstants.TIME_TO_CLEAN_MIN;
 
 /**
  * Repository for managing {@link Reservation} entities in AWS DynamoDB.
@@ -218,5 +223,70 @@ public class ReservationRepository {
             return hours * 60 + mins;
         }
         return 0;
+    }
+
+    public boolean hasConflict(String tableId, String date, String timeFrom, String timeTo) {
+        try {
+            ScanRequest scanRequest = ScanRequest.builder()
+                    .tableName(tableFullName)
+                    .filterExpression("tableId = :tid AND begins_with(startTime, :date) AND #s <> :cancelled")
+                    .expressionAttributeNames(Map.of("#s", "status"))
+                    .expressionAttributeValues(Map.of(
+                            ":tid", DynamoDbMapper.str(tableId),
+                            ":date", DynamoDbMapper.str(date),
+                            ":cancelled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())
+                    ))
+                    .build();
+
+            List<Map<String, AttributeValue>> reservations = dynamoDB.scan(scanRequest).items();
+            if (reservations == null || reservations.isEmpty()) {
+                return false;
+            }
+
+            LocalDate requestedDate = LocalDate.parse(date);
+            LocalTime requestedFrom = LocalTime.parse(timeFrom);
+            LocalTime requestedTo = LocalTime.parse(timeTo);
+
+            for (var res : reservations) {
+                String itemTableId = DynamoDbAttributeHelper.getStringOrEmpty(res, "tableId");
+                if (!tableId.equals(itemTableId)) {
+                    continue;
+                }
+
+                String startTimeStr = DynamoDbAttributeHelper.getStringOrEmpty(res, "startTime");
+                String endTimeStr = DynamoDbAttributeHelper.getStringOrEmpty(res, "endTime");
+                OffsetDateTime existingStart = tryParseIsoDateTime(startTimeStr);
+                OffsetDateTime existingEnd = tryParseIsoDateTime(endTimeStr);
+
+                // Error in existing reservation datetime format
+                if (existingStart == null || existingEnd == null) {
+                    continue;
+                }
+
+                if (!requestedDate.equals(existingStart.toLocalDate())) {
+                    continue;
+                }
+
+                LocalTime existingFrom = existingStart.toLocalTime();
+                LocalTime existingToWithBuffer = existingEnd.toLocalTime().plusMinutes(TIME_TO_CLEAN_MIN);
+
+                if (requestedFrom.isBefore(existingToWithBuffer) && requestedTo.isAfter(existingFrom)) {
+                    return true;
+                }
+            }
+        } catch (Exception e) {
+            // If there's an error querying, assume no conflict to allow the operation
+            return false;
+        }
+
+        return false;
+    }
+
+    private static OffsetDateTime tryParseIsoDateTime(String isoDateTime) {
+        try {
+            return OffsetDateTime.parse(isoDateTime);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }
