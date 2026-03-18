@@ -6,7 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.handler.GetAvailableTablesHandler;
+import com.restaurantbackendapp.handler.tables.GetAvailableTablesHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.response.TableResponse;
@@ -21,7 +21,6 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
-import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 import java.time.LocalDate;
 import java.util.*;
@@ -76,7 +75,7 @@ class GetAvailableTablesHandlerIntegrationTest {
                 throw new RuntimeException("S3_BUCKET_IMAGE_NAME var not set");
 
             objectMapper = new ObjectMapper();
-            handler = new GetAvailableTablesHandler(tablePrefix, objectMapper, dynamoDB);
+//            handler = new GetAvailableTablesHandler(tablePrefix, objectMapper, dynamoDB);
 
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);

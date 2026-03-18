@@ -6,6 +6,8 @@ import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.util.AvailabilityScheduler;
+import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
@@ -165,5 +167,57 @@ public class ReservationRepository {
                         ":gc", DynamoDbMapper.num(fields.guests())
                 ))
                 .build());
+    }
+
+    /**
+     * Retrieves all taken time slots for a specific table on a specific date.
+     * Used by AvailabilityScheduler to calculate free slots.
+     *
+     * @param tableId The unique identifier of the table.
+     * @param date    The date to check in format YYYY-MM-DD.
+     * @return A list of Interval objects representing taken time slots.
+     */
+    public List<AvailabilityScheduler.Interval> findTakenSlots(String tableId, String date) {
+        try {
+            QueryRequest queryRequest = QueryRequest.builder()
+                    .tableName(tableFullName)
+                    .indexName("tableId-index")
+                    .keyConditionExpression("tableId = :tid")
+                    .filterExpression("begins_with(startTime, :date) AND #status <> :cancelled")
+                    .expressionAttributeNames(Map.of("#status", "status"))
+                    .expressionAttributeValues(Map.of(
+                            ":tid", AttributeValue.builder().s(tableId).build(),
+                            ":date", AttributeValue.builder().s(date).build(),
+                            ":cancelled", AttributeValue.builder().s(ReservationStatus.CANCELED.toString()).build()
+                    ))
+                    .build();
+
+            QueryResponse response = dynamoDB.query(queryRequest);
+
+            List<AvailabilityScheduler.Interval> takenSlots = new ArrayList<>();
+            for (var item : response.items()) {
+                String startIso = DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime");
+                String endIso = DynamoDbAttributeHelper.getStringOrEmpty(item, "endTime");
+                takenSlots.add(new AvailabilityScheduler.Interval(
+                        parseIsoToMinutes(startIso),
+                        parseIsoToMinutes(endIso)
+                ));
+            }
+
+            return takenSlots;
+
+        } catch (Exception e) {
+            return new ArrayList<>();
+        }
+    }
+
+    private int parseIsoToMinutes(String isoString) {
+        int tIndex = isoString.indexOf('T');
+        if (tIndex != -1 && isoString.length() >= tIndex + 6) {
+            int hours = Integer.parseInt(isoString.substring(tIndex + 1, tIndex + 3));
+            int mins = Integer.parseInt(isoString.substring(tIndex + 4, tIndex + 6));
+            return hours * 60 + mins;
+        }
+        return 0;
     }
 }
