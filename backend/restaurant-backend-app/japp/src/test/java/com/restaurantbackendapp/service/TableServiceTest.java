@@ -16,6 +16,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -49,8 +50,8 @@ public class TableServiceTest {
         when(locationRepository.getLocationById("loc-1")).thenReturn(
                 new LocationResponse("loc-1", "Main Street", "description", 123, 0.9, "https://img", 4.5)
         );
-        when(reservationRepository.findTakenSlots("table-1", LocalDate.now().toString())).thenReturn(List.of());
-        when(reservationRepository.findTakenSlots("table-2", LocalDate.now().toString())).thenReturn(List.of());
+        when(reservationRepository.findTakenSlots("table-1", LocalDate.now().toString())).thenReturn(new ArrayList<>());
+        when(reservationRepository.findTakenSlots("table-2", LocalDate.now().toString())).thenReturn(new ArrayList<>());
 
         var query = new TableAvailabilityQuery(null, null, null, null, null);
         List<TableResponse> response = tableService.getAvailableTables(query);
@@ -71,8 +72,8 @@ public class TableServiceTest {
         when(locationRepository.getLocationById("loc-1")).thenReturn(
                 new LocationResponse("loc-1", "Main Street", "description", 123, 0.9, "https://img", 4.5)
         );
-        when(reservationRepository.findTakenSlots("table-2", LocalDate.now().toString())).thenReturn(List.of());
-        when(reservationRepository.findTakenSlots("table-3", LocalDate.now().toString())).thenReturn(List.of());
+        when(reservationRepository.findTakenSlots("table-2", LocalDate.now().toString())).thenReturn(new ArrayList<>());
+        when(reservationRepository.findTakenSlots("table-3", LocalDate.now().toString())).thenReturn(new ArrayList<>());
 
         var query = new TableAvailabilityQuery(null, 4, null, null, null);
         List<TableResponse> response = tableService.getAvailableTables(query);
@@ -93,8 +94,8 @@ public class TableServiceTest {
                 new LocationResponse("loc-1", "Main Street", "description", 123, 0.9, "https://img", 4.5)
         );
         when(tableRepository.findByLocationIdAndCapacity("loc-1", 4)).thenReturn(List.of(table1, table2));
-        when(reservationRepository.findTakenSlots("table-1", date.toString())).thenReturn(List.of());
-        when(reservationRepository.findTakenSlots("table-2", date.toString())).thenReturn(List.of());
+        when(reservationRepository.findTakenSlots("table-1", date.toString())).thenReturn(new ArrayList<>());
+        when(reservationRepository.findTakenSlots("table-2", date.toString())).thenReturn(new ArrayList<>());
 
         var query = new TableAvailabilityQuery("loc-1", 4, date, LocalTime.of(12, 0), null);
         List<TableResponse> response = tableService.getAvailableTables(query);
@@ -114,7 +115,7 @@ public class TableServiceTest {
                 new LocationResponse("loc-1", "Main Street", "description", 123, 0.9, "https://img", 4.5)
         );
         when(tableRepository.findByLocationIdAndCapacity("loc-1", null)).thenReturn(List.of(table1));
-        when(reservationRepository.findTakenSlots("table-1", date.toString())).thenReturn(List.of(interval));
+        when(reservationRepository.findTakenSlots("table-1", date.toString())).thenReturn(new ArrayList<>(List.of(interval)));
 
         var query = new TableAvailabilityQuery("loc-1", null, date, LocalTime.of(12, 0), null);
         List<TableResponse> response = tableService.getAvailableTables(query);
@@ -137,9 +138,9 @@ public class TableServiceTest {
         when(locationRepository.getLocationById("loc-1")).thenReturn(
                 new LocationResponse("loc-1", "Main Street", "description", 123, 0.9, "https://img", 4.5)
         );
-        when(reservationRepository.findTakenSlots("table-1", date.toString())).thenReturn(List.of(fullDayInterval));
-        when(reservationRepository.findTakenSlots("table-2", date.toString())).thenReturn(List.of());
-        when(reservationRepository.findTakenSlots("table-3", date.toString())).thenReturn(List.of());
+        when(reservationRepository.findTakenSlots("table-1", date.toString())).thenReturn(new ArrayList<>(List.of(fullDayInterval)));
+        when(reservationRepository.findTakenSlots("table-2", date.toString())).thenReturn(new ArrayList<>());
+        when(reservationRepository.findTakenSlots("table-3", date.toString())).thenReturn(new ArrayList<>());
 
         var query = new TableAvailabilityQuery(null, null, date, null, null);
         List<TableResponse> response = tableService.getAvailableTables(query);
@@ -156,7 +157,7 @@ public class TableServiceTest {
 
         when(tableRepository.findByCapacity(null)).thenReturn(List.of(table1));
         when(locationRepository.getLocationById("loc-1")).thenReturn(null);
-        when(reservationRepository.findTakenSlots("table-1", LocalDate.now().toString())).thenReturn(List.of());
+        when(reservationRepository.findTakenSlots("table-1", LocalDate.now().toString())).thenReturn(new ArrayList<>());
 
         var query = new TableAvailabilityQuery(null, null, null, null, null);
         List<TableResponse> response = tableService.getAvailableTables(query);
@@ -213,8 +214,8 @@ public class TableServiceTest {
 
         when(tableRepository.findByCapacity(null)).thenReturn(List.of(table1, table2));
         when(locationRepository.getLocationById("loc-1")).thenReturn(location);
-        when(reservationRepository.findTakenSlots("table-1", LocalDate.now().toString())).thenReturn(List.of());
-        when(reservationRepository.findTakenSlots("table-2", LocalDate.now().toString())).thenReturn(List.of());
+        when(reservationRepository.findTakenSlots("table-1", LocalDate.now().toString())).thenReturn(new ArrayList<>());
+        when(reservationRepository.findTakenSlots("table-2", LocalDate.now().toString())).thenReturn(new ArrayList<>());
 
         var query = new TableAvailabilityQuery(null, null, null, null, null);
         List<TableResponse> response = tableService.getAvailableTables(query);
@@ -235,8 +236,8 @@ public class TableServiceTest {
         when(tableRepository.findByCapacity(null)).thenReturn(List.of(table1, table2));
         when(locationRepository.getLocationById("loc-1")).thenReturn(location1);
         when(locationRepository.getLocationById("loc-2")).thenReturn(location2);
-        when(reservationRepository.findTakenSlots("table-1", LocalDate.now().toString())).thenReturn(List.of());
-        when(reservationRepository.findTakenSlots("table-2", LocalDate.now().toString())).thenReturn(List.of());
+        when(reservationRepository.findTakenSlots("table-1", LocalDate.now().toString())).thenReturn(new ArrayList<>());
+        when(reservationRepository.findTakenSlots("table-2", LocalDate.now().toString())).thenReturn(new ArrayList<>());
 
         var query = new TableAvailabilityQuery(null, null, null, null, null);
         List<TableResponse> response = tableService.getAvailableTables(query);
@@ -257,9 +258,9 @@ public class TableServiceTest {
         when(locationRepository.getLocationById("loc-1")).thenReturn(
                 new LocationResponse("loc-1", "Main Street", "description", 123, 0.9, "https://img", 4.5)
         );
-        when(reservationRepository.findTakenSlots("table-z", LocalDate.now().toString())).thenReturn(List.of());
-        when(reservationRepository.findTakenSlots("table-a", LocalDate.now().toString())).thenReturn(List.of());
-        when(reservationRepository.findTakenSlots("table-m", LocalDate.now().toString())).thenReturn(List.of());
+        when(reservationRepository.findTakenSlots("table-z", LocalDate.now().toString())).thenReturn(new ArrayList<>());
+        when(reservationRepository.findTakenSlots("table-a", LocalDate.now().toString())).thenReturn(new ArrayList<>());
+        when(reservationRepository.findTakenSlots("table-m", LocalDate.now().toString())).thenReturn(new ArrayList<>());
 
         var query = new TableAvailabilityQuery(null, null, null, null, null);
         List<TableResponse> response = tableService.getAvailableTables(query);
@@ -280,8 +281,8 @@ public class TableServiceTest {
         when(locationRepository.getLocationById("loc-1")).thenReturn(
                 new LocationResponse("loc-1", "Main Street", "description", 123, 0.9, "https://img", 4.5)
         );
-        when(reservationRepository.findTakenSlots("table-1", date.toString())).thenReturn(List.of(fullDayInterval));
-        when(reservationRepository.findTakenSlots("table-2", date.toString())).thenReturn(List.of());
+        when(reservationRepository.findTakenSlots("table-1", date.toString())).thenReturn(new ArrayList<>(List.of(fullDayInterval)));
+        when(reservationRepository.findTakenSlots("table-2", date.toString())).thenReturn(new ArrayList<>());
 
         var query = new TableAvailabilityQuery(null, null, date, null, null);
         List<TableResponse> response = tableService.getAvailableTables(query);
