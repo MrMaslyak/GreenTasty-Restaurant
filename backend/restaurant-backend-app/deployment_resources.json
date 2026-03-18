@@ -161,6 +161,18 @@
         "name": "tableId-index",
         "index_key_name": "tableId",
         "index_key_type": "S"
+      },
+      {
+        "name": "tableId-startTime-index",
+        "index_key_name": "tableId",
+        "index_key_type": "S",
+        "index_sort_key_name": "startTime",
+        "index_sort_key_type": "S",
+        "projection_type": "INCLUDE",
+        "attributes_to_project": [
+          "startTime",
+          "endTime"
+        ]
       }
     ],
     "tags": {}
