@@ -189,34 +189,26 @@ public class TableRepository {
     }
 
     /**
-     * Retrieves the human-readable table number for a specific table ID.
-     * <p>
-     * This method reuses {@link #findById(String)} to ensure consistent data fetching
-     * and projection usage.
+     * Retrieves the human-readable table number for a specific ID.
      *
      * @param tableId The unique identifier of the table.
-     * @return The table number assigned to this entity.
-     * @throws java.util.NoSuchElementException if no table exists with the provided ID.
+     * @return The table number, or 0 if the table cannot be found.
      */
     public Integer findTableNumberById(String tableId) {
         return findById(tableId)
-                .map(table -> table.tableNumber)
-                .orElseThrow(() -> new NoSuchElementException("Table " + tableId + " does not exist."));
+                .map(table -> table.tableNumber != null ? table.tableNumber : 0)
+                .orElse(0);
     }
 
     /**
-     * Retrieves the seating capacity for a specific table ID.
-     * <p>
-     * This method reuses {@link #findById(String)} to leverage optimized
-     * DynamoDB projection expressions.
+     * Retrieves the human-readable capacity for a specific ID.
      *
      * @param tableId The unique identifier of the table.
-     * @return The maximum number of guests the table can accommodate.
-     * @throws java.util.NoSuchElementException if no table exists with the provided ID.
+     * @return The capacity, or 0 if the table cannot be found.
      */
     public Integer findCapacityById(String tableId) {
         return findById(tableId)
-                .map(table -> table.capacity)
-                .orElseThrow(() -> new NoSuchElementException("Table " + tableId + " does not exist."));
+                .map(table -> table.capacity != null ? table.capacity : 0)
+                .orElse(0);
     }
 }
