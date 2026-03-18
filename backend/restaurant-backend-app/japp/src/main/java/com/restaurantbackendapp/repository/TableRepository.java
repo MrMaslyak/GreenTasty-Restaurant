@@ -188,34 +188,35 @@ public class TableRepository {
         );
     }
 
+    /**
+     * Retrieves the human-readable table number for a specific table ID.
+     * <p>
+     * This method reuses {@link #findById(String)} to ensure consistent data fetching
+     * and projection usage.
+     *
+     * @param tableId The unique identifier of the table.
+     * @return The table number assigned to this entity.
+     * @throws java.util.NoSuchElementException if no table exists with the provided ID.
+     */
     public Integer findTableNumberById(String tableId) {
-        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
-                .tableName(TABLE_NAME)
-                .key(Map.of("tableId", AttributeValue.builder().s(tableId).build()))
-                .build());
-
-        if (!response.hasItem()) {
-            return 0;
-        }
-
-        AttributeValue tableNumberAttr = response.item().get("tableNumber");
-
-        return (tableNumberAttr != null && tableNumberAttr.n() != null)
-                ? Integer.parseInt(tableNumberAttr.n())
-                : 0;
+        return findById(tableId)
+                .map(table -> table.tableNumber)
+                .orElseThrow(() -> new NoSuchElementException("Table " + tableId + " does not exist."));
     }
 
+    /**
+     * Retrieves the seating capacity for a specific table ID.
+     * <p>
+     * This method reuses {@link #findById(String)} to leverage optimized
+     * DynamoDB projection expressions.
+     *
+     * @param tableId The unique identifier of the table.
+     * @return The maximum number of guests the table can accommodate.
+     * @throws java.util.NoSuchElementException if no table exists with the provided ID.
+     */
     public Integer findCapacityById(String tableId) {
-        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
-                .tableName(TABLE_NAME)
-                .key(Map.of("tableId", AttributeValue.builder().s(tableId).build()))
-                .build());
-        if (!response.hasItem()) {
-            return 0;
-        }
-        AttributeValue capacityAttr = response.item().get("capacity");
-        return (capacityAttr != null && capacityAttr.n() != null)
-                ? Integer.parseInt(capacityAttr.n())
-                : 0;
+        return findById(tableId)
+                .map(table -> table.capacity)
+                .orElseThrow(() -> new NoSuchElementException("Table " + tableId + " does not exist."));
     }
 }
