@@ -30,6 +30,7 @@ add_menu_item() {
 
     local ITEM_JSON="
         \"dishId\": {\"S\": \"$DISH_ID\"},
+        \"type\": {\"S\": \"DISH\"},
         \"name\": {\"S\": \"$NAME\"},
         \"category\": {\"S\": \"$CATEGORY\"},
         \"price\": {\"N\": \"$PRICE\"},

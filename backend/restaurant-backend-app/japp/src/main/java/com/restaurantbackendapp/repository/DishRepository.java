@@ -7,18 +7,26 @@ import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.response.DishResponse;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
-import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
+import software.amazon.awssdk.services.dynamodb.model.*;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Repository for managing Dish entities within the MenuItems DynamoDB table.
+ * Handles data access operations related to menu items, utilizing environment-specific table prefixes.
+ */
 public class DishRepository {
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
 
+    /**
+     * Constructs a new DishRepository.
+     *
+     * @param dynamoDB    The AWS DynamoDB client used to execute requests.
+     * @param tablePrefix The environment-specific prefix for the DynamoDB table (e.g., "dev", "prod").
+     */
     @Inject
     public DishRepository(DynamoDbClient dynamoDB, @TablePrefix String tablePrefix) {
         this.dynamoDB = dynamoDB;
@@ -26,30 +34,36 @@ public class DishRepository {
     }
 
     /**
-     * Extracted from GetPopularDishesHandler.
-     * Use this to fetch and sort the most popular dishes based on their order count.
+     * Retrieves a list of the most popular dishes based on their order count.
+     * <p>
+     * This method performs a highly efficient lookup by querying the {@code ItemType-OrderCount-Index}
+     * Global Secondary Index (GSI). It targets the static partition key ({@code itemType = "DISH"})
+     * and uses the database to filter and sort the results descending by {@code orderCount},
+     * eliminating the need for in-memory sorting.
+     *
+     * @param threshold The minimum number of orders a dish must have to be considered "popular".
+     * @param limit     The maximum number of dishes to return in the result set.
+     * @return A {@link List} of {@link DishResponse} objects, sorted in descending order by popularity.
+     * Returns an empty list if no dishes meet the threshold.
+     * @throws software.amazon.awssdk.services.dynamodb.model.DynamoDbException if the AWS SDK encounters a service or network error.
      */
     public List<DishResponse> getPopularDishes(int threshold, int limit) {
-        ScanRequest scanRequest = ScanRequest.builder()
+        QueryRequest queryRequest = QueryRequest.builder()
                 .tableName(TABLE_PREFIX + "-MenuItems")
-                .filterExpression("orderCount >= :threshold")
+                .indexName("ItemType-OrderCount-Index")
+                .keyConditionExpression("itemType = :type AND orderCount >= :threshold")
+                .scanIndexForward(false)
+                .limit(limit)
                 .expressionAttributeValues(Map.of(
+                        ":type", AttributeValue.builder().s("DISH").build(),
                         ":threshold", AttributeValue.builder().n(String.valueOf(threshold)).build()
                 ))
                 .build();
 
-        ScanResponse scanResponse = dynamoDB.scan(scanRequest);
+        QueryResponse queryResponse = dynamoDB.query(queryRequest);
 
-        return scanResponse.items().stream()
-                .sorted((a, b) -> {
-                    Integer countA = DynamoDbAttributeHelper.getIntegerOrNull(a, "orderCount");
-                    Integer countB = DynamoDbAttributeHelper.getIntegerOrNull(b, "orderCount");
-                    int ca = countA != null ? countA : 0;
-                    int cb = countB != null ? countB : 0;
-                    return Integer.compare(cb, ca); // descending
-                })
-                .limit(limit)
-                .map(item -> DishResponseMapper.fromAttributeValue(item))
+        return queryResponse.items().stream()
+                .map(DishResponseMapper::fromAttributeValue)
                 .toList();
     }
     /**
