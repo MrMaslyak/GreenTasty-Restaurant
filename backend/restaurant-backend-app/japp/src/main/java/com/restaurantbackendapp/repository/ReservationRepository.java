@@ -75,9 +75,9 @@ public class ReservationRepository {
      *
      * @param reservationId The UUID of the reservation to update.
      * @param status        The new status to apply. Must exactly match a defined {@link ReservationStatus} enum name.
-     * @throws IllegalArgumentException if the provided status string does not match any valid {@link ReservationStatus}.
+     * @throws IllegalArgumentException        if the provided status string does not match any valid {@link ReservationStatus}.
      * @throws ConditionalCheckFailedException if the reservationId does not exist in the table.
-     * @throws DynamoDbException if the AWS SDK encounters a service or network error.
+     * @throws DynamoDbException               if the AWS SDK encounters a service or network error.
      */
     public void updateStatus(String reservationId, String status) {
         UpdateItemRequest updateItemRequest = UpdateItemRequest.builder()
@@ -100,7 +100,7 @@ public class ReservationRepository {
      *
      * @param reservation The {@link Reservation} object to be saved.
      * @throws ConditionalCheckFailedException if a reservation with the exact same ID already exists.
-     * @throws DynamoDbException if the AWS SDK encounters a service or network error.
+     * @throws DynamoDbException               if the AWS SDK encounters a service or network error.
      */
     public void save(Reservation reservation) {
         dynamoDB.putItem(PutItemRequest.builder()
@@ -134,7 +134,7 @@ public class ReservationRepository {
 
         List<Reservation> reservations = new ArrayList<>();
 
-        for (Map<String, AttributeValue> item: queryResponse.items()) {
+        for (Map<String, AttributeValue> item : queryResponse.items()) {
             reservations.add(ReservationMapper.fromAttributeValue(item));
         }
 
@@ -153,12 +153,12 @@ public class ReservationRepository {
      * rather than creating a new, incomplete record (preventing an accidental upsert).
      *
      * @param reservationId The unique identifier of the reservation to update.
-     * @param date        The {@link UpdateReservationHandler.UpdateFields} object containing the new date,
-     * start time, end time, and guest count.
+     * @param date          The {@link UpdateReservationHandler.UpdateFields} object containing the new date,
+     *                      start time, end time, and guest count.
      * @throws ConditionalCheckFailedException if a reservation
-     * with the specified ID does not exist in the table.
-     * @throws DynamoDbException if the AWS SDK encounters a
-     * service or network error.
+     *                                         with the specified ID does not exist in the table.
+     * @throws DynamoDbException               if the AWS SDK encounters a
+     *                                         service or network error.
      */
     public void update(String reservationId, String date, String timeFrom, String timeTo, String guests) {
         dynamoDB.updateItem(UpdateItemRequest.builder()
@@ -226,18 +226,18 @@ public class ReservationRepository {
     }
 
     public boolean hasConflictCreation(String tableId, String date, String timeFrom, String timeTo) {
-        try {
-            ScanRequest scanRequest = ScanRequest.builder()
-                    .tableName(tableFullName)
-                    .filterExpression("tableId = :tid AND begins_with(startTime, :date) AND #s <> :cancelled")
-                    .expressionAttributeNames(Map.of("#s", "status"))
-                    .expressionAttributeValues(Map.of(
-                            ":tid", DynamoDbMapper.str(tableId),
-                            ":date", DynamoDbMapper.str(date),
-                            ":cancelled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())
-                    ))
-                    .build();
+        return hasConflict(null, tableId, date, timeFrom, timeTo, false);
+    }
 
+    public boolean hasConflictUpdate(String currentReservationId, String tableId,
+                                     String date, String timeFrom, String timeTo) {
+        return hasConflict(currentReservationId, tableId, date, timeFrom, timeTo, true);
+    }
+
+    private boolean hasConflict(String currentReservationId, String tableId, String date,
+                                String timeFrom, String timeTo, boolean excludeSelfId) {
+        try {
+            ScanRequest scanRequest = buildConflictScanRequest(currentReservationId, tableId, date, excludeSelfId);
             List<Map<String, AttributeValue>> reservations = dynamoDB.scan(scanRequest).items();
             if (reservations == null || reservations.isEmpty()) {
                 return false;
@@ -248,17 +248,11 @@ public class ReservationRepository {
             LocalTime requestedTo = LocalTime.parse(timeTo);
 
             for (var res : reservations) {
-                String itemTableId = DynamoDbAttributeHelper.getStringOrEmpty(res, "tableId");
-                if (!tableId.equals(itemTableId)) {
-                    continue;
-                }
-
                 String startTimeStr = DynamoDbAttributeHelper.getStringOrEmpty(res, "startTime");
                 String endTimeStr = DynamoDbAttributeHelper.getStringOrEmpty(res, "endTime");
                 OffsetDateTime existingStart = tryParseIsoDateTime(startTimeStr);
                 OffsetDateTime existingEnd = tryParseIsoDateTime(endTimeStr);
 
-                // Error in existing reservation datetime format
                 if (existingStart == null || existingEnd == null) {
                     continue;
                 }
@@ -276,49 +270,33 @@ public class ReservationRepository {
             }
         } catch (Exception e) {
             // If there's an error querying, assume no conflict to allow the operation
-            return false;
         }
 
         return false;
     }
 
-    public boolean hasConflictUpdate(String currentReservationId, String tableId,
-                                     String date, String timeFrom, String timeTo) {
-        try {
-            ScanRequest scanRequest = ScanRequest.builder()
-                    .tableName(tableFullName)
-                    .filterExpression("tableId = :tid" +
-                            " AND begins_with(startTime, :date)" +
-                            " AND reservationId <> :selfId" +
-                            " AND #s <> :cancelled")
-                    .expressionAttributeNames(Map.of("#s", "status"))
-                    .expressionAttributeValues(Map.of(
-                            ":tid", AttributeValue.builder().s(tableId).build(),
-                            ":date", AttributeValue.builder().s(date).build(),
-                            ":selfId", AttributeValue.builder().s(currentReservationId).build(),
-                            ":cancelled", AttributeValue.builder().s(ReservationStatus.CANCELED.toString()).build()
-                    ))
-                    .build();
+    private ScanRequest buildConflictScanRequest(String currentReservationId, String tableId,
+                                                 String date, boolean excludeSelfId) {
+        StringBuilder filter = new StringBuilder(
+                "tableId = :tid AND begins_with(startTime, :date) AND #s <> :cancelled"
+        );
 
-            List<Map<String, AttributeValue>> reservations = dynamoDB.scan(scanRequest).items();
-            int reqFrom = parseMinutes(timeFrom);
-            int reqTo = parseMinutes(timeTo);
+        Map<String, AttributeValue> values = new HashMap<>();
+        values.put(":tid", DynamoDbMapper.str(tableId));
+        values.put(":date", DynamoDbMapper.str(date));
+        values.put(":cancelled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString()));
 
-            for (var res : reservations) {
-                String st = DynamoDbAttributeHelper.getStringOrEmpty(res, "startTime");
-                String et = DynamoDbAttributeHelper.getStringOrEmpty(res, "endTime");
-                int existFrom = parseMinutes(st.length() >= 16 ? st.substring(11, 16) : "");
-                int existTo = parseMinutes(et.length() >= 16 ? et.substring(11, 16) : "") + 15;
-                if (reqFrom < existTo && reqTo > existFrom) return true;
-            }
-        } catch (Exception ignored) {
+        if (excludeSelfId) {
+            filter.append(" AND reservationId <> :selfId");
+            values.put(":selfId", DynamoDbMapper.str(currentReservationId));
         }
-        return false;
-    }
-    private int parseMinutes(String time) {
-        if (time == null || !time.contains(":")) return 0;
-        String[] parts = time.split(":");
-        return Integer.parseInt(parts[0]) * 60 + Integer.parseInt(parts[1]);
+
+        return ScanRequest.builder()
+                .tableName(tableFullName)
+                .filterExpression(filter.toString())
+                .expressionAttributeNames(Map.of("#s", "status"))
+                .expressionAttributeValues(values)
+                .build();
     }
 
     private static OffsetDateTime tryParseIsoDateTime(String isoDateTime) {
