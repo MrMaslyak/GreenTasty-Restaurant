@@ -13,8 +13,9 @@ public record ReservationDetailResponse(
         String date,
         String timeSlot,
         Integer guestsNumber,
+        Integer tableCapacity,
         Integer preOrder,
-        String waiter,
+        String waiterId,
         List<FeedbackInformation> feedbacks
 ) {
     public String getReservationId() {
@@ -22,6 +23,6 @@ public record ReservationDetailResponse(
     }
 
     public String waiterId() {
-        return waiter;
+        return waiterId;
     }
 }

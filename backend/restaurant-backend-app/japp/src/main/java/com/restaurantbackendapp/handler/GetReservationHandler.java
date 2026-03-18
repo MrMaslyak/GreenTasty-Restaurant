@@ -9,6 +9,7 @@ import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.FeedbackInformationMapper;
 import com.restaurantbackendapp.mapper.ReservationDetailResponseMapper;
+import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
@@ -139,6 +140,7 @@ public class GetReservationHandler implements RouteHandler {
                         item,
                         locationAddress,
                         tableNumber,
+                        5,
                         preOrder,
                         feedbacks
                 ));

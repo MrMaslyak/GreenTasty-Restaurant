@@ -15,6 +15,7 @@ public class ReservationDetailResponseMapper {
             Map<String, AttributeValue> reservationItem,
             String locationAddress,
             Integer tableNumber,
+            Integer tableCapacity,
             Integer preOrder,
             List<FeedbackInformation> feedbacks
     ) {
@@ -35,6 +36,7 @@ public class ReservationDetailResponseMapper {
                 timeSlot,
                 reservation.guestsCount,
                 preOrder,
+                tableCapacity,
                 reservation.waiterId,
                 feedbacks
         );

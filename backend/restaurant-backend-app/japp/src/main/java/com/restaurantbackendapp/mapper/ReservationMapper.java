@@ -57,6 +57,8 @@ public class ReservationMapper {
         String waiterId = item.containsKey("waiterId") ? DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId") : null;
         Integer guestsCount = item.containsKey("guestsCount") ? DynamoDbAttributeHelper.getIntegerOrNull(item, "guestsCount") : null;
 
+
+        Integer tableCapacity = item.containsKey("capacity") ? DynamoDbAttributeHelper.getIntegerOrNull(item, "capacity") : null;
         if (status != ReservationStatus.CANCELED) {
             var start = LocalDateTime.parse(startTime, DateTimeFormatter.ISO_DATE_TIME);
             var end = LocalDateTime.parse(endTime, DateTimeFormatter.ISO_DATE_TIME);
