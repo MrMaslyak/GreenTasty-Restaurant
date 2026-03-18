@@ -11,6 +11,7 @@ import software.amazon.awssdk.services.dynamodb.model.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Repository for managing Feedback entities within the DynamoDB Feedback table.
@@ -75,7 +76,7 @@ public class FeedbackRepository {
 
         return dynamoDB.queryPaginator(queryRequest).items().stream()
                 .map(FeedbackResponseMapper::fromDynamoItem)
-                .toList();
+                .collect(Collectors.toList());
     }
 
     /**

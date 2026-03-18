@@ -8,6 +8,9 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.dishes.GetPopularDishesHandler;
 import com.restaurantbackendapp.model.response.DishResponse;
+import com.restaurantbackendapp.repository.DishRepository;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.service.DishService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,8 +53,13 @@ public class GetPopularDishesHandlerTest {
     @BeforeEach
     void setUp() {
         lenient().when(context.getLogger()).thenReturn(lambdaLogger);
-       objectMapper = new ObjectMapper();
-        handler = new GetPopularDishesHandler(objectMapper, dynamoDB, TABLE_PREFIX);
+        objectMapper = new ObjectMapper();
+
+        DishRepository dishRepository = new DishRepository(dynamoDB, TABLE_PREFIX);
+        LocationRepository locationRepository = new LocationRepository(dynamoDB, TABLE_PREFIX);
+        DishService dishService = new DishService(dishRepository, locationRepository);
+
+        handler = new GetPopularDishesHandler(objectMapper, dishService);
     }
 
     // ===== HAPPY PATH =====

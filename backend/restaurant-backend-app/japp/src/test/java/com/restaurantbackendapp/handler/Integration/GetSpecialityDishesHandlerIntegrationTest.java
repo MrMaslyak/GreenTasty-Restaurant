@@ -9,6 +9,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.dishes.GetSpecialityDishesHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.model.response.DishResponse;
+import com.restaurantbackendapp.repository.DishRepository;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.service.DishService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -68,7 +71,13 @@ class GetSpecialityDishesHandlerIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            handler = new GetSpecialityDishesHandler(tablePrefix, objectMapper, dynamoDB);
+            DishRepository dishRepository = new DishRepository(dynamoDB, tablePrefix);
+            LocationRepository locationRepository = new LocationRepository(dynamoDB, tablePrefix);
+            // 2. Створюємо сервіс (передаємо йому репозиторій)
+            DishService feedbackService = new DishService(dishRepository, locationRepository);
+
+            // 3. Створюємо хендлер (передаємо мапер та сервіс)
+            handler = new GetSpecialityDishesHandler(objectMapper, feedbackService);
 
             // Mock Lambda Context and Logger
             context = mock(Context.class);

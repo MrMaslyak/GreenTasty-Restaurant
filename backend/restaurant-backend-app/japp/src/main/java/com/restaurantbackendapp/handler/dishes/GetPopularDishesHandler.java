@@ -4,16 +4,10 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.handler.HttpHeaders;
-import com.restaurantbackendapp.mapper.DishResponseMapper;
 import com.restaurantbackendapp.model.response.DishResponse;
 import com.restaurantbackendapp.router.RouteHandler;
-import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
-import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
-import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
+import com.restaurantbackendapp.service.DishService;
 
 import javax.inject.Inject;
 import java.util.List;
@@ -23,17 +17,14 @@ import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
 
 public class GetPopularDishesHandler implements RouteHandler {
     private final ObjectMapper objectMapper;
-    private final DynamoDbClient dynamoDB;
-    private final String TABLE_PREFIX;
+    private final DishService dishService;
 
     @Inject
     public GetPopularDishesHandler(
             ObjectMapper objectMapper,
-            DynamoDbClient dynamoDB,
-            @TablePrefix String tablePrefix) {
+            DishService dishService) {
         this.objectMapper = objectMapper;
-        this.dynamoDB = dynamoDB;
-        TABLE_PREFIX = tablePrefix;
+        this.dishService = dishService;
     }
 
     @Override
@@ -48,32 +39,7 @@ public class GetPopularDishesHandler implements RouteHandler {
 
     @Override
     public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
-            final int POPULARITY_THRESHOLD = 10;
-
-            ScanRequest scanRequest = ScanRequest.builder()
-                    .tableName(TABLE_PREFIX + "-MenuItems")
-                    .filterExpression("orderCount >= :threshold")
-                    .expressionAttributeValues(Map.of(
-                            ":threshold", AttributeValue.builder().n(String.valueOf(POPULARITY_THRESHOLD)).build()
-                    ))
-                    .build();
-
-            ScanResponse scanResponse = dynamoDB.scan(scanRequest);
-
-            // Map from orderCount for sort, then sort, then converter in DishResponse
-            List<DishResponse> dishes = scanResponse.items().stream()
-                    .sorted((a, b) -> {
-                        Integer countA = DynamoDbAttributeHelper.getIntegerOrNull(a, "orderCount");
-                        Integer countB = DynamoDbAttributeHelper.getIntegerOrNull(b, "orderCount");
-                        int ca = countA != null ? countA : 0;
-                        int cb = countB != null ? countB : 0;
-                        return Integer.compare(cb, ca); // descending
-                    })
-                    .limit(4)
-                    .map(DishResponseMapper::fromAttributeValue)
-                    .toList();
-
-            return createSimpleResponse(200, Map.of("dishes", dishes), objectMapper,  HttpHeaders.DEFAULT_CORS);
+        List<DishResponse> dishes = dishService.getPopularDishes();
+        return createSimpleResponse(200, Map.of("dishes", dishes), objectMapper,  HttpHeaders.DEFAULT_CORS);
     }
-
 }

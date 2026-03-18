@@ -19,26 +19,22 @@ public class FeedbackService {
     }
 
     public PageFeedbackListResponse getFeedbacks(String locationId, Map<String, String> queryParams, List<String> sortParams) {
-        //Витягуємо та валідуємо тип
         String type = queryParams != null ? queryParams.get("type") : null;
         if (!isValidFeedbackType(type)) {
             throw new IllegalArgumentException("Missing or invalid 'type' query parameter. Must be CUISINE_EXPERIENCE or SERVICE_QUALITY");
         }
 
-        //Парсимо параметри пагінації (з дефолтними значеннями)
+        //Parse pagination parameters (with default values)
         int page = parsePage(queryParams);
         int size = parseSize(queryParams);
 
-        //Отримання даних з репозиторію
         List<FeedbackByLocationResponse> feedbacks = feedbackRepository.getFeedbacksByLocationIdIndex(locationId, type);
 
-        //Сортування (in-memory)
         PaginationSortUtils.sortFeedbacks(feedbacks, sortParams);
 
-        //Пагінація
         List<FeedbackByLocationResponse> pagedFeedbacks = PaginationSortUtils.getPage(feedbacks, page, size);
 
-        //Розрахунок метаданих для відповіді
+        //Calculating metadata for the response
         int totalElements = feedbacks.size();
         int totalPages = (int) Math.ceil((double) totalElements / size);
         boolean isLast = (totalPages == 0 || page >= totalPages - 1);

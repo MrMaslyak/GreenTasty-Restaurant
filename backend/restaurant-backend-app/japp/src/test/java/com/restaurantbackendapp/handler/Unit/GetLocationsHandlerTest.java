@@ -9,6 +9,8 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.locations.GetLocationsHandler;
 import com.restaurantbackendapp.model.response.LocationResponse;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.service.LocationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -49,9 +51,11 @@ public class GetLocationsHandlerTest {
     @BeforeEach
     void setUp() {
         lenient().when(context.getLogger()).thenReturn(logger);
-
         objectMapper = new ObjectMapper();
-        handler = new GetLocationsHandler(TABLE_PREFIX, objectMapper, dynamoDB);
+
+        LocationRepository locationRepository = new LocationRepository(dynamoDB, TABLE_PREFIX);
+        LocationService locationService = new LocationService(locationRepository);
+        handler = new GetLocationsHandler(objectMapper, locationService);
     }
 
     private static Map<String, AttributeValue> createLocationItem(

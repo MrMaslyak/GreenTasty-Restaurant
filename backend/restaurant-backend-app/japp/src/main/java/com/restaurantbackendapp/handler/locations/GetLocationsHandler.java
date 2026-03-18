@@ -5,16 +5,11 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.HttpHeaders;
-import com.restaurantbackendapp.mapper.LocationResponseMapper;
-import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
-import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
-import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
+import com.restaurantbackendapp.service.LocationService;
 
 import javax.inject.Inject;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -23,18 +18,15 @@ import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
 public class GetLocationsHandler implements RouteHandler {
 
     private final ObjectMapper objectMapper;
-    private final DynamoDbClient dynamoDB;
-    private final String TABLE_PREFIX;
+    private final LocationService locationService;
 
     @Inject
     public GetLocationsHandler(
-            @TablePrefix String tablePrefix,
             ObjectMapper objectMapper,
-            DynamoDbClient dynamoDB
+            LocationService locationService
     ) {
         this.objectMapper = objectMapper;
-        this.dynamoDB = dynamoDB;
-        this.TABLE_PREFIX = tablePrefix;
+        this.locationService = locationService;
     }
 
     @Override
@@ -49,19 +41,8 @@ public class GetLocationsHandler implements RouteHandler {
 
     @Override
     public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
-            ScanRequest scanRequest = ScanRequest.builder()
-                    .tableName(TABLE_PREFIX + "-Locations")
-                    .build();
+        List<LocationResponse> locations = locationService.getAllLocations();
 
-            ScanResponse scanResponse = dynamoDB.scan(scanRequest);
-
-            List<LocationResponse> locations = new ArrayList<>();
-            for (var item : scanResponse.items()) {
-                LocationResponse location = LocationResponseMapper.fromAttributeValue(item);
-                locations.add(location);
-            }
-
-            return createSimpleResponse(200, Map.of("locations", locations), objectMapper,  HttpHeaders.DEFAULT_CORS);
+        return createSimpleResponse(200, Map.of("locations", locations), objectMapper, HttpHeaders.DEFAULT_CORS);
     }
-
 }

@@ -8,6 +8,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.locations.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
+import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.service.FeedbackService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -50,8 +52,12 @@ public class GetLocationFeedbacksHandlerTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        handler = new GetLocationFeedbacksHandler(TEST_TABLE_PREFIX, objectMapper, dynamoDbClient);
         lenient().when(context.getLogger()).thenReturn(lambdaLogger);
+
+        FeedbackRepository feedbackRepository = new FeedbackRepository(dynamoDbClient, TEST_TABLE_PREFIX);
+        FeedbackService feedbackService = new FeedbackService(feedbackRepository);
+
+        handler = new GetLocationFeedbacksHandler(objectMapper, feedbackService);
     }
     // ========== SUCCESS CASE TESTS ==========
 
