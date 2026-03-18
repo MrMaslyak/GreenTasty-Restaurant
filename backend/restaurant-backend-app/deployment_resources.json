@@ -156,7 +156,9 @@
         "index_key_name": "itemType",
         "index_key_type": "S",
         "index_sort_key_name": "orderCount",
-        "index_sort_key_type": "N"
+        "index_sort_key_type": "N",
+        "projection_type": "INCLUDE",
+        "attributes_to_project": ["dishId", "name", "price", "weight", "dishUrl"]
       },
       {
         "name": "Location-Index",

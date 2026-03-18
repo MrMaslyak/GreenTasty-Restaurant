@@ -38,6 +38,9 @@ public class DishRepository {
      * Global Secondary Index (GSI). It targets the static partition key ({@code itemType = "DISH"})
      * and uses the database to filter and sort the results descending by {@code orderCount},
      * eliminating the need for in-memory sorting.
+     * <p>
+     * A ProjectionExpression is used to ensure only the necessary fields for the
+     * {@link DishResponse} are retrieved from the database.
      *
      * @param threshold The minimum number of orders a dish must have to be considered "popular".
      * @param limit     The maximum number of dishes to return in the result set.
@@ -50,6 +53,8 @@ public class DishRepository {
                 .tableName(TABLE_PREFIX + "-MenuItems")
                 .indexName("ItemType-OrderCount-Index")
                 .keyConditionExpression("itemType = :type AND orderCount >= :threshold")
+                .projectionExpression("dishId, #n, price, weight, dishUrl")
+                .expressionAttributeNames(Map.of("#n", "name"))
                 .scanIndexForward(false)
                 .limit(limit)
                 .expressionAttributeValues(Map.of(
@@ -72,12 +77,13 @@ public class DishRepository {
      * Index (GSI). It uses the {@code locationId} as the partition key to isolate the search to a
      * single restaurant, and then applies a filter expression ({@code isSpecial = true}) to return
      * only the highlighted dishes.
+     * <p>
+     * A ProjectionExpression is used to ensure only the necessary fields for the
+     * {@link DishResponse} are retrieved from the database.
      *
      * @param locationId The unique identifier of the restaurant location to query.
-     * @return A {@link List} of {@link DishResponse} objects representing the speciality dishes
-     * for the specified location. Returns an empty list if no special dishes are found.
-     * @throws software.amazon.awssdk.services.dynamodb.model.DynamoDbException if the AWS SDK
-     * encounters a service or network error during the query operation.
+     * @return A {@link List} of {@link DishResponse} objects. Returns an empty list if no
+     * special dishes are found.
      */
     public List<DishResponse> getSpecialityDishes(String locationId) {
         QueryRequest queryRequest = QueryRequest.builder()
@@ -85,7 +91,11 @@ public class DishRepository {
                 .indexName("Location-Index")
                 .keyConditionExpression("locationId = :locationId")
                 .filterExpression("#special = :isSpecial")
-                .expressionAttributeNames(Map.of("#special", "isSpecial"))
+                .projectionExpression("dishId, #n, price, weight, dishUrl")
+                .expressionAttributeNames(Map.of(
+                        "#special", "isSpecial",
+                        "#n", "name"
+                ))
                 .expressionAttributeValues(Map.of(
                         ":locationId", DynamoDbMapper.str(locationId),
                         ":isSpecial", DynamoDbMapper.bool(true)
