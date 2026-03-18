@@ -176,6 +176,21 @@ public class TableRepository {
                 .toList();
     }
 
+    public List<RestaurantTable> findAll(Integer minCapacity) {
+        ScanResponse response = dynamoDB.scan(
+                ScanRequest.builder()
+                        .tableName(TABLE_NAME)
+                        .build()
+        );
+
+        return response.items().stream()
+                .map(this::mapToRestaurantTable)
+                .filter(table -> minCapacity == null
+                        || table.capacity == null
+                        || table.capacity >= minCapacity)
+                .toList();
+    }
+
     // единственное место где AttributeValue -> RestaurantTable
     private RestaurantTable mapToRestaurantTable(Map<String, AttributeValue> item) {
         return new RestaurantTable(
