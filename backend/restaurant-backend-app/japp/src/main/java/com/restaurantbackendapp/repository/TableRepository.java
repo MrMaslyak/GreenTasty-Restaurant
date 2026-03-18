@@ -188,34 +188,27 @@ public class TableRepository {
         );
     }
 
+    /**
+     * Retrieves the human-readable table number for a specific ID.
+     *
+     * @param tableId The unique identifier of the table.
+     * @return The table number, or 0 if the table cannot be found.
+     */
     public Integer findTableNumberById(String tableId) {
-        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
-                .tableName(TABLE_NAME)
-                .key(Map.of("tableId", AttributeValue.builder().s(tableId).build()))
-                .build());
-
-        if (!response.hasItem()) {
-            return 0;
-        }
-
-        AttributeValue tableNumberAttr = response.item().get("tableNumber");
-
-        return (tableNumberAttr != null && tableNumberAttr.n() != null)
-                ? Integer.parseInt(tableNumberAttr.n())
-                : 0;
+        return findById(tableId)
+                .map(table -> table.tableNumber != null ? table.tableNumber : 0)
+                .orElse(0);
     }
 
+    /**
+     * Retrieves the human-readable capacity for a specific ID.
+     *
+     * @param tableId The unique identifier of the table.
+     * @return The capacity, or 0 if the table cannot be found.
+     */
     public Integer findCapacityById(String tableId) {
-        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
-                .tableName(TABLE_NAME)
-                .key(Map.of("tableId", AttributeValue.builder().s(tableId).build()))
-                .build());
-        if (!response.hasItem()) {
-            return 0;
-        }
-        AttributeValue capacityAttr = response.item().get("capacity");
-        return (capacityAttr != null && capacityAttr.n() != null)
-                ? Integer.parseInt(capacityAttr.n())
-                : 0;
+        return findById(tableId)
+                .map(table -> table.capacity != null ? table.capacity : 0)
+                .orElse(0);
     }
 }
