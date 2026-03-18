@@ -6,6 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.auth.SignInHandler;
+import com.restaurantbackendapp.model.enums.UserRole;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -79,7 +80,7 @@ public class SignInHandlerTest {
 
     @Test
     void shouldReturn200WhenValidCustomerCredentials() {
-        mockSuccessfulAuth("CUSTOMER");
+        mockSuccessfulAuth(UserRole.CUSTOMER.toString());
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("john@example.com", "Test123!"), context, null);
@@ -89,7 +90,7 @@ public class SignInHandlerTest {
 
     @Test
     void shouldReturn200WhenValidWaiterCredentials() {
-        mockSuccessfulAuth("WAITER");
+        mockSuccessfulAuth(UserRole.WAITER.toString());
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("waiter@example.com", "Test123!"), context, null);
@@ -99,7 +100,7 @@ public class SignInHandlerTest {
 
     @Test
     void shouldReturn200WhenValidAdminCredentials() {
-        mockSuccessfulAuth("ADMIN");
+        mockSuccessfulAuth(UserRole.ADMIN.toString());
 
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("admin@example.com", "Test123!"), context, null);
