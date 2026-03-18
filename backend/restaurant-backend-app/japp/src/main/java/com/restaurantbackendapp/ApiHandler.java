@@ -68,7 +68,7 @@ public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, A
             var handler = resolvedRoute.handler();
             return handler.handle(request, context, resolvedRoute.pathParams());
         } catch (Exception e) {
-            context.getLogger().log("Error: " + e.getMessage());
+            context.getLogger().log("Error: " + e.getMessage() + e.getClass().getName());
             return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper,  HttpHeaders.DEFAULT_CORS);
         }
     }

@@ -132,9 +132,12 @@ public class TableService {
 
     // ex getAvailableTimeslots()
     private List<String> getAvailableTimeslots(String tableId, String date, LocalTime timeFrom) {
-        List<AvailabilityScheduler.Interval> takenSlots =
-                reservationRepository.findTakenSlots(tableId, date);
-
+        List<AvailabilityScheduler.Interval> takenSlots = reservationRepository.findTakenSlots(tableId, date);
+        if (takenSlots == null) {
+            takenSlots = new ArrayList<>();
+        } else {
+            takenSlots = new ArrayList<>(takenSlots);
+        }
         takenSlots.sort(null);
 
         int requestedTime = timeFrom != null
