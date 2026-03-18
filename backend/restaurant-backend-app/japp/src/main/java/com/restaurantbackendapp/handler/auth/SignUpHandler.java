@@ -12,9 +12,11 @@ import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.di.annotation.UserPoolId;
 import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
+import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.request.SignUpRequest;
 import com.restaurantbackendapp.model.validator.SignUpValidator;
 import com.restaurantbackendapp.router.RouteHandler;
+import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -140,35 +142,29 @@ public class SignUpHandler implements RouteHandler {
 
             ScanResponse staffResponse = dynamoDB.scan(scanRequestWaiters);
 
-            String userRole;
-            //Adding role in user-group-pole
+            UserRole userRole;
             if (staffResponse.count() > 0) {
                 Map<String, AttributeValue> item = staffResponse.items().get(0);
 
-                String roleValue = item.get("role") != null ? item.get("role").s() : null;
+                String roleString = DynamoDbAttributeHelper.getStringOrEmpty(item, "role");
+                userRole = UserRole.WAITER; // Default value
 
-                String role = (roleValue == null || roleValue.isBlank())
-                        ? "WAITER"
-                        : roleValue;
-
-                String groupName = role.equals("ADMIN") ? "ADMIN" : "WAITER";
-                userRole = groupName;
-                AdminAddUserToGroupRequest groupRequest = AdminAddUserToGroupRequest.builder()
-                        .userPoolId(USER_POOL_ID)
-                        .username(body.email)
-                        .groupName(groupName)
-                        .build();
-                cognito.adminAddUserToGroup(groupRequest);
-
+                try {
+                    userRole = UserRole.valueOf(roleString); // Will throw if string is blank
+                } catch (IllegalArgumentException e) {
+                    var errorMsg = String.format("%s: failed to parse UserRole from string literal: \"%s\"", this.getClass().getName(), roleString);
+                    context.getLogger().log(errorMsg);
+                }
             } else {
-                userRole = "CUSTOMER";
-                AdminAddUserToGroupRequest groupRequest = AdminAddUserToGroupRequest.builder()
-                        .userPoolId(USER_POOL_ID)
-                        .username(body.email)
-                        .groupName("CUSTOMER")
-                        .build();
-                cognito.adminAddUserToGroup(groupRequest);
+                userRole = UserRole.CUSTOMER;
             }
+
+            AdminAddUserToGroupRequest groupRequest = AdminAddUserToGroupRequest.builder()
+                    .userPoolId(USER_POOL_ID)
+                    .username(body.email)
+                    .groupName(userRole.name())
+                    .build();
+            cognito.adminAddUserToGroup(groupRequest);
 
 //          Save in DB with current user-data
             dynamoDB.putItem(
@@ -179,18 +175,18 @@ public class SignUpHandler implements RouteHandler {
                                     body.email,
                                     body.firstName,
                                     body.lastName,
-                                    userRole
+                                    userRole.toString()
                             ))
                             .build()
             );
 
-            return createSimpleResponse(201, Map.of("message", "User registered successfully"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(201, Map.of("message", "User registered successfully"), objectMapper, HttpHeaders.DEFAULT_CORS);
 
         } catch (IllegalArgumentException e) {
             context.getLogger().log("ERROR: " + e.getMessage());
             System.out.println(e.getMessage());
-            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        } catch (UnrecognizedPropertyException e){
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+        } catch (UnrecognizedPropertyException e) {
             String unknownField = e.getPropertyName();
             String userMessage = String.format(
                     "Unknown field \"%s\" in the query. Allowed fields: %s.",
@@ -198,12 +194,11 @@ public class SignUpHandler implements RouteHandler {
                     String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
             );
             context.getLogger().log("ERROR: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        }
-        catch (UsernameExistsException e) {
+            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HttpHeaders.DEFAULT_CORS);
+        } catch (UsernameExistsException e) {
             context.getLogger().log("ERROR: " + e.getMessage());
             System.out.println(e.getMessage());
-            return createSimpleResponse(409, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(409, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (JsonProcessingException e) {
             context.getLogger().log("Sign-out error: " + e.getMessage());
             throw new RuntimeException(e);
