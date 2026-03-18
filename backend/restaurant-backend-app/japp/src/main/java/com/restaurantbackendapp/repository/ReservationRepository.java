@@ -177,94 +177,86 @@ public class ReservationRepository {
     /**
      * Retrieves all taken time slots for a specific table on a specific date.
      * <p>
-     * Optimized to use a composite GSI (tableId-startTime-index). By moving the date check
-     * from a FilterExpression to a KeyConditionExpression using 'begins_with',
-     * DynamoDB only reads the relevant items for that specific day.
+     * This method utilizes the {@code getActiveReservations} helper to perform a
+     * high-performance GSI query. The results are mapped to minute-based intervals
+     * used by the {@link AvailabilityScheduler} to calculate remaining free time.
      *
      * @param tableId The unique identifier of the table.
-     * @param date    The date to check (YYYY-MM-DD).
+     * @param date    The date to check in YYYY-MM-DD format.
      * @return A list of {@link AvailabilityScheduler.Interval} objects representing occupied slots.
      */
     public List<AvailabilityScheduler.Interval> findTakenSlots(String tableId, String date) {
         try {
-            QueryRequest queryRequest = QueryRequest.builder()
-                    .tableName(tableFullName)
-                    .indexName("tableId-startTime-index")
-                    .keyConditionExpression("tableId = :tid AND begins_with(startTime, :date)")
-                    .filterExpression("#status <> :cancelled")
-                    .projectionExpression("startTime, endTime")
-                    .expressionAttributeNames(Map.of("#status", "status"))
-                    .expressionAttributeValues(Map.of(
-                            ":tid", AttributeValue.builder().s(tableId).build(),
-                            ":date", AttributeValue.builder().s(date).build(),
-                            ":cancelled", AttributeValue.builder().s(ReservationStatus.CANCELED.toString()).build()
-                    ))
-                    .build();
-
-            QueryResponse response = dynamoDB.query(queryRequest);
-
-            return response.items().stream()
+            return getActiveReservations(tableId, date, null).stream()
                     .map(item -> new AvailabilityScheduler.Interval(
                             parseIsoToMinutes(DynamoDbAttributeHelper.getStringOrEmpty(item, "startTime")),
                             parseIsoToMinutes(DynamoDbAttributeHelper.getStringOrEmpty(item, "endTime"))
                     ))
                     .toList();
-
         } catch (Exception e) {
-            return new ArrayList<>();
+            return Collections.emptyList();
         }
     }
 
-    private int parseIsoToMinutes(String isoString) {
-        int tIndex = isoString.indexOf('T');
-        if (tIndex != -1 && isoString.length() >= tIndex + 6) {
-            int hours = Integer.parseInt(isoString.substring(tIndex + 1, tIndex + 3));
-            int mins = Integer.parseInt(isoString.substring(tIndex + 4, tIndex + 6));
-            return hours * 60 + mins;
-        }
-        return 0;
-    }
-
+    /**
+     * Checks if a new reservation request conflicts with existing active bookings.
+     *
+     * @param tableId  The ID of the table to check.
+     * @param date     The reservation date.
+     * @param timeFrom The requested start time (ISO or HH:mm).
+     * @param timeTo   The requested end time (ISO or HH:mm).
+     * @return {@code true} if an overlapping reservation exists, {@code false} otherwise.
+     */
     public boolean hasConflictCreation(String tableId, String date, String timeFrom, String timeTo) {
         return hasConflict(null, tableId, date, timeFrom, timeTo, false);
     }
 
+    /**
+     * Checks if an updated reservation conflicts with others, excluding itself from the check.
+     *
+     * @param currentReservationId The ID of the reservation being updated.
+     * @param tableId              The ID of the table.
+     * @param date                 The reservation date.
+     * @param timeFrom             The new start time.
+     * @param timeTo               The new end time.
+     * @return {@code true} if a conflict exists with a different reservation.
+     */
     public boolean hasConflictUpdate(String currentReservationId, String tableId,
                                      String date, String timeFrom, String timeTo) {
         return hasConflict(currentReservationId, tableId, date, timeFrom, timeTo, true);
     }
 
-    private boolean hasConflict(String currentReservationId, String tableId, String date,
-                                String timeFrom, String timeTo, boolean excludeSelfId) {
+    /**
+     * Core logic for detecting time overlaps between reservations.
+     * <p>
+     * It queries active reservations via the {@code tableId-startTime-index} and evaluates
+     * overlaps using the following condition: {@code (ReqStart < ExistEnd+Buffer) AND (ReqEnd > ExistStart)}.
+     *
+     * @param currentId     The ID to ignore (used during updates).
+     * @param tableId       Target table ID.
+     * @param date          Target date.
+     * @param timeFrom      Requested start.
+     * @param timeTo        Requested end.
+     * @param excludeSelf   Whether to filter out {@code currentId} from the results.
+     * @return {@code true} if a collision is detected.
+     */
+    private boolean hasConflict(String currentId, String tableId, String date,
+                                String timeFrom, String timeTo, boolean excludeSelf) {
         try {
-            ScanRequest scanRequest = buildConflictScanRequest(currentReservationId, tableId, date, excludeSelfId);
-            List<Map<String, AttributeValue>> reservations = dynamoDB.scan(scanRequest).items();
+            List<Map<String, AttributeValue>> reservations = getActiveReservations(tableId, date, excludeSelf ? currentId : null);
+
             if (reservations == null || reservations.isEmpty()) {
                 return false;
             }
 
-            LocalDate requestedDate = LocalDate.parse(date);
             LocalTime requestedFrom = LocalTime.parse(timeFrom);
             LocalTime requestedTo = LocalTime.parse(timeTo);
 
             for (var res : reservations) {
-                String startTimeStr = DynamoDbAttributeHelper.getStringOrEmpty(res, "startTime");
-                String endTimeStr = DynamoDbAttributeHelper.getStringOrEmpty(res, "endTime");
-                OffsetDateTime existingStart = tryParseIsoDateTime(startTimeStr);
-                OffsetDateTime existingEnd = tryParseIsoDateTime(endTimeStr);
+                LocalTime exFrom = tryParseIsoDateTime(res.get("startTime").s()).toLocalTime();
+                LocalTime exTo = tryParseIsoDateTime(res.get("endTime").s()).toLocalTime().plusMinutes(TIME_TO_CLEAN_MIN);
 
-                if (existingStart == null || existingEnd == null) {
-                    continue;
-                }
-
-                if (!requestedDate.equals(existingStart.toLocalDate())) {
-                    continue;
-                }
-
-                LocalTime existingFrom = existingStart.toLocalTime();
-                LocalTime existingToWithBuffer = existingEnd.toLocalTime().plusMinutes(TIME_TO_CLEAN_MIN);
-
-                if (requestedFrom.isBefore(existingToWithBuffer) && requestedTo.isAfter(existingFrom)) {
+                if (requestedFrom.isBefore(exTo) && requestedTo.isAfter(exFrom)) {
                     return true;
                 }
             }
@@ -275,28 +267,49 @@ public class ReservationRepository {
         return false;
     }
 
-    private ScanRequest buildConflictScanRequest(String currentReservationId, String tableId,
-                                                 String date, boolean excludeSelfId) {
-        StringBuilder filter = new StringBuilder(
-                "tableId = :tid AND begins_with(startTime, :date) AND #s <> :cancelled"
-        );
-
+    /**
+     * Executes a Query against the GSI to find all active (non-canceled) reservations.
+     * @param tableId   The partition key for the index.
+     * @param date      The date prefix for the startTime sort key.
+     * @param excludeId Optional ID to exclude from the results (used in updates).
+     * @return A list of DynamoDB items matching the criteria.
+     */
+    private List<Map<String, AttributeValue>> getActiveReservations(String tableId, String date, String excludeId) {
+        Map<String, String> names = Map.of("#s", "status");
         Map<String, AttributeValue> values = new HashMap<>();
-        values.put(":tid", DynamoDbMapper.str(tableId));
-        values.put(":date", DynamoDbMapper.str(date));
-        values.put(":cancelled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString()));
+        values.put(":tid", AttributeValue.builder().s(tableId).build());
+        values.put(":date", AttributeValue.builder().s(date).build());
+        values.put(":cancelled", AttributeValue.builder().s(ReservationStatus.CANCELED.toString()).build());
 
-        if (excludeSelfId) {
-            filter.append(" AND reservationId <> :selfId");
-            values.put(":selfId", DynamoDbMapper.str(currentReservationId));
+        String keyCondition = "tableId = :tid AND begins_with(startTime, :date)";
+        String filter = "#s <> :cancelled";
+
+        if (excludeId != null) {
+            filter += " AND reservationId <> :selfId";
+            values.put(":selfId", AttributeValue.builder().s(excludeId).build());
         }
 
-        return ScanRequest.builder()
+        QueryRequest request = QueryRequest.builder()
                 .tableName(tableFullName)
-                .filterExpression(filter.toString())
-                .expressionAttributeNames(Map.of("#s", "status"))
+                .indexName("tableId-startTime-index")
+                .keyConditionExpression(keyCondition)
+                .filterExpression(filter)
+                .expressionAttributeNames(names)
                 .expressionAttributeValues(values)
+                .projectionExpression("reservationId, startTime, endTime")
                 .build();
+
+        return dynamoDB.query(request).items();
+    }
+
+    private int parseIsoToMinutes(String isoString) {
+        int tIndex = isoString.indexOf('T');
+        if (tIndex != -1 && isoString.length() >= tIndex + 6) {
+            int hours = Integer.parseInt(isoString.substring(tIndex + 1, tIndex + 3));
+            int mins = Integer.parseInt(isoString.substring(tIndex + 4, tIndex + 6));
+            return hours * 60 + mins;
+        }
+        return 0;
     }
 
     private static OffsetDateTime tryParseIsoDateTime(String isoDateTime) {
