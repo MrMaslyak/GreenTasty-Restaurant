@@ -99,7 +99,7 @@ class UpdateReservationHandlerTest {
                 any(UpdateReservationHandler.UpdateFields.class)
         )).thenReturn(updateResponse());
 
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"5\"}";
+        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
@@ -109,7 +109,7 @@ class UpdateReservationHandlerTest {
         assertEquals(CUSTOMER_EMAIL, bodyResponse.get("customerId").asText());
         assertEquals(WAITER_EMAIL, bodyResponse.get("waiterId").asText());
         assertEquals(TABLE_ID, bodyResponse.get("tableId").asText());
-        assertEquals(5, bodyResponse.get("guests").asInt());
+        assertEquals(2, bodyResponse.get("guests").asInt());
     }
 
     @Test
