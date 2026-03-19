@@ -1,0 +1,315 @@
+package com.restaurantbackendapp.service;
+
+import com.restaurantbackendapp.exception.ItemNotFoundException;
+import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
+import com.restaurantbackendapp.model.Reservation;
+import com.restaurantbackendapp.model.RestaurantTable;
+import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.model.request.ReservationRequest;
+import com.restaurantbackendapp.model.response.CreateReservationResponse;
+import com.restaurantbackendapp.model.response.ReservationDetailResponse;
+import com.restaurantbackendapp.model.response.UpdateReservationResponse;
+import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.repository.ReservationRepository;
+import com.restaurantbackendapp.repository.TableRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.nio.file.AccessDeniedException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+public class ReservationServiceTest {
+
+    @Mock
+    private ReservationRepository reservationRepository;
+
+    @Mock
+    private TableRepository tableRepository;
+
+    @Mock
+    private FeedbackRepository feedbackRepository;
+
+    @Mock
+    private LocationRepository locationRepository;
+
+    private ReservationService reservationService;
+
+    @BeforeEach
+    void setUp() {
+        reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository);
+    }
+
+    @Test
+    void shouldReturnReservationDetailsForCustomer() throws ItemNotFoundException {
+        Reservation reservation = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
+                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+
+        when(reservationRepository.findByCustomerId("customer@mail.com")).thenReturn(List.of(reservation));
+        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
+        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
+        when(feedbackRepository.getFeedbacksByReservationId("res-1")).thenReturn(List.of());
+
+        List<ReservationDetailResponse> result = reservationService.getReservations("customer@mail.com");
+
+        assertEquals(1, result.size());
+        assertEquals("res-1", result.get(0).reservationId());
+        assertEquals("2099-02-10", result.get(0).date());
+        assertEquals("12:00:00Z - 13:30:00Z", result.get(0).timeSlot());
+        assertEquals(7, result.get(0).tableNumber());
+        assertEquals(4, result.get(0).tableCapacity());
+    }
+
+    @Test
+    void shouldThrowWhenReservationTableIsMissingDuringDetailsFetch() {
+        Reservation reservation = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-missing", "loc-1", 2,
+                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+
+        when(reservationRepository.findByCustomerId("customer@mail.com")).thenReturn(List.of(reservation));
+        when(tableRepository.findById("table-missing")).thenReturn(Optional.empty());
+
+        assertThrows(
+                ItemNotFoundException.class,
+                () -> reservationService.getReservations("customer@mail.com")
+        );
+    }
+
+    @Test
+    void shouldCreateReservationWhenRequestIsValid() throws ItemNotFoundException {
+        ReservationRequest req = new ReservationRequest("loc-1", "7", "2099-05-10", "3", "10:00", "11:30");
+        RestaurantTable table = new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1");
+
+        when(tableRepository.findByLocationAndNumber("loc-1", "7")).thenReturn(Optional.of(table));
+        when(reservationRepository.hasConflictCreation("table-1", "2099-05-10", "10:00", "11:30")).thenReturn(false);
+
+        CreateReservationResponse response = reservationService.createReservation("customer@mail.com", req);
+
+        assertNotNull(response.reservationId());
+        assertEquals("customer@mail.com", response.customerId());
+        assertEquals("waiter-1", response.waiterId());
+        assertEquals("table-1", response.tableId());
+        assertEquals("2099-05-10", response.date());
+        assertEquals("10:00-11:30", response.time());
+        assertEquals(3, response.guests());
+        assertEquals(ReservationStatus.RESERVED, response.status());
+
+        verify(reservationRepository, times(1)).save(any());
+    }
+
+    @Test
+    void shouldRejectCreationWhenRequiredFieldsAreMissing() {
+        ReservationRequest req = new ReservationRequest(null, "7", "2099-05-10", "3", "10:00", "11:30");
+
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> reservationService.createReservation("customer@mail.com", req)
+        );
+
+        assertEquals("Missing required fields in reservation request", ex.getMessage());
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectCreationWhenGuestsExceedTableCapacity() {
+        ReservationRequest req = new ReservationRequest("loc-1", "7", "2099-05-10", "6", "10:00", "11:30");
+        RestaurantTable table = new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1");
+
+        when(tableRepository.findByLocationAndNumber("loc-1", "7")).thenReturn(Optional.of(table));
+
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> reservationService.createReservation("customer@mail.com", req)
+        );
+
+        assertTrue(ex.getMessage().contains("capacity"));
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldRejectCreationWhenTableAlreadyBookedForRequestedTime() {
+        ReservationRequest req = new ReservationRequest("loc-1", "7", "2099-05-10", "3", "10:00", "11:30");
+        RestaurantTable table = new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1");
+
+        when(tableRepository.findByLocationAndNumber("loc-1", "7")).thenReturn(Optional.of(table));
+        when(reservationRepository.hasConflictCreation("table-1", "2099-05-10", "10:00", "11:30")).thenReturn(true);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> reservationService.createReservation("customer@mail.com", req)
+        );
+
+        verify(reservationRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldUpdateReservationWhenCallerIsAllowedAndValuesAreValid() throws Exception {
+        Reservation existing = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
+                "2099-05-10T12:00:00Z", "2099-05-10T13:30:00Z", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+        UpdateReservationHandler.UpdateFields fields = new UpdateReservationHandler.UpdateFields("", "3", "14:00", "");
+
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(existing));
+        when(reservationRepository.hasConflictUpdate("res-1", "table-1", "2099-05-10", "14:00", "15:30")).thenReturn(false);
+        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
+        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
+
+        UpdateReservationResponse response = reservationService.updateReservation("res-1", "customer@mail.com", fields);
+
+        assertEquals("res-1", response.reservationId());
+        assertEquals("Main Street 1", response.locationAddress());
+        assertEquals("2099-05-10", response.date());
+        assertEquals("14:00-15:30", response.time());
+        assertEquals(3, response.guests());
+        verify(reservationRepository).update("res-1", "2099-05-10", "14:00", "15:30", "3");
+    }
+
+    @Test
+    void shouldRejectUpdateWhenCallerDoesNotOwnReservation() {
+        Reservation existing = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
+                "2099-05-10T12:00:00Z", "2099-05-10T13:30:00Z", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(existing));
+
+        assertThrows(
+                AccessDeniedException.class,
+                () -> reservationService.updateReservation(
+                        "res-1",
+                        "other-user@mail.com",
+                        new UpdateReservationHandler.UpdateFields("", "3", "14:00", "")
+                )
+        );
+
+        verify(reservationRepository, never()).update(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void shouldRejectUpdateWhenReservationStatusIsNotReserved() {
+        Reservation existing = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
+                "2099-05-10T12:00:00Z", "2099-05-10T13:30:00Z", ReservationStatus.CANCELED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(existing));
+
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> reservationService.updateReservation(
+                        "res-1",
+                        "customer@mail.com",
+                        new UpdateReservationHandler.UpdateFields("", "3", "14:00", "")
+                )
+        );
+
+        assertEquals("Only reservations with status RESERVED can be modified", ex.getMessage());
+    }
+
+    @Test
+    void shouldRejectUpdateWhenStartTimeIsBeforeOpeningHours() {
+        Reservation existing = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
+                "2099-05-10T12:00:00Z", "2099-05-10T13:30:00Z", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(existing));
+
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> reservationService.updateReservation(
+                        "res-1",
+                        "customer@mail.com",
+                        new UpdateReservationHandler.UpdateFields("", "3", "09:45", "")
+                )
+        );
+
+        assertTrue(ex.getMessage().contains("before opening hours"));
+    }
+
+    @Test
+    void shouldRejectUpdateWhenNewTimeConflictsWithAnotherReservation() {
+        Reservation existing = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
+                "2099-05-10T12:00:00Z", "2099-05-10T13:30:00Z", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(existing));
+        when(reservationRepository.hasConflictUpdate("res-1", "table-1", "2099-05-10", "14:00", "15:30")).thenReturn(true);
+
+        IllegalStateException ex = assertThrows(
+                IllegalStateException.class,
+                () -> reservationService.updateReservation(
+                        "res-1",
+                        "customer@mail.com",
+                        new UpdateReservationHandler.UpdateFields("", "3", "14:00", "")
+                )
+        );
+
+        assertEquals("This table is already booked for the selected time", ex.getMessage());
+        verify(reservationRepository, never()).update(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void shouldCancelReservationWhenCallerIsAuthorizedAndMoreThanThirtyMinutesRemain() throws Exception {
+        String startTime = LocalDate.now().plusDays(2) + "T12:00:00";
+        Reservation reservation = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
+                startTime, "2099-05-10T13:30:00", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation));
+
+        Reservation result = reservationService.cancelReservation("res-1", "waiter-1");
+
+        assertEquals(ReservationStatus.CANCELED, result.status);
+        assertEquals("res-1", result.reservationId);
+        verify(reservationRepository).updateStatus("res-1", ReservationStatus.CANCELED.name());
+    }
+
+    @Test
+    void shouldRejectCancellationWhenAttemptIsLessThanThirtyMinutesBeforeStart() {
+        String nearFutureStart = LocalDateTime.now().plusMinutes(20).format(DateTimeFormatter.ISO_DATE_TIME);
+        Reservation reservation = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
+                nearFutureStart, "2099-05-10T13:30:00", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation));
+
+        IllegalArgumentException ex = assertThrows(
+                IllegalArgumentException.class,
+                () -> reservationService.cancelReservation("res-1", "customer@mail.com")
+        );
+
+        assertTrue(ex.getMessage().contains("less than 30 minutes"));
+        verify(reservationRepository, never()).updateStatus(any(), any());
+    }
+}
+
