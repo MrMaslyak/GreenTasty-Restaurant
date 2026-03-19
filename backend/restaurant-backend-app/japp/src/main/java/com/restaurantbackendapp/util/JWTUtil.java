@@ -41,4 +41,26 @@ public class JWTUtil {
             throw new InvalidTokenException("Failed to parse JWT payload", e);
         }
     }
+
+    public static String extractRole(String token, ObjectMapper objectMapper) {
+        String[] parts = token.split("\\.");
+        if (parts.length < 2) throw new InvalidTokenException("Invalid JWT format");
+        try {
+            String payload = new String(Base64.getUrlDecoder().decode(parts[1]));
+            Map<String, Object> claims = objectMapper.readValue(payload, Map.class);
+
+            Object groups = claims.get("cognito:groups");
+            if (groups == null) throw new InvalidTokenException("No groups claim in token");
+
+
+            java.util.List<?> groupList = (java.util.List<?>) groups;
+            if (groupList.isEmpty()) throw new InvalidTokenException("Groups list is empty");
+
+            return groupList.get(0).toString();
+        } catch (InvalidTokenException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new InvalidTokenException("Failed to parse JWT payload", e);
+        }
+    }
 }

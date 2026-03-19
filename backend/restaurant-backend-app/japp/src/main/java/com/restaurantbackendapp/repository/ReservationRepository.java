@@ -140,6 +140,23 @@ public class ReservationRepository {
 
         return reservations;
     }
+    public List<Reservation> findByWaiterId(String waiterId) {
+        QueryRequest queryRequest = QueryRequest.builder()
+                .tableName(tableFullName)
+                .indexName("waiterId-index")
+                .keyConditionExpression("waiterId = :waiterId")
+                .expressionAttributeValues(Map.of(":waiterId", DynamoDbMapper.str(waiterId)))
+                .build();
+        QueryResponse queryResponse = dynamoDB.query(queryRequest);
+
+        List<Reservation> reservations = new ArrayList<>();
+
+        for (Map<String, AttributeValue> item : queryResponse.items()) {
+            reservations.add(ReservationMapper.fromAttributeValue(item));
+        }
+
+        return reservations;
+    }
 
     /**
      * Updates the details of an existing reservation in the database.
