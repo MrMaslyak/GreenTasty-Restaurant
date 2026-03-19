@@ -5,9 +5,18 @@ import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.handler.reservations.CreateReservationHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
+import com.restaurantbackendapp.handler.reservations.CreateReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
+import com.restaurantbackendapp.mapper.ReservationMapper;
+import com.restaurantbackendapp.model.Reservation;
+import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.repository.ReservationRepository;
+import com.restaurantbackendapp.repository.TableRepository;
+import com.restaurantbackendapp.service.ReservationService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -30,7 +39,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class CreateReservationHandlerIntegrationTest {
-/*
     private static String tablePrefix;
     private static DynamoDbClient dynamoDB;
     private static CreateReservationHandler handler;
@@ -71,7 +79,7 @@ class CreateReservationHandlerIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            handler = new CreateReservationHandler(tablePrefix, objectMapper, dynamoDB);
+            handler = initHandler(tablePrefix, dynamoDB);
 
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);
@@ -83,7 +91,17 @@ class CreateReservationHandlerIntegrationTest {
             e.printStackTrace();
             fail("setUp FAILED: " + e.getMessage());
         }
-    }/*
+    }
+
+    private static CreateReservationHandler initHandler(String tablePrefix, DynamoDbClient dynamoDB) {
+        var reservationRepository = new ReservationRepository(tablePrefix, dynamoDB);
+        var tableRepository = new TableRepository(dynamoDB, tablePrefix);
+        var feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
+        var locationRepository = new LocationRepository(dynamoDB, tablePrefix);
+
+        var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository);
+        return new CreateReservationHandler(objectMapper, reservationService);
+    }
 
     @AfterAll
     static void tearDown() {
@@ -146,20 +164,22 @@ class CreateReservationHandlerIntegrationTest {
                                             String locationId,
                                             String startTime,
                                             String endTime,
-                                            String status) {
-        Map<String, AttributeValue> item = new HashMap<>();
-        item.put("reservationId", DynamoDbMapper.str(reservationId));
-        item.put("customerId", DynamoDbMapper.str(customerId));
-        item.put("waiterId", DynamoDbMapper.str(waiterId));
-        item.put("tableId", DynamoDbMapper.str(tableId));
-        item.put("locationId", DynamoDbMapper.str(locationId));
-        item.put("guestsCount", DynamoDbMapper.num("2"));
-        item.put("startTime", DynamoDbMapper.str(startTime));
-        item.put("endTime", DynamoDbMapper.str(endTime));
-        item.put("status", DynamoDbMapper.str(status));
-        item.put("isAnonymous", DynamoDbMapper.bool(false));
-        item.put("createdBy", DynamoDbMapper.str("Customer"));
-        item.put("createdAt", DynamoDbMapper.str(DynamoDbMapper.now()));
+                                            ReservationStatus status) {
+        var reservation = new Reservation(
+                reservationId,
+                customerId,
+                waiterId,
+                tableId,
+                locationId,
+                2,
+                startTime,
+                endTime,
+                status,
+                false,
+                UserRole.CUSTOMER,
+                LocalDate.now().toString()
+        );
+        var item = ReservationMapper.toAttributeValue(reservation);
 
         dynamoDB.putItem(PutItemRequest.builder()
                 .tableName(tablePrefix + "-" + RESERVATIONS_TABLE_NAME)
@@ -235,7 +255,7 @@ class CreateReservationHandlerIntegrationTest {
         assertEquals(RESERVATION_DATE, responseBody.get("date"));
         assertEquals("13:30-15:00", responseBody.get("time"));
         assertEquals(2, responseBody.get("guests"));
-        assertEquals("Reserved", responseBody.get("status"));
+        assertEquals(ReservationStatus.RESERVED.toString(), responseBody.get("status"));
 
         Map<String, AttributeValue> saved = getReservationFromDynamoDB(reservationId);
         assertNotNull(saved);
@@ -408,7 +428,7 @@ class CreateReservationHandlerIntegrationTest {
                 locationId,
                 CONFLICT_DATE + "T13:30:00Z",
                 CONFLICT_DATE + "T15:00:00Z",
-                "Reserved"
+                ReservationStatus.RESERVED
         );
 
         String body = requestBody(locationId, tableNumber, CONFLICT_DATE, "2", "13:30", "15:00");
@@ -437,7 +457,7 @@ class CreateReservationHandlerIntegrationTest {
                 locationId,
                 BOUNDARY_DATE + "T12:00:00Z",
                 BOUNDARY_DATE + "T13:30:00Z",
-                "Reserved"
+                ReservationStatus.RESERVED
         );
 
         String body = requestBody(locationId, tableNumber, BOUNDARY_DATE, "2", "13:45", "15:15");
@@ -466,5 +486,5 @@ class CreateReservationHandlerIntegrationTest {
 
         assertEquals(401, response.getStatusCode());
         assertTrue(response.getBody().contains("Failed to parse JWT payload"));
-    }*/
+    }
 }
