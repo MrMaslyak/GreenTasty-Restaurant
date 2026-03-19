@@ -6,24 +6,36 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.handler.reservations.GetReservationHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
+import com.restaurantbackendapp.handler.reservations.GetReservationHandler;
+import com.restaurantbackendapp.mapper.ReservationMapper;
+import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
+import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.repository.ReservationRepository;
+import com.restaurantbackendapp.repository.TableRepository;
+import com.restaurantbackendapp.service.ReservationService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.*;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 
+import java.time.LocalDate;
 import java.util.*;
 
 import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
 import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-/*
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class GetReservationIntegrationTest {
 
@@ -71,7 +83,14 @@ class GetReservationIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            handler = new GetReservationHandler(objectMapper, dynamoDB, tablePrefix);
+
+            var reservationRepository = new ReservationRepository(tablePrefix, dynamoDB);
+            var tableRepository = new TableRepository(dynamoDB, tablePrefix);
+            var feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
+            var locationRepository = new LocationRepository(dynamoDB, tablePrefix);
+
+            var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository);
+            handler = new GetReservationHandler(reservationService, objectMapper);
 
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);
@@ -93,7 +112,10 @@ class GetReservationIntegrationTest {
         try {
             deleteLocation(TEST_LOCATION_ID);
             deleteTable(TEST_TABLE_ID);
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            var msg = String.format("Exception in teardown: %s %s", e.getClass().getName(), e.getMessage());
+            System.out.println(msg);
+        }
         dynamoDB.close();
         System.out.println("tearDown completed");
     }
@@ -145,7 +167,8 @@ class GetReservationIntegrationTest {
             // Tell Jackson to expect the {"reservations": [...]} wrapper
             Map<String, ReservationDetailResponse[]> responseMap = objectMapper.readValue(
                     body,
-                    new TypeReference<Map<String, ReservationDetailResponse[]>>() {}
+                    new TypeReference<Map<String, ReservationDetailResponse[]>>() {
+                    }
             );
 
             // Extract and return just the array
@@ -163,13 +186,10 @@ class GetReservationIntegrationTest {
     @Order(1)
     @DisplayName("Should return 200 with all reservations for the authenticated user")
     void shouldReturnAllReservationsForUser() throws Exception {
-        
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
-        
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
-        
         assertEquals(200, response.getStatusCode());
         ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
@@ -180,8 +200,7 @@ class GetReservationIntegrationTest {
     @Test
     @Order(2)
     @DisplayName("Should return correct location address for each reservation")
-    void shouldReturnCorrectLocationAddress() throws Exception {
-        
+    void shouldReturnCorrectLocationAddress() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
@@ -198,8 +217,7 @@ class GetReservationIntegrationTest {
     @Test
     @Order(3)
     @DisplayName("Should correctly count pre-orders per reservation")
-    void shouldCorrectlyCountPreOrders() throws Exception {
-        
+    void shouldCorrectlyCountPreOrders() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
@@ -226,14 +244,11 @@ class GetReservationIntegrationTest {
     @Test
     @Order(4)
     @DisplayName("Should correctly map feedbacks for reservation")
-    void shouldCorrectlyMapFeedbacks() throws Exception {
-        
+    void shouldCorrectlyMapFeedbacks() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
-        
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
-        
         assertEquals(200, response.getStatusCode());
         ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
@@ -253,14 +268,11 @@ class GetReservationIntegrationTest {
     @Test
     @Order(5)
     @DisplayName("Should correctly parse and format date and timeSlot")
-    void shouldCorrectlyFormatDateAndTimeSlot() throws Exception {
-        
+    void shouldCorrectlyFormatDateAndTimeSlot() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
-        
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
-        
         assertEquals(200, response.getStatusCode());
         ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
@@ -279,9 +291,9 @@ class GetReservationIntegrationTest {
     @Test
     @Order(6)
     @DisplayName("Should return empty list when user has no reservations")
-    void shouldReturnEmptyListWhenNoReservations() throws Exception {
+    void shouldReturnEmptyListWhenNoReservations() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt("no-reservations@example.com");
-        
+
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
         assertEquals(200, response.getStatusCode());
@@ -294,14 +306,14 @@ class GetReservationIntegrationTest {
     @Test
     @Order(7)
     @DisplayName("Should not return reservations belonging to another user")
-    void shouldNotReturnOtherUsersReservations() throws Exception {
+    void shouldNotReturnOtherUsersReservations() {
         String otherResId = "inttest-res-other-" + UUID.randomUUID().toString().substring(0, 8);
         insertReservation(otherResId, OTHER_EMAIL, TEST_LOCATION_ID, TEST_TABLE_ID, TEST_WAITER_ID,
                 ReservationStatus.RESERVED, "2026-08-10T12:00:00", "2026-08-10T13:30:00", 1);
 
         try {
             APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
-            
+
             APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
@@ -321,12 +333,11 @@ class GetReservationIntegrationTest {
     @Test
     @Order(8)
     @DisplayName("Should return empty feedbacks list when reservation has no feedbacks")
-    void shouldReturnEmptyFeedbacksListWhenNone() throws Exception {
-        
+    void shouldReturnEmptyFeedbacksListWhenNone() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
-        
+
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
-        
+
         assertEquals(200, response.getStatusCode());
         ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
@@ -346,13 +357,10 @@ class GetReservationIntegrationTest {
     @Order(9)
     @DisplayName("Should return 401 when Authorization header is missing")
     void shouldReturn400WhenTokenMissing() {
-
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
 
-        
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
-        
         assertEquals(401, response.getStatusCode());
         assertTrue(response.getBody().contains("Expired or invalid token"));
 
@@ -363,12 +371,11 @@ class GetReservationIntegrationTest {
     @Order(10)
     @DisplayName("Should return 401 when token is malformed")
     void shouldReturn400WhenTokenMalformed() {
-        
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setHeaders(Map.of("Authorization", "Bearer not.a.valid.jwt.token.at.all"));
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
-        
+
         assertEquals(401, response.getStatusCode());
         assertTrue(response.getBody().contains("Expired or invalid token"));
 
@@ -380,8 +387,7 @@ class GetReservationIntegrationTest {
     @Test
     @Order(11)
     @DisplayName("Should include correct CORS headers in the response")
-    void shouldIncludeCorsHeaders() throws Exception {
-        
+    void shouldIncludeCorsHeaders() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
@@ -401,8 +407,7 @@ class GetReservationIntegrationTest {
      * Builds a request with a real JWT containing the given email.
      * Adjust token generation to match your JWTUtil implementation.
      */
-/*
-    private APIGatewayProxyRequestEvent buildRequestWithJwt(String email) {
+    private static APIGatewayProxyRequestEvent buildRequestWithJwt(String email) {
         String token = generateTestJwt(email);
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setHeaders(Map.of("Authorization", "Bearer " + token));
@@ -411,8 +416,8 @@ class GetReservationIntegrationTest {
 
     /**
      * Generate a test JWT. Replace with your project's actual JWT signing logic.
-     *//*
-    private String generateTestJwt(String email) {
+     */
+    private static String generateTestJwt(String email) {
         // Base64-encoded payload: {"email":"<email>"}
         String header = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes());
@@ -439,34 +444,39 @@ class GetReservationIntegrationTest {
                 .key(Map.of("locationId", AttributeValue.builder().s(locationId).build()))
                 .build());
     }
-/*
-    private void insertReservation(String reservationId, String customerId, String locationId,
-                                   String tableId, String waiterId, ReservationStatus status, String startTime,
-                                   String endTime, int guestsCount) {
-        Map<String, AttributeValue> item = new HashMap<>();
-        item.put("reservationId", AttributeValue.builder().s(reservationId).build());
-        item.put("customerId", AttributeValue.builder().s(customerId).build());
-        item.put("locationId", AttributeValue.builder().s(locationId).build());
-        item.put("tableId", AttributeValue.builder().s(tableId).build());
-        item.put("waiterId", AttributeValue.builder().s(waiterId).build());
-        item.put("status", AttributeValue.builder().s(status.toString()).build());
-        item.put("startTime", AttributeValue.builder().s(startTime).build());
-        item.put("endTime", AttributeValue.builder().s(endTime).build());
-        item.put("guestsCount", AttributeValue.builder().n(String.valueOf(guestsCount)).build());
+
+    private static void insertReservation(String reservationId, String customerId, String locationId,
+                                          String tableId, String waiterId, ReservationStatus status, String startTime,
+                                          String endTime, int guestsCount) {
+        var reservation = new Reservation(
+                reservationId,
+                customerId,
+                waiterId,
+                tableId,
+                locationId,
+                guestsCount,
+                startTime,
+                endTime,
+                status,
+                false,
+                UserRole.CUSTOMER,
+                LocalDate.now().toString()
+        );
+        var item = ReservationMapper.toAttributeValue(reservation);
         dynamoDB.putItem(PutItemRequest.builder()
                 .tableName(tablePrefix + "-Reservations")
                 .item(item)
                 .build());
     }
 
-    private void deleteReservation(String reservationId) {
+    private static void deleteReservation(String reservationId) {
         dynamoDB.deleteItem(DeleteItemRequest.builder()
                 .tableName(tablePrefix + "-Reservations")
                 .key(Map.of("reservationId", AttributeValue.builder().s(reservationId).build()))
                 .build());
     }
 
-    private void insertOrder(String orderId, String reservationId) {
+    private static void insertOrder(String orderId, String reservationId) {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("orderId", AttributeValue.builder().s(orderId).build());
         item.put("reservationId", AttributeValue.builder().s(reservationId).build());
@@ -476,16 +486,16 @@ class GetReservationIntegrationTest {
                 .build());
     }
 
-    private void deleteOrder(String orderId) {
+    private static void deleteOrder(String orderId) {
         dynamoDB.deleteItem(DeleteItemRequest.builder()
                 .tableName(tablePrefix + "-Orders")
                 .key(Map.of("orderId", AttributeValue.builder().s(orderId).build()))
                 .build());
     }
 
-    private void insertFeedback(String feedbackId, String reservationId, String locationId,
-                                String comment, int rating, String firstName, String lastName,
-                                boolean isAnonymous, boolean isModerated, String type) {
+    private static void insertFeedback(String feedbackId, String reservationId, String locationId,
+                                       String comment, int rating, String firstName, String lastName,
+                                       boolean isAnonymous, boolean isModerated, String type) {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("feedbackId", AttributeValue.builder().s(feedbackId).build());
         item.put("reservationId", AttributeValue.builder().s(reservationId).build());
@@ -504,7 +514,7 @@ class GetReservationIntegrationTest {
                 .build());
     }
 
-    private void deleteFeedback(String feedbackId) {
+    private static void deleteFeedback(String feedbackId) {
         dynamoDB.deleteItem(DeleteItemRequest.builder()
                 .tableName(tablePrefix + "-Feedback")
                 .key(Map.of("feedbackId", AttributeValue.builder().s(feedbackId).build()))
@@ -536,4 +546,3 @@ class GetReservationIntegrationTest {
         if (feedbackId1 != null) deleteFeedback(feedbackId1);
     }
 }
-*/
