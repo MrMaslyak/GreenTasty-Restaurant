@@ -54,15 +54,13 @@ const useReservationActions = () => {
         availableSlots.sort();
       }
 
-      console.log(item)
-
       setEditingReservation({
         reservationId: item.reservationId,
         locationId: item.locationId,
         locationAddress: item.locationAddress,
         tableNumber: parseInt(item.tableNumber),
         guests: item.guestsNumber,
-        capacity: currentTable?.capacity,
+        capacity: item.tableCapacity,
         date: item.date,
         timeFrom,
         timeTo,
