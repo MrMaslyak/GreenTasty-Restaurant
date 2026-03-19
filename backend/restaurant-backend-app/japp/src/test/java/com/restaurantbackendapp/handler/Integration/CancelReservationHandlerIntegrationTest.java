@@ -5,9 +5,17 @@ import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.handler.reservations.CancelReservationHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
+import com.restaurantbackendapp.handler.reservations.CancelReservationHandler;
+import com.restaurantbackendapp.mapper.ReservationMapper;
+import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.repository.ReservationRepository;
+import com.restaurantbackendapp.repository.TableRepository;
+import com.restaurantbackendapp.service.ReservationService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -15,6 +23,7 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
+import java.time.LocalDate;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
@@ -23,10 +32,9 @@ import java.util.UUID;
 import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
 import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-/*
+
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class CancelReservationHandlerIntegrationTest {
 
@@ -69,7 +77,7 @@ class CancelReservationHandlerIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            handler = new CancelReservationHandler(objectMapper, dynamoDB, tablePrefix);
+            handler = initHandler(tablePrefix, dynamoDB);
 
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);
@@ -82,6 +90,16 @@ class CancelReservationHandlerIntegrationTest {
             e.printStackTrace();
             fail("setUp FAILED: " + e.getMessage());
         }
+    }
+
+    private static CancelReservationHandler initHandler(String tablePrefix, DynamoDbClient dynamoDB) {
+        var reservationRepository = new ReservationRepository(tablePrefix, dynamoDB);
+        var tableRepository = new TableRepository(dynamoDB, tablePrefix);
+        var feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
+        var locationRepository = new LocationRepository(dynamoDB, tablePrefix);
+
+        var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository);
+        return new CancelReservationHandler(objectMapper, reservationService);
     }
 
     @AfterAll
@@ -110,19 +128,21 @@ class CancelReservationHandlerIntegrationTest {
                                             String startTime,
                                             String endTime,
                                             ReservationStatus status) {
-        Map<String, AttributeValue> item = new HashMap<>();
-        item.put("reservationId", AttributeValue.builder().s(reservationId).build());
-        item.put("customerId",    AttributeValue.builder().s(customerEmail).build());
-        item.put("waiterId",      AttributeValue.builder().s(waiterEmail).build());
-        item.put("tableId",       AttributeValue.builder().s(TABLE_ID).build());
-        item.put("locationId",    AttributeValue.builder().s(LOCATION_ID).build());
-        item.put("guestsCount",   AttributeValue.builder().n("2").build());
-        item.put("startTime",     AttributeValue.builder().s(startTime).build());
-        item.put("endTime",       AttributeValue.builder().s(endTime).build());
-        item.put("status",        AttributeValue.builder().s(status.toString()).build());
-        item.put("isAnonymous",   AttributeValue.builder().bool(false).build());
-        item.put("createdBy",     AttributeValue.builder().s(customerEmail).build());
-        item.put("createdAt",     AttributeValue.builder().s("2024-01-01T10:00:00.000Z").build());
+        var reservation = new Reservation(
+                reservationId,
+                customerEmail,
+                waiterEmail,
+                TABLE_ID,
+                LOCATION_ID,
+                2,
+                startTime,
+                endTime,
+                status,
+                false,
+                UserRole.CUSTOMER,
+                LocalDate.now().toString()
+        );
+        var item = ReservationMapper.toAttributeValue(reservation);
 
         dynamoDB.putItem(PutItemRequest.builder()
                 .tableName(tablePrefix + "-" + TABLE_NAME)
@@ -209,16 +229,16 @@ class CancelReservationHandlerIntegrationTest {
 
         assertEquals(200, response.getStatusCode());
         Map<?, ?> body = objectMapper.readValue(response.getBody(), Map.class);
-        assertEquals(reservationId,     body.get("reservationId"));
-        assertEquals(CUSTOMER_EMAIL,    body.get("customerId"));
-        assertEquals(WAITER_EMAIL,      body.get("waiterId"));
-        assertEquals(TABLE_ID,   body.get("tableId"));
-        assertEquals(LOCATION_ID,     body.get("locationId"));
-        assertEquals(2,                 body.get("guestsCount"));
+        assertEquals(reservationId, body.get("reservationId"));
+        assertEquals(CUSTOMER_EMAIL, body.get("customerId"));
+        assertEquals(WAITER_EMAIL, body.get("waiterId"));
+        assertEquals(TABLE_ID, body.get("tableId"));
+        assertEquals(LOCATION_ID, body.get("locationId"));
+        assertEquals(2, body.get("guestsCount"));
         assertEquals(FUTURE_START_TIME, body.get("startTime"));
-        assertEquals(FUTURE_END_TIME,   body.get("endTime"));
+        assertEquals(FUTURE_END_TIME, body.get("endTime"));
         assertEquals(ReservationStatus.CANCELED.toString(), body.get("status"));
-        assertEquals(CUSTOMER_EMAIL,    body.get("createdBy"));
+        assertEquals(UserRole.CUSTOMER.toString(), body.get("createdBy"));
         assertNotNull(body.get("createdAt"));
     }
 
@@ -232,9 +252,9 @@ class CancelReservationHandlerIntegrationTest {
 
         Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
         assertNotNull(item);
-        assertEquals(ReservationStatus.CANCELED.toString(),       item.get("status").s());
-        assertEquals(CUSTOMER_EMAIL,    item.get("customerId").s());
-        assertEquals(WAITER_EMAIL,      item.get("waiterId").s());
+        assertEquals(ReservationStatus.CANCELED.toString(), item.get("status").s());
+        assertEquals(CUSTOMER_EMAIL, item.get("customerId").s());
+        assertEquals(WAITER_EMAIL, item.get("waiterId").s());
         assertEquals(FUTURE_START_TIME, item.get("startTime").s());
     }
 
@@ -283,7 +303,7 @@ class CancelReservationHandlerIntegrationTest {
 
         System.out.println("Response: " + response.getBody());
         assertEquals(403, response.getStatusCode());
-        assertTrue(response.getBody().contains("Access denied"));
+        assertTrue(response.getBody().contains("not allowed"));
 
         Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
         assertNotNull(item);
@@ -304,7 +324,7 @@ class CancelReservationHandlerIntegrationTest {
 
         System.out.println("Response: " + response.getBody());
         assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Cancellation is not allowed"));
+        assertTrue(response.getBody().contains("Only reservations with status RESERVED can be cancelled"));
 
         Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
         assertNotNull(item);
@@ -368,4 +388,3 @@ class CancelReservationHandlerIntegrationTest {
         assertEquals("/reservations/{id}", handler.path());
     }
 }
-*/
