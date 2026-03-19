@@ -47,8 +47,9 @@ public class GetReservationHandler implements RouteHandler {
         try {
             String token = JWTUtil.extractToken(request);
             String currentEmail = JWTUtil.extractEmail(token, objectMapper);
+            String role = JWTUtil.extractRole(token, objectMapper);
 
-            List<ReservationDetailResponse> reservations = reservationService.getReservations(currentEmail);
+            List<ReservationDetailResponse> reservations = reservationService.getReservations(currentEmail, role);
 
              return createSimpleResponse(200, Map.of("reservations", reservations), objectMapper,  HttpHeaders.DEFAULT_CORS);
         } catch (NullPointerException e) {

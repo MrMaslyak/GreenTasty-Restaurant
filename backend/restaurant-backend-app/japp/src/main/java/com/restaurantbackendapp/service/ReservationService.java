@@ -49,8 +49,15 @@ public class ReservationService {
         this.locationRepository = locationRepository;
     }
 
-    public List<ReservationDetailResponse> getReservations(String customerEmail) throws ItemNotFoundException {
-        List<Reservation> reservations = reservationRepository.findByCustomerId(customerEmail);
+    public List<ReservationDetailResponse> getReservations(String email, String role) throws ItemNotFoundException {
+        List<Reservation> reservations;
+
+        if ("WAITER".equals(role)) {
+            reservations = reservationRepository.findByWaiterId(email);
+        } else {
+            reservations = reservationRepository.findByCustomerId(email);
+        }
+
         List<ReservationDetailResponse> result = new ArrayList<>();
 
         for (Reservation reservation : reservations) {
