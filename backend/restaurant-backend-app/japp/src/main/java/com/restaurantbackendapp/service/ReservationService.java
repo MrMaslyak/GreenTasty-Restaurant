@@ -175,6 +175,7 @@ public class ReservationService {
             throw new IllegalArgumentException("Only reservations with status RESERVED can be modified");
         }
 
+        //FIXME: NullPointerException if a field is missing
         LocalTime timeFrom = parseTime(fields.timeFrom());
         LocalTime timeTo = timeFrom.plusMinutes(RestaurantConstants.TIME_TO_EAT_MIN);
 

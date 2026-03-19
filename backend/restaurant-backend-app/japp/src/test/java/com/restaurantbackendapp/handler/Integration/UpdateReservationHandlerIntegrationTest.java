@@ -7,7 +7,15 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
+import com.restaurantbackendapp.mapper.ReservationMapper;
+import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.repository.ReservationRepository;
+import com.restaurantbackendapp.repository.TableRepository;
+import com.restaurantbackendapp.service.ReservationService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -15,6 +23,7 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -22,10 +31,9 @@ import java.util.UUID;
 import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
 import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-/*
+
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class UpdateReservationHandlerIntegrationTest {
 
@@ -74,7 +82,7 @@ class UpdateReservationHandlerIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            handler = new UpdateReservationHandler(tablePrefix, objectMapper, dynamoDB);
+            handler = initHandler(tablePrefix, dynamoDB);
 
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);
@@ -84,8 +92,19 @@ class UpdateReservationHandlerIntegrationTest {
 
         } catch (Exception e) {
             System.out.println("setUp FAILED: " + e.getClass().getName() + " - " + e.getMessage());
-            e.printStackTrace();fail("setUp FAILED: " + e.getMessage());
+            e.printStackTrace();
+            fail("setUp FAILED: " + e.getMessage());
         }
+    }
+
+    private static UpdateReservationHandler initHandler(String tablePrefix, DynamoDbClient dynamoDB) {
+        var reservationRepository = new ReservationRepository(tablePrefix, dynamoDB);
+        var tableRepository = new TableRepository(dynamoDB, tablePrefix);
+        var feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
+        var locationRepository = new LocationRepository(dynamoDB, tablePrefix);
+
+        var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository);
+        return new UpdateReservationHandler(objectMapper, reservationService);
     }
 
     @AfterAll
@@ -114,19 +133,21 @@ class UpdateReservationHandlerIntegrationTest {
                                             String startTime,
                                             String endTime,
                                             ReservationStatus status) {
-        Map<String, AttributeValue> item = new HashMap<>();
-        item.put("reservationId", AttributeValue.builder().s(reservationId).build());
-        item.put("customerId",    AttributeValue.builder().s(customerEmail).build());
-        item.put("waiterId",      AttributeValue.builder().s(waiterEmail).build());
-        item.put("tableId",       AttributeValue.builder().s(TABLE_ID).build());
-        item.put("locationId",    AttributeValue.builder().s(LOCATION_ID).build());
-        item.put("guestsCount",   AttributeValue.builder().n("2").build());
-        item.put("startTime",     AttributeValue.builder().s(startTime).build());
-        item.put("endTime",       AttributeValue.builder().s(endTime).build());
-        item.put("status",        AttributeValue.builder().s(status.toString()).build());
-        item.put("isAnonymous",   AttributeValue.builder().bool(false).build());
-        item.put("createdBy",     AttributeValue.builder().s(customerEmail).build());
-        item.put("createdAt",     AttributeValue.builder().s("2024-01-01T10:00:00.000Z").build());
+        var reservation = new Reservation(
+                reservationId,
+                customerEmail,
+                waiterEmail,
+                TABLE_ID,
+                LOCATION_ID,
+                2,
+                startTime,
+                endTime,
+                status,
+                false,
+                UserRole.CUSTOMER,
+                LocalDate.now().toString()
+        );
+        var item = ReservationMapper.toAttributeValue(reservation);
 
         dynamoDB.putItem(PutItemRequest.builder()
                 .tableName(tablePrefix + "-" + TABLE_NAME)
@@ -200,10 +221,10 @@ class UpdateReservationHandlerIntegrationTest {
 
         assertEquals(200, response.getStatusCode());
         Map<?, ?> body = objectMapper.readValue(response.getBody(), Map.class);
-        assertEquals(RESERVATION_ID,  body.get("reservationId"));
+        assertEquals(RESERVATION_ID, body.get("reservationId"));
         assertEquals(CUSTOMER_EMAIL, body.get("customerId"));
-        assertEquals(WAITER_EMAIL,   body.get("waiterId"));
-        assertEquals(TABLE_ID,       body.get("tableId"));
+        assertEquals(WAITER_EMAIL, body.get("waiterId"));
+        assertEquals(TABLE_ID, body.get("tableId"));
         assertNotNull(body.get("date"));
         assertNotNull(body.get("time"));    // "15:00-16:30"
         assertNotNull(body.get("guests"));
@@ -227,8 +248,8 @@ class UpdateReservationHandlerIntegrationTest {
         assertTrue(item.get("endTime").s().contains("16:30"));
         // unchanged fields should remain
         assertEquals(CUSTOMER_EMAIL, item.get("customerId").s());
-        assertEquals(WAITER_EMAIL,   item.get("waiterId").s());
-        assertEquals(TABLE_ID,       item.get("tableId").s());
+        assertEquals(WAITER_EMAIL, item.get("waiterId").s());
+        assertEquals(TABLE_ID, item.get("tableId").s());
     }
 
     @Test
@@ -400,4 +421,4 @@ class UpdateReservationHandlerIntegrationTest {
         assertEquals("application/json", response.getHeaders().get("Content-Type"));
         assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
     }
-}*/
+}
