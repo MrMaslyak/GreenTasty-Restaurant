@@ -7,6 +7,7 @@ import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.model.query.ReservationsQuery;
 import com.restaurantbackendapp.model.request.ReservationRequest;
 import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
@@ -49,15 +50,36 @@ public class ReservationService {
         this.locationRepository = locationRepository;
     }
 
-    public List<ReservationDetailResponse> getReservations(String email, UserRole role) throws ItemNotFoundException {
+    public List<ReservationDetailResponse> getReservations(String email, UserRole role, ReservationsQuery query) throws ItemNotFoundException {
         List<Reservation> reservations;
 
+        //TODO: this probably should be a STRATEGY
         switch (role) {
-            case WAITER -> reservations = reservationRepository.findByWaiterId(email);
+            case WAITER -> {
+                if (query.date() != null && query.time() != null) {
+                    reservations = reservationRepository.findByWaiterIdAndDateTime(email, query.date(), query.time());
+                } else if (query.date() != null) {
+                    reservations = reservationRepository.findByWaiterIdAndDate(email, query.date());
+                } else if (query.time() != null) {
+                    // Assume today's date
+                    var date = LocalDate.now();
+                    reservations = reservationRepository.findByWaiterIdAndDateTime(email, date, query.time());
+                } else {
+                    reservations = reservationRepository.findByWaiterId(email);
+                }
+            }
             case CUSTOMER -> reservations = reservationRepository.findByCustomerId(email);
             default -> throw new IllegalArgumentException("Only searching for roles CUSTOMER and WAITER is supported.");
         }
-        return getReservationDetails(reservations);
+
+        var reservationDetails = getReservationDetails(reservations);
+        // Apply tableNumber filtering only for waiters
+        if (role == UserRole.WAITER && query.tableNumber() != null) {
+            reservationDetails = reservationDetails.stream()
+                    .filter(r -> query.tableNumber().equals(r.tableNumber()))
+                    .toList();
+        }
+        return reservationDetails;
     }
 
     private List<ReservationDetailResponse> getReservationDetails(List<Reservation> reservations) throws ItemNotFoundException {

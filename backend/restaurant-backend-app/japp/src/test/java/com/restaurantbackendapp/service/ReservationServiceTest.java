@@ -66,7 +66,7 @@ public class ReservationServiceTest {
         when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
         when(feedbackRepository.getFeedbacksByReservationId("res-1")).thenReturn(List.of());
 
-        List<ReservationDetailResponse> result = reservationService.getReservations("customer@mail.com", UserRole.CUSTOMER);
+        List<ReservationDetailResponse> result = reservationService.getReservations("customer@mail.com", UserRole.CUSTOMER, null);
 
         assertEquals(1, result.size());
         assertEquals("res-1", result.get(0).reservationId());
@@ -89,7 +89,7 @@ public class ReservationServiceTest {
 
         assertThrows(
                 ItemNotFoundException.class,
-                () -> reservationService.getReservations("customer@mail.com", UserRole.CUSTOMER)
+                () -> reservationService.getReservations("customer@mail.com", UserRole.CUSTOMER, null)
         );
     }
 

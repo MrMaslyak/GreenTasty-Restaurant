@@ -8,6 +8,8 @@ import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.model.parser.ReservationsQueryParser;
+import com.restaurantbackendapp.model.query.ReservationsQuery;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.ReservationService;
@@ -51,7 +53,10 @@ public class GetReservationHandler implements RouteHandler {
             String roleStr = JWTUtil.extractRole(token, objectMapper);
             UserRole role = UserRole.valueOf(roleStr); // May produce IllegalArgumentException
 
-            List<ReservationDetailResponse> reservations = reservationService.getReservations(currentEmail, role);
+            Map<String, String> params = request.getQueryStringParameters() == null ? Map.of() : request.getQueryStringParameters();
+            ReservationsQuery query = ReservationsQueryParser.parse(params);
+
+            List<ReservationDetailResponse> reservations = reservationService.getReservations(currentEmail, role, query);
 
             return createSimpleResponse(200, Map.of("reservations", reservations), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (IllegalArgumentException e) {
