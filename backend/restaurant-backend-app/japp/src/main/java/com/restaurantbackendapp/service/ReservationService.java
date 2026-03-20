@@ -25,6 +25,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
@@ -54,6 +55,9 @@ public class ReservationService {
         } else {
             reservations = reservationRepository.findByCustomerId(email);
         }
+
+        reservations.sort(Comparator.comparing((Reservation r) -> r.startTime).reversed());
+
         List<ReservationDetailResponse> result = new ArrayList<>();
 
         for (Reservation reservation : reservations) {
@@ -123,7 +127,8 @@ public class ReservationService {
         return createReservationResponse(reservation.reservationId, customerIdToSave, reservation, req);
     }
 
-    public UpdateReservationResponse updateReservation(String reservationId, String callerId, UpdateReservationHandler.UpdateFields fields)
+    public UpdateReservationResponse updateReservation(String reservationId, String callerId,
+                                                       UpdateReservationHandler.UpdateFields fields)
             throws ItemNotFoundException, AccessDeniedException {
 
         Reservation existing = reservationRepository.findById(reservationId)
@@ -178,6 +183,61 @@ public class ReservationService {
 
         String locationAddress = locationRepository.getLocationAddressById(table.locationId);
 
+        if(fields instanceof UpdateReservationHandler.UpdateFieldsWaiter waiterFields) {
+            if(waiterFields.tableNumber() == null || waiterFields.locationId() == null){
+                throw new IllegalArgumentException("Table number and location id is required");
+            }
+            Integer newTableNumber = waiterFields.tableNumber();
+            String newLocationId = waiterFields.locationId();
+            if (!newTableNumber.equals(table.tableNumber) || !table.locationId.equals(newLocationId)) {
+                RestaurantTable newTable = tableRepository.findByLocationAndNumber(newLocationId, newTableNumber.toString())
+                        .orElseThrow(() -> new ItemNotFoundException("New table not found for locationId: " + table.locationId + " and tableNumber: " + newTableNumber));
+
+                if (newTable.capacity != null && guests > newTable.capacity) {
+                    throw new IllegalArgumentException("New table capacity is not enough");
+                }
+
+                if (reservationRepository.hasConflictUpdate(reservationId, newTable.tableId, date, fields.timeFrom(), timeToStr)) {
+                    throw new IllegalStateException("The new table is already booked for the selected time");
+                }
+
+                reservationRepository.update(reservationId, date, fields.timeFrom(), timeToStr, String.valueOf(guests),
+                        newTable.tableId, newTable.locationId);
+
+                return new UpdateReservationResponse(
+                        reservationId,
+                        locationAddress,
+                        existing.customerId,
+                        existing.waiterId,
+                        existing.tableId,
+                        newTable.tableNumber,
+                        newTable.locationId,
+                        date,
+                        fields.timeFrom() + "-" + timeToStr,
+                        guests,
+                        existing.status
+                );
+            }
+
+            reservationRepository.update(reservationId, date, fields.timeFrom(), timeToStr, String.valueOf(guests),
+                    existing.tableId, existing.locationId);
+
+
+            return new UpdateReservationResponse(
+                    reservationId,
+                    locationAddress,
+                    existing.customerId,
+                    existing.waiterId,
+                    existing.tableId,
+                    table.tableNumber,
+                    existing.locationId,
+                    date,
+                    fields.timeFrom() + "-" + timeToStr,
+                    guests,
+                    existing.status
+            );
+        }
+
         reservationRepository.update(reservationId, date, fields.timeFrom(), timeToStr, String.valueOf(guests));
 
         return new UpdateReservationResponse(
@@ -187,6 +247,7 @@ public class ReservationService {
                 existing.waiterId,
                 existing.tableId,
                 table.tableNumber,
+                table.locationId,
                 date,
                 fields.timeFrom() + "-" + timeToStr,
                 guests,
@@ -350,4 +411,5 @@ public class ReservationService {
             throw new IllegalArgumentException("timeFrom must be in a valid HH:mm format.");
         }
     }
+
 }

@@ -168,7 +168,7 @@ public class ReservationServiceTest {
                 "2099-05-10T12:00:00Z", "2099-05-10T13:30:00Z", ReservationStatus.RESERVED,
                 false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
         );
-        UpdateReservationHandler.UpdateFields fields = new UpdateReservationHandler.UpdateFields("", "3", "14:00", "");
+        UpdateReservationHandler.UpdateFields fields = new UpdateReservationHandler.UpdateFieldsCustomer("", "3", "14:00", "");
 
         when(reservationRepository.findById("res-1")).thenReturn(Optional.of(existing));
         when(reservationRepository.hasConflictUpdate("res-1", "table-1", "2099-05-10", "14:00", "15:30")).thenReturn(false);
@@ -200,7 +200,7 @@ public class ReservationServiceTest {
                 () -> reservationService.updateReservation(
                         "res-1",
                         "other-user@mail.com",
-                        new UpdateReservationHandler.UpdateFields("", "3", "14:00", "")
+                        new UpdateReservationHandler.UpdateFieldsCustomer("", "3", "14:00", "")
                 )
         );
 
@@ -222,7 +222,7 @@ public class ReservationServiceTest {
                 () -> reservationService.updateReservation(
                         "res-1",
                         "customer@mail.com",
-                        new UpdateReservationHandler.UpdateFields("", "3", "14:00", "")
+                        new UpdateReservationHandler.UpdateFieldsCustomer("", "3", "14:00", "")
                 )
         );
 
@@ -244,7 +244,7 @@ public class ReservationServiceTest {
                 () -> reservationService.updateReservation(
                         "res-1",
                         "customer@mail.com",
-                        new UpdateReservationHandler.UpdateFields("", "3", "09:45", "")
+                        new UpdateReservationHandler.UpdateFieldsCustomer("", "3", "09:45", "")
                 )
         );
 
@@ -267,7 +267,7 @@ public class ReservationServiceTest {
                 () -> reservationService.updateReservation(
                         "res-1",
                         "customer@mail.com",
-                        new UpdateReservationHandler.UpdateFields("", "3", "14:00", "")
+                        new UpdateReservationHandler.UpdateFieldsCustomer("", "3", "14:00", "")
                 )
         );
 

@@ -330,6 +330,7 @@ class UpdateReservationHandlerTest {
                 WAITER_EMAIL,
                 TABLE_ID,
                 Integer.parseInt(TABLE_NUMBER),
+                "loc-1",
                 "2099-01-01",
                 "12:00-13:30",
                 2,
