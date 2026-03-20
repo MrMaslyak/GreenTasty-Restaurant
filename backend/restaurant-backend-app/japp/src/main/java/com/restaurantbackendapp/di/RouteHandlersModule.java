@@ -9,10 +9,7 @@ import com.restaurantbackendapp.handler.dishes.GetSpecialityDishesHandler;
 import com.restaurantbackendapp.handler.locations.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.handler.locations.GetLocationOptionsHandler;
 import com.restaurantbackendapp.handler.locations.GetLocationsHandler;
-import com.restaurantbackendapp.handler.reservations.CancelReservationHandler;
-import com.restaurantbackendapp.handler.reservations.CreateReservationHandler;
-import com.restaurantbackendapp.handler.reservations.GetReservationHandler;
-import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
+import com.restaurantbackendapp.handler.reservations.*;
 import com.restaurantbackendapp.handler.tables.GetAvailableTablesHandler;
 import com.restaurantbackendapp.router.RouteHandler;
 import dagger.Binds;
@@ -79,5 +76,9 @@ public interface RouteHandlersModule {
 
     @Binds
     @IntoSet
-    RouteHandler bindCreateReservationHandler(CreateReservationHandler handler);
+    RouteHandler bindCreateClientReservationHandler(CreateClientReservationHandler handler);
+
+    @Binds
+    @IntoSet
+    RouteHandler bindCreateWaiterReservationHandler(CreateWaiterReservationHandler handler);
 }

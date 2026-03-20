@@ -1,12 +1,13 @@
 package com.restaurantbackendapp.service;
 
 import com.restaurantbackendapp.exception.ItemNotFoundException;
+import com.restaurantbackendapp.handler.reservations.CreateClientReservationHandler;
 import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
-import com.restaurantbackendapp.model.request.ReservationRequest;
+import com.restaurantbackendapp.model.request.ReservationClientRequest;
 import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
 import com.restaurantbackendapp.model.response.UpdateReservationResponse;
@@ -66,7 +67,7 @@ public class ReservationServiceTest {
         when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
         when(feedbackRepository.getFeedbacksByReservationId("res-1")).thenReturn(List.of());
 
-        List<ReservationDetailResponse> result = reservationService.getReservations("customer@mail.com");
+        List<ReservationDetailResponse> result = reservationService.getReservations("customer@mail.com", UserRole.CUSTOMER.toString());
 
         assertEquals(1, result.size());
         assertEquals("res-1", result.get(0).reservationId());
@@ -89,19 +90,19 @@ public class ReservationServiceTest {
 
         assertThrows(
                 ItemNotFoundException.class,
-                () -> reservationService.getReservations("customer@mail.com")
+                () -> reservationService.getReservations("customer@mail.com", UserRole.CUSTOMER.toString())
         );
     }
 
     @Test
     void shouldCreateReservationWhenRequestIsValid() throws ItemNotFoundException {
-        ReservationRequest req = new ReservationRequest("loc-1", "7", "2099-05-10", "3", "10:00", "11:30");
+        ReservationClientRequest req = new ReservationClientRequest("loc-1", "7", "2099-05-10", "3", "10:00", "11:30");
         RestaurantTable table = new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1");
 
         when(tableRepository.findByLocationAndNumber("loc-1", "7")).thenReturn(Optional.of(table));
         when(reservationRepository.hasConflictCreation("table-1", "2099-05-10", "10:00", "11:30")).thenReturn(false);
 
-        CreateReservationResponse response = reservationService.createReservation("customer@mail.com", req);
+        CreateReservationResponse response = reservationService.createReservationByCustomer("customer@mail.com", req);
 
         assertNotNull(response.reservationId());
         assertEquals("customer@mail.com", response.customerId());
@@ -117,11 +118,11 @@ public class ReservationServiceTest {
 
     @Test
     void shouldRejectCreationWhenRequiredFieldsAreMissing() {
-        ReservationRequest req = new ReservationRequest(null, "7", "2099-05-10", "3", "10:00", "11:30");
+        ReservationClientRequest req = new ReservationClientRequest(null, "7", "2099-05-10", "3", "10:00", "11:30");
 
         IllegalArgumentException ex = assertThrows(
                 IllegalArgumentException.class,
-                () -> reservationService.createReservation("customer@mail.com", req)
+                () -> reservationService.createReservationByCustomer("customer@mail.com", req)
         );
 
         assertEquals("Missing required fields in reservation request", ex.getMessage());
@@ -130,14 +131,14 @@ public class ReservationServiceTest {
 
     @Test
     void shouldRejectCreationWhenGuestsExceedTableCapacity() {
-        ReservationRequest req = new ReservationRequest("loc-1", "7", "2099-05-10", "6", "10:00", "11:30");
+        ReservationClientRequest req = new ReservationClientRequest("loc-1", "7", "2099-05-10", "6", "10:00", "11:30");
         RestaurantTable table = new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1");
 
         when(tableRepository.findByLocationAndNumber("loc-1", "7")).thenReturn(Optional.of(table));
 
         IllegalArgumentException ex = assertThrows(
                 IllegalArgumentException.class,
-                () -> reservationService.createReservation("customer@mail.com", req)
+                () -> reservationService.createReservationByCustomer("customer@mail.com", req)
         );
 
         assertTrue(ex.getMessage().contains("capacity"));
@@ -146,7 +147,7 @@ public class ReservationServiceTest {
 
     @Test
     void shouldRejectCreationWhenTableAlreadyBookedForRequestedTime() {
-        ReservationRequest req = new ReservationRequest("loc-1", "7", "2099-05-10", "3", "10:00", "11:30");
+        ReservationClientRequest req = new ReservationClientRequest("loc-1", "7", "2099-05-10", "3", "10:00", "11:30");
         RestaurantTable table = new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1");
 
         when(tableRepository.findByLocationAndNumber("loc-1", "7")).thenReturn(Optional.of(table));
@@ -154,7 +155,7 @@ public class ReservationServiceTest {
 
         assertThrows(
                 IllegalStateException.class,
-                () -> reservationService.createReservation("customer@mail.com", req)
+                () -> reservationService.createReservationByCustomer("customer@mail.com", req)
         );
 
         verify(reservationRepository, never()).save(any());

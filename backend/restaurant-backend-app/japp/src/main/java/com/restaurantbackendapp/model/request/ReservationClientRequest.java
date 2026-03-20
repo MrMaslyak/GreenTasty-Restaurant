@@ -1,6 +1,6 @@
 package com.restaurantbackendapp.model.request;
 
-public class ReservationRequest {
+public class ReservationClientRequest {
     public String locationId;
     public String tableNumber;
     public String date;
@@ -8,9 +8,9 @@ public class ReservationRequest {
     public String timeFrom;
     public String timeTo;
 
-    public ReservationRequest() {}
+    public ReservationClientRequest() {}
 
-    public ReservationRequest(String locationId, String tableNumber, String date, String guestsNumber, String timeFrom, String timeTo) {
+    public ReservationClientRequest(String locationId, String tableNumber, String date, String guestsNumber, String timeFrom, String timeTo) {
         this.locationId = locationId;
         this.tableNumber = tableNumber;
         this.date = date;

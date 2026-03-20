@@ -6,7 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
-import com.restaurantbackendapp.handler.reservations.CreateReservationHandler;
+import com.restaurantbackendapp.handler.reservations.CreateClientReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
@@ -38,10 +38,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class CreateReservationHandlerIntegrationTest {
+class CreateClientReservationHandlerIntegrationTest {
     private static String tablePrefix;
     private static DynamoDbClient dynamoDB;
-    private static CreateReservationHandler handler;
+    private static CreateClientReservationHandler handler;
     private static Context context;
     private static ObjectMapper objectMapper;
 
@@ -93,20 +93,20 @@ class CreateReservationHandlerIntegrationTest {
         }
     }
 
-    private static CreateReservationHandler initHandler(String tablePrefix, DynamoDbClient dynamoDB) {
+    private static CreateClientReservationHandler initHandler(String tablePrefix, DynamoDbClient dynamoDB) {
         var reservationRepository = new ReservationRepository(tablePrefix, dynamoDB);
         var tableRepository = new TableRepository(dynamoDB, tablePrefix);
         var feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
         var locationRepository = new LocationRepository(dynamoDB, tablePrefix);
 
         var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository);
-        return new CreateReservationHandler(objectMapper, reservationService);
+        return new CreateClientReservationHandler(objectMapper, reservationService);
     }
 
     @AfterAll
     static void tearDown() {
-        createdReservations.values().forEach(CreateReservationHandlerIntegrationTest::deleteReservationFromDynamoDB);
-        createdTables.values().forEach(CreateReservationHandlerIntegrationTest::deleteTableFromDynamoDB);
+        createdReservations.values().forEach(CreateClientReservationHandlerIntegrationTest::deleteReservationFromDynamoDB);
+        createdTables.values().forEach(CreateClientReservationHandlerIntegrationTest::deleteTableFromDynamoDB);
         if (dynamoDB != null) {
             dynamoDB.close();
         }
@@ -115,9 +115,12 @@ class CreateReservationHandlerIntegrationTest {
     // ===== HELPERS =====
 
     private String buildJwtToken(String email) {
+        String header = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes());
         String payload = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(("{\"email\":\"" + email + "\"}").getBytes());
-        return "header." + payload + ".signature";
+                .encodeToString(("{\"email\":\"" + email
+                        + "\",\"cognito:groups\":[\"CUSTOMER\"]}").getBytes()); // ← add this
+        return header + "." + payload + ".signature";
     }
 
     private APIGatewayProxyRequestEvent buildRequest(String token, String body) {
@@ -315,7 +318,7 @@ class CreateReservationHandlerIntegrationTest {
         APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token, body), context, Map.of());
 
         assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("guestsNumber must be a valid positive number"));
+        assertTrue(response.getBody().contains("Guests count must be a valid positive number."));
     }
 
     @Test
@@ -326,7 +329,7 @@ class CreateReservationHandlerIntegrationTest {
         APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token, body), context, Map.of());
 
         assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("guestsNumber must be greater than 0"));
+        assertTrue(response.getBody().contains("Guests count must be a valid positive number."));
     }
 
     @Test

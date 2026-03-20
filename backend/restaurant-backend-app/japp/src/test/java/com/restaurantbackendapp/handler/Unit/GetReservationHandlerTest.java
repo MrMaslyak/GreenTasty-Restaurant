@@ -9,6 +9,7 @@ import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.reservations.GetReservationHandler;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
 import com.restaurantbackendapp.service.ReservationService;
 import com.restaurantbackendapp.util.JWTUtil;
@@ -60,7 +61,9 @@ class GetReservationHandlerTest {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
-            when(reservationService.getReservations(TEST_EMAIL)).thenReturn(List.of(reservation()));
+            jwtUtil.when(() -> JWTUtil.extractRole(eq(TEST_TOKEN), any()))
+                    .thenReturn(UserRole.CUSTOMER.toString());
+            when(reservationService.getReservations(TEST_EMAIL, UserRole.CUSTOMER.toString())).thenReturn(List.of(reservation()));
 
             APIGatewayProxyResponseEvent response =
                     handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
@@ -73,7 +76,7 @@ class GetReservationHandlerTest {
             assertEquals(1, body.get("reservations").size());
             assertEquals("res-001", body.get("reservations").get(0).get("reservationId").asText());
 
-            verify(reservationService).getReservations(TEST_EMAIL);
+            verify(reservationService).getReservations(TEST_EMAIL, UserRole.CUSTOMER.toString());
         }
     }
 
@@ -83,7 +86,9 @@ class GetReservationHandlerTest {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
-            when(reservationService.getReservations(TEST_EMAIL)).thenReturn(List.of());
+            jwtUtil.when(() -> JWTUtil.extractRole(eq(TEST_TOKEN), any()))
+                    .thenReturn(UserRole.CUSTOMER.toString());
+            when(reservationService.getReservations(TEST_EMAIL, UserRole.CUSTOMER.toString())).thenReturn(List.of());
 
             APIGatewayProxyResponseEvent response =
                     handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
@@ -92,7 +97,7 @@ class GetReservationHandlerTest {
             JsonNode body = objectMapper.readTree(response.getBody());
             assertEquals(0, body.get("reservations").size());
 
-            verify(reservationService).getReservations(TEST_EMAIL);
+            verify(reservationService).getReservations(TEST_EMAIL, UserRole.CUSTOMER.toString());
         }
     }
 
@@ -151,7 +156,9 @@ class GetReservationHandlerTest {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
-            when(reservationService.getReservations(TEST_EMAIL))
+            jwtUtil.when(() -> JWTUtil.extractRole(eq(TEST_TOKEN), any()))
+                    .thenReturn(UserRole.CUSTOMER.toString());
+            when(reservationService.getReservations(TEST_EMAIL, UserRole.CUSTOMER.toString()))
                     .thenThrow(new ItemNotFoundException("Table not found"));
 
             APIGatewayProxyResponseEvent response =
@@ -171,7 +178,9 @@ class GetReservationHandlerTest {
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
             jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
             jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
-            when(reservationService.getReservations(TEST_EMAIL)).thenReturn(List.of());
+            jwtUtil.when(() -> JWTUtil.extractRole(eq(TEST_TOKEN), any()))
+                    .thenReturn(UserRole.CUSTOMER.toString());
+            when(reservationService.getReservations(TEST_EMAIL, UserRole.CUSTOMER.toString())).thenReturn(List.of());
 
             APIGatewayProxyResponseEvent response =
                     handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
