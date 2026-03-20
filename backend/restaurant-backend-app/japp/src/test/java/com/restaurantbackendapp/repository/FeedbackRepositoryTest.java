@@ -1,0 +1,194 @@
+package com.restaurantbackendapp.repository;
+
+import com.restaurantbackendapp.model.response.FeedbackInformation;
+import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import software.amazon.awssdk.core.pagination.sync.SdkIterable;
+import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
+import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.paginators.QueryIterable;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+@DisplayName("FeedbackRepository Tests")
+public class FeedbackRepositoryTest {
+
+    @Mock
+    private DynamoDbClient dynamoDbClient;
+
+    @Mock
+    private QueryIterable queryIterable;
+
+    private FeedbackRepository feedbackRepository;
+    private static final String TABLE_PREFIX = "test-prefix";
+
+    @BeforeEach
+    void setUp() {
+        feedbackRepository = new FeedbackRepository(dynamoDbClient, TABLE_PREFIX);
+    }
+
+    @Test
+    @DisplayName("Should fetch location feedbacks successfully using QueryPaginator")
+    void shouldFetchLocationFeedbacksSuccessfully() {
+        List<Map<String, AttributeValue>> items = List.of(
+                createLocationFeedbackItem("fb1", "Excellent", 5, "John", "avatar.jpg")
+        );
+        when(queryIterable.items()).thenReturn(items::iterator);
+        when(dynamoDbClient.queryPaginator(any(QueryRequest.class))).thenReturn(queryIterable);
+
+        List<FeedbackByLocationResponse> result = feedbackRepository.getFeedbacksByLocationIdIndex("loc-123", "CUISINE_EXPERIENCE");
+
+        assertEquals(1, result.size());
+        FeedbackByLocationResponse feedback = result.get(0);
+
+        assertEquals("fb1", feedback.id());
+        assertEquals("Excellent", feedback.comment());
+        assertEquals(5, feedback.rate());
+        assertEquals("John", feedback.userName());
+        assertEquals("avatar.jpg", feedback.userAvatarUrl());
+
+        verify(dynamoDbClient, times(1)).queryPaginator(any(QueryRequest.class));
+    }
+
+    @Test
+    @DisplayName("Should return empty list when no location feedbacks found")
+    void shouldReturnEmptyListWhenNoLocationFeedbacks() {
+        SdkIterable<Map<String, AttributeValue>> emptyIterable = Collections::emptyIterator;
+        when(queryIterable.items()).thenReturn(emptyIterable);
+        when(dynamoDbClient.queryPaginator(any(QueryRequest.class))).thenReturn(queryIterable);
+
+        List<FeedbackByLocationResponse> result = feedbackRepository.getFeedbacksByLocationIdIndex("loc-123", "CUISINE_EXPERIENCE");
+
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should build correct QueryRequest for location feedbacks")
+    void shouldUseCorrectQueryParametersForLocationFeedbacks() {
+        software.amazon.awssdk.core.pagination.sync.SdkIterable<Map<String, AttributeValue>> emptyIterable = Collections::emptyIterator;
+        when(queryIterable.items()).thenReturn(emptyIterable);
+        when(dynamoDbClient.queryPaginator(any(QueryRequest.class))).thenReturn(queryIterable);
+
+        feedbackRepository.getFeedbacksByLocationIdIndex("loc-123", "CUISINE_EXPERIENCE");
+
+        verify(dynamoDbClient).queryPaginator(argThat((QueryRequest req) ->
+                req.tableName().equals(TABLE_PREFIX + "-Feedback") &&
+                        "locationId-index".equals(req.indexName()) &&
+                        req.keyConditionExpression().contains("locationId = :locId") &&
+                        req.filterExpression().contains("#typ = :typeVal") &&
+                        req.expressionAttributeNames().containsKey("#comment") &&
+                        req.projectionExpression() != null &&
+                        req.projectionExpression().contains("feedbackId")
+        ));
+    }
+
+    @Test
+    @DisplayName("Should propagate exception when DynamoDB fails on location fetch")
+    void shouldPropagateDynamoDbExceptionOnLocationFetch() {
+        when(dynamoDbClient.queryPaginator(any(QueryRequest.class)))
+                .thenThrow(new RuntimeException("DynamoDB connection failed"));
+
+        assertThrows(RuntimeException.class, () ->
+                feedbackRepository.getFeedbacksByLocationIdIndex("loc-123", "CUISINE_EXPERIENCE"));
+    }
+
+    @Test
+    @DisplayName("Should fetch reservation feedbacks successfully")
+    void shouldFetchReservationFeedbacksSuccessfully() {
+        List<Map<String, AttributeValue>> items = List.of(
+                createReservationFeedbackItem("fb-res-1", "Great!", 5, "John", "Doe", true)
+        );
+        when(dynamoDbClient.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(items).build());
+
+        List<FeedbackInformation> result = feedbackRepository.getFeedbacksByReservationId("res-001");
+
+        assertEquals(1, result.size());
+        assertEquals("fb-res-1", result.get(0).feedbackId());
+        assertEquals("Great!", result.get(0).comment());
+        assertEquals(5, result.get(0).rating());
+        assertEquals("John", result.get(0).firstName());
+        assertEquals("Doe", result.get(0).lastName());
+    }
+
+
+    @Test
+    @DisplayName("Should return empty list when no reservation feedbacks found")
+    void shouldReturnEmptyListWhenNoReservationFeedbacks() {
+        when(dynamoDbClient.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(Collections.emptyList()).build());
+
+        List<FeedbackInformation> result = feedbackRepository.getFeedbacksByReservationId("res-001");
+
+        assertTrue(result.isEmpty());
+    }
+
+    @Test
+    @DisplayName("Should build correct QueryRequest for reservation feedbacks")
+    void shouldUseCorrectQueryParametersForReservationFeedbacks() {
+        when(dynamoDbClient.query(any(QueryRequest.class)))
+                .thenReturn(QueryResponse.builder().items(Collections.emptyList()).build());
+
+        feedbackRepository.getFeedbacksByReservationId("res-001");
+
+        verify(dynamoDbClient).query((QueryRequest) argThat((QueryRequest req) ->
+                req.tableName().equals(TABLE_PREFIX + "-Feedback") &&
+                        "reservationId-index".equals(req.indexName()) &&
+                        req.keyConditionExpression().contains("reservationId = :reservationId") &&
+                        req.expressionAttributeNames().containsKey("#comm") &&
+                        req.expressionAttributeNames().containsKey("#rate")
+        ));
+    }
+
+    @Test
+    @DisplayName("Should propagate exception when DynamoDB fails on reservation fetch")
+    void shouldPropagateDynamoDbExceptionOnReservationFetch() {
+        when(dynamoDbClient.query(any(QueryRequest.class)))
+                .thenThrow(new RuntimeException("DB error"));
+
+        assertThrows(RuntimeException.class, () ->
+                feedbackRepository.getFeedbacksByReservationId("res-001"));
+    }
+
+    private Map<String, AttributeValue> createLocationFeedbackItem(String id, String comment, int rating, String firstName, String avatarUrl) {
+        return Map.of(
+                "feedbackId", AttributeValue.builder().s(id).build(),
+                "comment", AttributeValue.builder().s(comment).build(),
+                "rating", AttributeValue.builder().n(String.valueOf(rating)).build(),
+                "firstName", AttributeValue.builder().s(firstName).build(),
+                "avatarUrl", AttributeValue.builder().s(avatarUrl).build(),
+                "createdAt", AttributeValue.builder().s("2026-03-01").build(),
+                "isAnonymous", AttributeValue.builder().bool(false).build()
+        );
+    }
+
+    private Map<String, AttributeValue> createReservationFeedbackItem(String id, String comment, int rating, String firstName, String lastName, boolean isModerated) {
+        return Map.of(
+                "feedbackId", AttributeValue.builder().s(id).build(),
+                "comment", AttributeValue.builder().s(comment).build(),
+                "rating", AttributeValue.builder().n(String.valueOf(rating)).build(),
+                "firstName", AttributeValue.builder().s(firstName).build(),
+                "lastName", AttributeValue.builder().s(lastName).build(),
+                "createdAt", AttributeValue.builder().s("2026-03-01").build(),
+                "isAnonymous", AttributeValue.builder().bool(false).build(),
+                "isModerated", AttributeValue.builder().bool(isModerated).build(),
+                "locationId", AttributeValue.builder().s("loc-1").build(),
+                "type", AttributeValue.builder().s("CUISINE_EXPERIENCE").build()
+        );
+    }
+}
