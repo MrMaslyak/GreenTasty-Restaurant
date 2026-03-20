@@ -9,6 +9,7 @@ public record UpdateReservationResponse(
         String waiterId,
         String tableId,
         Integer tableNumber,
+        String locationId,
         String date,
         String time,
         Integer guests,

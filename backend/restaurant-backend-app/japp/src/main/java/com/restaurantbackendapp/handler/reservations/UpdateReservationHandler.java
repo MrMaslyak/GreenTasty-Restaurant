@@ -8,9 +8,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
-import com.restaurantbackendapp.model.response.UpdateReservationResponse;
+import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.ReservationService;
+import com.restaurantbackendapp.util.JWTUtil;
 
 import javax.inject.Inject;
 import java.nio.file.AccessDeniedException;
@@ -58,12 +59,20 @@ public class UpdateReservationHandler implements RouteHandler {
                         Map.of("message", "Reservation ID is required"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
-            UpdateFields fields = objectMapper.readValue(request.getBody(), UpdateFields.class);
-            UpdateReservationResponse response = reservationService.updateReservation(
-                    pathParams.get("id"), callerId, fields
-            );
+            String role = JWTUtil.extractRole(JWTUtil.extractToken(request), objectMapper);
+            if (role == null || role.isEmpty()) {
+                return createSimpleResponse(401,
+                        Map.of("message", "Unauthorized"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            }
 
-            return createSimpleResponse(200, response, objectMapper, HttpHeaders.DEFAULT_CORS);
+            Class<? extends UpdateFields> fieldsClass = UserRole.WAITER.toString().equalsIgnoreCase(role)
+                    ? UpdateFieldsWaiter.class
+                    : UpdateFieldsCustomer.class;
+
+            UpdateFields fields = objectMapper.readValue(request.getBody(), fieldsClass);
+            return createSimpleResponse(200,
+                    reservationService.updateReservation(pathParams.get("id"), callerId, fields),
+                    objectMapper, HttpHeaders.DEFAULT_CORS);
 
         } catch (IllegalArgumentException e) {
             return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
@@ -101,6 +110,19 @@ public class UpdateReservationHandler implements RouteHandler {
     }
 
     // ── inner record ───────────────────────────────────────────────────────────
-    public record UpdateFields(String date, String guestsNumber, String timeFrom, String timeTo) {
+
+    public interface UpdateFields {
+        String date();
+        String guestsNumber();
+        String timeFrom();
+        String timeTo();
+    }
+    public record UpdateFieldsCustomer(String date, String guestsNumber,
+                               String timeFrom, String timeTo) implements UpdateFields {
+    }
+
+    public record UpdateFieldsWaiter(String date, String guestsNumber,
+                                     String timeFrom, String timeTo,
+                                     Integer tableNumber, String locationId)  implements UpdateFields {
     }
 }
