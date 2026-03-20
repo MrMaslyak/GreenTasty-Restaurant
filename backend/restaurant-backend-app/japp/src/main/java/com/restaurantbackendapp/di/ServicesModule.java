@@ -11,8 +11,8 @@ public class ServicesModule {
     ReservationService provideReservationService(ReservationRepository reservationRepository,
                                                  TableRepository tableRepository,
                                                  LocationRepository locationRepository,
-                                                 FeedbackRepository feedbackRepository) {
-        return new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository);
+                                                 FeedbackRepository feedbackRepository, StaffRepository staffRepository) {
+        return new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository, staffRepository);
     }
 
     @Provides

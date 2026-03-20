@@ -18,6 +18,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.nio.file.AccessDeniedException;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -314,11 +315,21 @@ class UpdateReservationHandlerTest {
 
     private static APIGatewayProxyRequestEvent buildRequest(String callerEmail, String body) {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
-        APIGatewayProxyRequestEvent.ProxyRequestContext ctx =
-                new APIGatewayProxyRequestEvent.ProxyRequestContext();
+
+        APIGatewayProxyRequestEvent.ProxyRequestContext ctx = new APIGatewayProxyRequestEvent.ProxyRequestContext();
+
         ctx.setAuthorizer(Map.of("claims", Map.of("email", callerEmail)));
         request.setRequestContext(ctx);
+
         request.setBody(body);
+
+        String role = callerEmail.equals(WAITER_EMAIL) ? "WAITER" : "CUSTOMER";
+        String payload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(("{\"email\":\"" + callerEmail + "\",\"cognito:groups\":[\"" + role + "\"]}").getBytes());
+        String fakeToken = "header." + payload + ".signature";
+
+        request.setHeaders(Map.of("Authorization", "Bearer " + fakeToken));
+
         return request;
     }
 

@@ -10,10 +10,7 @@ import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.request.ReservationClientRequest;
 import com.restaurantbackendapp.model.request.ReservationWaiterRequest;
 import com.restaurantbackendapp.model.response.*;
-import com.restaurantbackendapp.repository.FeedbackRepository;
-import com.restaurantbackendapp.repository.LocationRepository;
-import com.restaurantbackendapp.repository.ReservationRepository;
-import com.restaurantbackendapp.repository.TableRepository;
+import com.restaurantbackendapp.repository.*;
 import com.restaurantbackendapp.util.DateUtils;
 import com.restaurantbackendapp.util.RestaurantConstants;
 
@@ -35,16 +32,18 @@ public class ReservationService {
     private final TableRepository tableRepository;
     private final FeedbackRepository feedbackRepository;
     private final LocationRepository locationRepository;
+    private final StaffRepository staffRepository;
 
     @Inject
     public ReservationService(ReservationRepository reservationRepository,
                               TableRepository tableRepository,
                               FeedbackRepository feedbackRepository,
-                              LocationRepository locationRepository) {
+                              LocationRepository locationRepository,StaffRepository staffRepository) {
         this.reservationRepository = reservationRepository;
         this.tableRepository = tableRepository;
         this.feedbackRepository = feedbackRepository;
         this.locationRepository = locationRepository;
+        this.staffRepository = staffRepository;
     }
 
     public List<ReservationDetailResponse> getReservations(String email, String role) throws ItemNotFoundException {
@@ -134,9 +133,7 @@ public class ReservationService {
         Reservation existing = reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new ItemNotFoundException("Reservation not found"));
 
-        if (!callerId.equals(existing.customerId) && !callerId.equals(existing.waiterId)) {
-            throw new AccessDeniedException("Access denied");
-        }
+        validateAccess(callerId, existing);
 
         if (existing.status != ReservationStatus.RESERVED) {
             throw new IllegalArgumentException("Only reservations with status RESERVED can be modified");
@@ -261,9 +258,7 @@ public class ReservationService {
         Reservation reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new ItemNotFoundException("Reservation not found"));
 
-        if (!callerEmail.equals(reservation.customerId) && !callerEmail.equals(reservation.waiterId)) {
-            throw new AccessDeniedException("You are not allowed to cancel this reservation");
-        }
+        validateAccess(callerEmail, reservation);
 
         if (reservation.status != ReservationStatus.RESERVED) {
             throw new IllegalStateException("Only reservations with status RESERVED can be cancelled");
@@ -412,4 +407,19 @@ public class ReservationService {
         }
     }
 
+    private void validateAccess(String callerId, Reservation reservation) throws AccessDeniedException {
+        boolean isCustomer = callerId.equals(reservation.customerId);
+
+        if (!isCustomer) {
+            String staffLocationId = staffRepository.getLocationIdByEmail(callerId);
+
+            if (staffLocationId == null) {
+                throw new AccessDeniedException("Access denied");
+            }
+
+            if (!staffLocationId.equals(reservation.locationId)) {
+                throw new AccessDeniedException("You are not allowed to modify reservations for this location");
+            }
+        }
+    }
 }

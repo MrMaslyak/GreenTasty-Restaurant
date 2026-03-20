@@ -98,8 +98,9 @@ class CreateClientReservationHandlerIntegrationTest {
         var tableRepository = new TableRepository(dynamoDB, tablePrefix);
         var feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
         var locationRepository = new LocationRepository(dynamoDB, tablePrefix);
+        var staffRepository = new com.restaurantbackendapp.repository.StaffRepository(dynamoDB, tablePrefix);
 
-        var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository);
+        var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository, staffRepository);
         return new CreateClientReservationHandler(objectMapper, reservationService);
     }
 
