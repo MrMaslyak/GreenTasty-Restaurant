@@ -27,6 +27,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 
@@ -59,11 +60,20 @@ public class ReservationService {
 
         List<ReservationDetailResponse> result = new ArrayList<>();
 
-        for (Reservation reservation : reservations) {
-            RestaurantTable table = tableRepository.findById(reservation.tableId)
-                    .orElseThrow(() -> new ItemNotFoundException("Table not found"));
-            //FIXME: n+1
-            String locationAddress = locationRepository.getLocationAddressById(reservation.locationId);
+        var locationAddressCache = new HashMap<String, String>();
+        var tableCache = new HashMap<String, RestaurantTable>();
+        for (var reservation : reservations) {
+            RestaurantTable table;
+            if (tableCache.containsKey(reservation.tableId)) {
+                table = tableCache.get(reservation.tableId);
+            } else {
+                table = tableRepository.findById(reservation.tableId)
+                        .orElseThrow(() -> new ItemNotFoundException("Table not found"));
+                tableCache.put(reservation.tableId, table);
+            }
+
+            locationAddressCache.computeIfAbsent(reservation.locationId, locationRepository::getLocationAddressById);
+
             Integer tableNumber = table.tableNumber;
             List<FeedbackInformation> feedbacks = feedbackRepository.getFeedbacksByReservationId(reservation.reservationId);
             Integer tableCapacity = table.capacity;
@@ -77,7 +87,7 @@ public class ReservationService {
             ReservationDetailResponse response = new ReservationDetailResponse(
                     reservation.reservationId,
                     reservation.status,
-                    locationAddress,
+                    locationAddressCache.get(reservation.locationId),
                     reservation.locationId,
                     tableNumber,
                     date,
