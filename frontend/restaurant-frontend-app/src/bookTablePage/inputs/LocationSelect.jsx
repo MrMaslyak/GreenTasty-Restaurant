@@ -1,18 +1,24 @@
 import locationIcon from '../icons/location.svg';
+import greenLocationIcon from '../icons/greenLocation.svg';
 import openArrow from '../icons/openArrow.svg';
 
-const LocationSelect = ({ value, onChange, options, isLoading, isError, isOpen, onToggle }) => {
+const LocationSelect = ({ value, onChange, options, isLoading, isError, isOpen, onToggle, isTableFilter, isForm }) => {
   const selectedLocation = options?.find(o => o.id === value);
+  const selectedTable = options?.find(o => o.id === value);
 
   return (
     <div
       onClick={onToggle}
-      className={`relative flex justify-between items-center rounded-[8px] hover:shadow-green-blur border bg-neutral-0 px-6 py-4 w-[360px] cursor-pointer ${isOpen ? 'z-30 border-green-200' : 'z-10 border-neutral-200'}`}
+      className={`relative flex justify-between items-center rounded-[8px] hover:shadow-green-blur border bg-neutral-0 px-6 py-4 cursor-pointer ${isOpen ? 'z-30 border-green-200' : 'z-10 border-neutral-200'}
+      ${isTableFilter ? isForm ? 'w-full' : 'w-[200px]' 
+        : isForm ? 'w-full' : 'w-[360px]'}`}
     >
       <div className='flex items-center gap-2 w-full'>
-        <img src={locationIcon} alt="Location" />
+        {!isTableFilter && <img src={isForm ? greenLocationIcon : locationIcon} alt="Location" />}
         <span className='text-body-bold truncate select-none'>
-          {selectedLocation ? selectedLocation.address : 'Location'}
+          {isTableFilter ?
+            selectedTable ? selectedTable.tableNumber : 'Any table'
+            : selectedLocation ? selectedLocation.address : 'Location'}
         </span>
       </div>
 
