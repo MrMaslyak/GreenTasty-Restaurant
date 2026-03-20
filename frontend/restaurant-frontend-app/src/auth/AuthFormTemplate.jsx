@@ -1,6 +1,6 @@
 import logo from './logo.svg';
-import Alert from "./alert";
-import { AlertProvider } from "./AlertContext";
+import Alert from "../alert";
+import { AlertProvider } from "../alert/AlertContext";
 
 const AuthFormTemplate = ({ children }) => {
   return (

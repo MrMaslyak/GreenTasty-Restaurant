@@ -2,7 +2,7 @@ import { useAvailableTables } from "./api";
 import { formatDateDisplay } from "./formatTime";
 import TableCard from "./TableCard";
 import AllSlotsModal from "./AllSlotsModal";
-import ReservationModal from "./ReservationModal";
+import CustomerReservationModal from "./CustomerReservationModal";
 import ReservationSuccessModal from "./ReservationSuccessModal";
 import useReservationFlow from "./useReservationFlow";
 
@@ -53,7 +53,7 @@ const TablesList = ({ filters }) => {
         onSlotClick={handleSlotClick}
       />
 
-      <ReservationModal
+      <CustomerReservationModal
         isOpen={!!reservationData}
         onClose={closeReservation}
         data={reservationData}

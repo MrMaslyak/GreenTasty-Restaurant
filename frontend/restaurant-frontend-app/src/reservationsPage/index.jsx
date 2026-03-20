@@ -4,9 +4,10 @@ import Cookies from "js-cookie";
 import emptyList from './emptyList.png';
 import { Link } from "react-router-dom";
 import { useReservations } from "./api";
-import ReservationModal from "../bookTablePage/ReservationModal";
-import ReservationsList from "./ReservationsList";
+import CustomerReservationModal from "../bookTablePage/CustomerReservationModal";
+import CustomerReservationsList from "./CustomerReservationsList";
 import useReservationActions from "./useReservationActions";
+import WaiterReservationsList from "./WaiterReservationsList";
 
 const ReservationsPage = () => {
   const username = Cookies.get('username');
@@ -39,7 +40,7 @@ const ReservationsPage = () => {
         </div>
       )}
 
-      {!isLoading && !isError && data?.length === 0 && (
+      {role === 'Customer' && !isLoading && !isError && data?.length === 0 && (
         <div className='w-full flex-1 flex items-center justify-center mt-10'>
           <div className='flex flex-col gap-10 w-[340px] items-center'>
             <img src={emptyList} alt="Empty List" className='w-[135px] h-[135px]'/>
@@ -57,11 +58,15 @@ const ReservationsPage = () => {
         </div>
       )}
 
-      {!isLoading && !isError && data?.length > 0 && (
-        <ReservationsList data={data} onCancel={handleCancel} onEdit={handleEdit} />
+      {role === 'Customer' && !isLoading && !isError && data?.length > 0 && (
+        <CustomerReservationsList data={data} onCancel={handleCancel} onEdit={handleEdit} />
       )}
 
-      <ReservationModal
+      {role === 'Waiter' && !isLoading && !isError && data?.length > 0 && (
+        <WaiterReservationsList />
+      )}
+
+      <CustomerReservationModal
         isOpen={!!editingReservation}
         onClose={closeEdit}
         data={editingReservation}

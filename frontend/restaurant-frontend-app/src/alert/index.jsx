@@ -1,6 +1,6 @@
 import check from './check.svg';
 import cross from './cross.svg';
-import { useAlert } from '../AlertContext';
+import { useAlert } from './AlertContext';
 
 const Alert = () => {
   const { alert, closeAlert } = useAlert();

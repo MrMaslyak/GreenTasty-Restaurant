@@ -3,13 +3,14 @@ import openArrow from '../icons/openArrow.svg';
 import greenTime from "../icons/greenTime24.svg";
 import {formatTimeDisplay} from '../formatTime';
 
-const TimeSelectInput = ({value, onChange, isOpen, onToggle, availableTimeSlots, isForm, isWorkable}) => {
+const TimeSelectInput = ({value, onChange, isOpen, onToggle, availableTimeSlots, isForm, isWorkable, isTableFilter}) => {
   return (
     <div
       onClick={onToggle}
       className={`relative flex justify-between items-center rounded-[8px] border bg-neutral-0 px-6 py-4 ${isOpen ? 'z-30 border-green-200' : 'z-10 border-neutral-200'}
       ${isWorkable ? 'hover:shadow-green-blur cursor-pointer' : ''}
-      ${isForm ? 'w-full' : 'w-[189px]'}`}
+      ${isTableFilter ? 'w-[185px]' :
+        isForm ? 'w-full' : 'w-[189px]'}`}
     >
       <div className='flex items-center gap-2 w-full'>
         <img src={isForm ? greenTime : timeIcon} alt="Time"/>
