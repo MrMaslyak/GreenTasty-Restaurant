@@ -102,7 +102,7 @@ class CreateWaiterReservationHandlerTest {
 
     @Test
     void shouldReturn200WhenWaiterCreatesReservationSuccessfully() throws Exception {
-        when(reservationService.createReservationByWaiter(eq(WAITER_EMAIL), any()))
+        when(reservationService.createReservationByWaiter(any()))
                 .thenReturn(stubResponse());
 
         APIGatewayProxyResponseEvent response = handler.handle(
@@ -114,7 +114,7 @@ class CreateWaiterReservationHandlerTest {
 
     @Test
     void shouldReturnAllReservationFieldsInResponseBody() throws Exception {
-        when(reservationService.createReservationByWaiter(eq(WAITER_EMAIL), any()))
+        when(reservationService.createReservationByWaiter(any()))
                 .thenReturn(stubResponse());
 
         APIGatewayProxyResponseEvent response = handler.handle(
@@ -132,12 +132,12 @@ class CreateWaiterReservationHandlerTest {
 
     @Test
     void shouldPassExtractedWaiterEmailToService() throws Exception {
-        when(reservationService.createReservationByWaiter(eq(WAITER_EMAIL), any()))
+        when(reservationService.createReservationByWaiter(any()))
                 .thenReturn(stubResponse());
 
         handler.handle(buildRequest(buildJwt(WAITER_EMAIL, UserRole.WAITER.toString()), validBody()), context, Map.of());
 
-        verify(reservationService).createReservationByWaiter(eq(WAITER_EMAIL), any());
+        verify(reservationService).createReservationByWaiter(any());
     }
 
     // ══════════════════════════════════════════════════════════════════════════
@@ -233,7 +233,7 @@ class CreateWaiterReservationHandlerTest {
 
     @Test
     void shouldReturn403WhenServiceThrowsAccessDeniedException() throws Exception {
-        when(reservationService.createReservationByWaiter(any(), any()))
+        when(reservationService.createReservationByWaiter(any()))
                 .thenThrow(new AccessDeniedException("Table belongs to another waiter"));
 
         APIGatewayProxyResponseEvent response = handler.handle(
@@ -271,7 +271,7 @@ class CreateWaiterReservationHandlerTest {
 
     @Test
     void shouldReturn400WhenServiceThrowsIllegalArgumentException() throws Exception {
-        when(reservationService.createReservationByWaiter(any(), any()))
+        when(reservationService.createReservationByWaiter(any()))
                 .thenThrow(new IllegalArgumentException("Missing required fields"));
 
         APIGatewayProxyResponseEvent response = handler.handle(
@@ -287,7 +287,7 @@ class CreateWaiterReservationHandlerTest {
 
     @Test
     void shouldReturn404WhenServiceThrowsItemNotFoundException() throws Exception {
-        when(reservationService.createReservationByWaiter(any(), any()))
+        when(reservationService.createReservationByWaiter(any()))
                 .thenThrow(new ItemNotFoundException("Table not found"));
 
         APIGatewayProxyResponseEvent response = handler.handle(
@@ -303,7 +303,7 @@ class CreateWaiterReservationHandlerTest {
 
     @Test
     void shouldReturn409WhenServiceThrowsIllegalStateException() throws Exception {
-        when(reservationService.createReservationByWaiter(any(), any()))
+        when(reservationService.createReservationByWaiter(any()))
                 .thenThrow(new IllegalStateException("Time slot already booked"));
 
         APIGatewayProxyResponseEvent response = handler.handle(

@@ -65,11 +65,11 @@ public class CreateWaiterReservationHandler implements RouteHandler {
             }
 
             ReservationWaiterRequest req = objectMapper.readValue(request.getBody(), ReservationWaiterRequest.class);
-            CreateReservationResponse response = reservationService.createReservationByWaiter(userId, req);
+            CreateReservationResponse response = reservationService.createReservationByWaiter(req);
 
             return createSimpleResponse(200, response, objectMapper,  HttpHeaders.DEFAULT_CORS);
 
-        } catch (UnrecognizedPropertyException e){
+        } catch (UnrecognizedPropertyException e) {
             String unknownField = e.getPropertyName();
             String userMessage = String.format(
                     "Unknown field \"%s\" in the query. Allowed fields: %s.",

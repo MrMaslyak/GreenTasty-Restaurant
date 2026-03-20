@@ -104,8 +104,7 @@ public class ReservationService {
         return createReservationResponse(reservation.reservationId, customerId, reservation, req);
     }
 
-    public CreateReservationResponse createReservationByWaiter(
-            String waiterId, ReservationWaiterRequest req) throws ItemNotFoundException, AccessDeniedException {
+    public CreateReservationResponse createReservationByWaiter(ReservationWaiterRequest req) throws ItemNotFoundException, AccessDeniedException {
 
         if (req.clientType == null) {
             throw new IllegalArgumentException("customerType is required for waiter reservations.");
@@ -114,10 +113,6 @@ public class ReservationService {
         RestaurantTable table = validateAndGetTableForReservation(
                 req.locationId, req.tableNumber, req.guestsNumber, req.date, req.timeFrom, req.timeTo
         );
-
-        if (table.waiterId == null || !table.waiterId.equals(waiterId)) {
-            throw new AccessDeniedException("Access denied. You can only create reservations for tables assigned to you.");
-        }
 
         boolean isAnonymous = req.clientType.toString().equalsIgnoreCase("ANONYMOUS");
         String customerIdToSave = isAnonymous ? "ANONYMOUS" : req.customerId;
