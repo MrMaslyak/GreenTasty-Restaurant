@@ -17,6 +17,9 @@ import com.restaurantbackendapp.repository.FeedbackRepository;
 import com.restaurantbackendapp.repository.LocationRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
 import com.restaurantbackendapp.repository.TableRepository;
+import com.restaurantbackendapp.service.reservationstrategy.CustomerFetchStrategy;
+import com.restaurantbackendapp.service.reservationstrategy.ReservationFetchStrategy;
+import com.restaurantbackendapp.service.reservationstrategy.WaiterFetchStrategy;
 import com.restaurantbackendapp.util.DateUtils;
 import com.restaurantbackendapp.util.RestaurantConstants;
 
@@ -27,10 +30,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 public class ReservationService {
 
@@ -38,6 +38,11 @@ public class ReservationService {
     private final TableRepository tableRepository;
     private final FeedbackRepository feedbackRepository;
     private final LocationRepository locationRepository;
+
+    private static final EnumMap<UserRole, ReservationFetchStrategy> fetchStrategies = new EnumMap<>(Map.of(
+            UserRole.CUSTOMER, new CustomerFetchStrategy(),
+            UserRole.WAITER, new WaiterFetchStrategy()
+    ));
 
     @Inject
     public ReservationService(ReservationRepository reservationRepository,
@@ -51,35 +56,15 @@ public class ReservationService {
     }
 
     public List<ReservationDetailResponse> getReservations(String email, UserRole role, ReservationsQuery query) throws ItemNotFoundException {
-        List<Reservation> reservations;
-
-        //TODO: this probably should be a STRATEGY
-        switch (role) {
-            case WAITER -> {
-                if (query.date() != null && query.time() != null) {
-                    reservations = reservationRepository.findByWaiterIdAndDateTime(email, query.date(), query.time());
-                } else if (query.date() != null) {
-                    reservations = reservationRepository.findByWaiterIdAndDate(email, query.date());
-                } else if (query.time() != null) {
-                    // Assume today's date
-                    var date = LocalDate.now();
-                    reservations = reservationRepository.findByWaiterIdAndDateTime(email, date, query.time());
-                } else {
-                    reservations = reservationRepository.findByWaiterId(email);
-                }
-            }
-            case CUSTOMER -> reservations = reservationRepository.findByCustomerId(email);
-            default -> throw new IllegalArgumentException("Only searching for roles CUSTOMER and WAITER is supported.");
+        ReservationFetchStrategy strategy = fetchStrategies.get(role);
+        if (strategy == null) {
+            throw new IllegalArgumentException("Only searching for roles CUSTOMER and WAITER is supported.");
         }
 
+        List<Reservation> reservations = strategy.fetch(reservationRepository, email, query);
         var reservationDetails = getReservationDetails(reservations);
-        // Apply tableNumber filtering only for waiters
-        if (role == UserRole.WAITER && query.tableNumber() != null) {
-            reservationDetails = reservationDetails.stream()
-                    .filter(r -> query.tableNumber().equals(r.tableNumber()))
-                    .toList();
-        }
-        return reservationDetails;
+
+        return strategy.filterDetails(reservationDetails, query);
     }
 
     private List<ReservationDetailResponse> getReservationDetails(List<Reservation> reservations) throws ItemNotFoundException {
