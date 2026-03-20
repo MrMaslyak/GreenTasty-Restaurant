@@ -57,7 +57,10 @@ public class ReservationService {
             case CUSTOMER -> reservations = reservationRepository.findByCustomerId(email);
             default -> throw new IllegalArgumentException("Only searching for roles CUSTOMER and WAITER is supported.");
         }
+        return getReservationDetails(reservations);
+    }
 
+    private List<ReservationDetailResponse> getReservationDetails(List<Reservation> reservations) throws ItemNotFoundException {
         List<ReservationDetailResponse> result = new ArrayList<>();
 
         var locationAddressCache = new HashMap<String, String>();

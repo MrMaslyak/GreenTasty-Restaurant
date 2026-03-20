@@ -12,6 +12,8 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -138,16 +140,74 @@ public class ReservationRepository {
                 .toList());
     }
 
+    /**
+     * Retrieves a list of all the reservations for a particular waiter
+     *
+     * @param waiterId waiterId (email) to look for
+     * @return A list of reservations
+     */
     public List<Reservation> findByWaiterId(String waiterId) {
         QueryRequest queryRequest = QueryRequest.builder()
                 .tableName(tableFullName)
-                .indexName("waiterId-index")
+                .indexName("waiterId-startTime-index")
                 .keyConditionExpression("waiterId = :waiterId")
                 .expressionAttributeValues(Map.of(":waiterId", DynamoDbMapper.str(waiterId)))
                 .build();
         QueryResponse queryResponse = dynamoDB.query(queryRequest);
 
         return new ArrayList<>(queryResponse.items()
+                .stream()
+                .map(ReservationMapper::fromAttributeValue)
+                .toList());
+    }
+
+    /**
+     * Retrieves a list of reservations for a particular waiter that start on particular date at particular time
+     *
+     * @param waiterId waiterId (email) to look for
+     * @param date     Reservation date to look for
+     * @param time     Reservation time to look for
+     * @return A list of reservations
+     */
+    public List<Reservation> findByWaiterIdAndDateTime(String waiterId, LocalDate date, LocalTime time) {
+        var dateTimeStr = LocalDateTime.of(date, time).toString();
+        QueryRequest queryRequest = QueryRequest.builder()
+                .tableName(tableFullName)
+                .indexName("waiterId-startTime-index")
+                .keyConditionExpression("waiterId = :waiterId AND startTime = :dateTime)")
+                .expressionAttributeValues(Map.of(
+                        ":waiterId", DynamoDbMapper.str(waiterId),
+                        ":dateTime", DynamoDbMapper.str(dateTimeStr)
+                ))
+                .build();
+
+        var response = dynamoDB.query(queryRequest);
+        return new ArrayList<>(response.items()
+                .stream()
+                .map(ReservationMapper::fromAttributeValue)
+                .toList());
+    }
+
+    /**
+     * Retrieves a list of reservations for a particular waiter that start on particular date
+     *
+     * @param waiterId waiterId (email) to look for
+     * @param date     Reservation date to look for
+     * @return A list of reservations
+     */
+    public List<Reservation> findByWaiterIdAndDate(String waiterId, LocalDate date) {
+        QueryRequest queryRequest = QueryRequest.builder()
+                .tableName(tableFullName)
+                .indexName("waiterId-startTime-index")
+                .keyConditionExpression("waiterId = :waiterId AND begins_with(startTime, :date)")
+                .expressionAttributeValues(Map.of(
+                        ":waiterId", DynamoDbMapper.str(waiterId),
+                        ":date", DynamoDbMapper.str(date.toString())
+                ))
+                .build();
+
+        var response = dynamoDB.query(queryRequest);
+        return new ArrayList<>(response.items()
                 .stream()
                 .map(ReservationMapper::fromAttributeValue)
                 .toList());
