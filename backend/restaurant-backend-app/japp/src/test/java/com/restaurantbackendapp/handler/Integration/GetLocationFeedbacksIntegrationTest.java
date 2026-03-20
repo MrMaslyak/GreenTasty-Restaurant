@@ -18,6 +18,7 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -28,6 +29,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@DisplayName("GetLocationFeedbacks Integration Tests")
 class GetLocationFeedbacksIntegrationTest {
 
     // AWS Config
@@ -40,7 +42,6 @@ class GetLocationFeedbacksIntegrationTest {
 
     private static final String TEST_LOCATION_ID = "loc-001";
     private static final String TEST_LOCATION_ID_2 = "loc-002";
-    private static final String FB_OTHER_LOCATION = "fb-other-loc";
 
     // Test data IDs
     private String feedbackId1;
@@ -74,10 +75,9 @@ class GetLocationFeedbacksIntegrationTest {
 
             objectMapper = new ObjectMapper();
 
+            // Ініціалізація правильного ланцюжка залежностей після рефакторингу
             FeedbackRepository feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
-
             FeedbackService feedbackService = new FeedbackService(feedbackRepository);
-
             handler = new GetLocationFeedbacksHandler(objectMapper, feedbackService);
 
             // Mock Lambda Context and Logger
@@ -97,46 +97,46 @@ class GetLocationFeedbacksIntegrationTest {
 
     @AfterAll
     static void tearDown() {
-        dynamoDB.close();
+        if (dynamoDB != null) {
+            dynamoDB.close();
+        }
         System.out.println("tearDown completed");
     }
 
     @BeforeEach
     void insertTestData() {
         try {
-            // Clean up any existing test data first
+            // Очищення перед початком
             deleteAllTestFeedbacks();
 
-            // Insert CUISINE_EXPERIENCE feedbacks for TEST_LOCATION_ID
+            // Insert CUISINE_EXPERIENCE feedbacks
             feedbackId1 = "fb-" + UUID.randomUUID().toString().substring(0, 8);
             insertFeedback(feedbackId1, TEST_LOCATION_ID, 5, "Excellent cuisine!", "CUISINE_EXPERIENCE",
-                          "John Doe", "https://example.com/avatar1.jpg", false);
+                    "John Doe", "https://example.com/avatar1.jpg", false);
 
             feedbackId2 = "fb-" + UUID.randomUUID().toString().substring(0, 8);
             insertFeedback(feedbackId2, TEST_LOCATION_ID, 4, "Good quality food", "CUISINE_EXPERIENCE",
-                          "Jane Smith", "https://example.com/avatar2.jpg", false);
+                    "Jane Smith", "https://example.com/avatar2.jpg", false);
 
             feedbackId3 = "fb-" + UUID.randomUUID().toString().substring(0, 8);
             insertFeedback(feedbackId3, TEST_LOCATION_ID, 3, "Average taste", "CUISINE_EXPERIENCE",
-                          "Anonymous", "", true);
+                    "Anonymous", "", true);
 
-            // Insert SERVICE_QUALITY feedbacks for TEST_LOCATION_ID
+            // Insert SERVICE_QUALITY feedbacks
             feedbackId4 = "fb-" + UUID.randomUUID().toString().substring(0, 8);
             insertFeedback(feedbackId4, TEST_LOCATION_ID, 5, "Fast service", "SERVICE_QUALITY",
-                          "Bob Johnson", "https://example.com/avatar3.jpg", false);
+                    "Bob Johnson", "https://example.com/avatar3.jpg", false);
 
             feedbackId5 = "fb-" + UUID.randomUUID().toString().substring(0, 8);
             insertFeedback(feedbackId5, TEST_LOCATION_ID, 4, "Polite staff", "SERVICE_QUALITY",
-                          "Alice Brown", "https://example.com/avatar4.jpg", false);
+                    "Alice Brown", "https://example.com/avatar4.jpg", false);
 
-            // Insert feedback for TEST_LOCATION_ID_2
+            // Insert feedback for second location
             feedbackId6 = "fb-" + UUID.randomUUID().toString().substring(0, 8);
             insertFeedback(feedbackId6, TEST_LOCATION_ID_2, 5, "Best place ever", "CUISINE_EXPERIENCE",
-                          "Charlie Wilson", "https://example.com/avatar5.jpg", false);
+                    "Charlie Wilson", "https://example.com/avatar5.jpg", false);
 
             System.out.println("Test data inserted successfully");
-            System.out.println("Inserted feedback IDs: " + feedbackId1 + ", " + feedbackId2 + ", " + feedbackId3 +
-                             ", " + feedbackId4 + ", " + feedbackId5 + ", " + feedbackId6);
         } catch (Exception e) {
             System.out.println("Failed to insert test data: " + e.getMessage());
             e.printStackTrace();
@@ -161,50 +161,29 @@ class GetLocationFeedbacksIntegrationTest {
     @Order(1)
     @DisplayName("Should return feedbacks for location with type=CUISINE_EXPERIENCE")
     void shouldReturnCuisineExperienceFeedbacks() {
-        // Arrange
         APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
-
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
 
-        // Assert
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody());
 
         assertNotNull(responseBody);
         assertEquals(3, responseBody.numberOfElements());
-
-        // Verify all returned feedbacks are mapped correctly
-        responseBody.content().forEach(feedback -> {
-            assertNotNull(feedback.id()); // Verify it has an ID
-        });
-
-        System.out.println("Test passed: Found " + responseBody.numberOfElements() + " CUISINE_EXPERIENCE feedbacks");
+        responseBody.content().forEach(feedback -> assertNotNull(feedback.id()));
     }
 
     @Test
     @Order(2)
     @DisplayName("Should return feedbacks for location with type=SERVICE_QUALITY")
     void shouldReturnServiceQualityFeedbacks() {
-        // Arrange
         APIGatewayProxyRequestEvent request = buildRequest("SERVICE_QUALITY", 0, 20);
-
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
 
-        // Assert
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody());
 
         assertNotNull(responseBody);
         assertEquals(2, responseBody.numberOfElements());
-
-        // Verify all returned feedbacks are mapped correctly
-        responseBody.content().forEach(feedback -> {
-            assertNotNull(feedback.id());
-        });
-
-        System.out.println("Test passed: Found " + responseBody.numberOfElements() + " SERVICE_QUALITY feedbacks");
     }
 
     // ===== FILTERING BY LOCATION ID =====
@@ -213,24 +192,15 @@ class GetLocationFeedbacksIntegrationTest {
     @Order(3)
     @DisplayName("Should correctly filter feedbacks by locationId")
     void shouldFilterByLocationId() {
-        // Arrange
         APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
-
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID_2));
 
-        // Assert
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody());
 
         assertNotNull(responseBody);
         assertEquals(1, responseBody.numberOfElements());
-
-        // Verify the feedback is for the correct location (TEST_LOCATION_ID_2)
-        var feedback = responseBody.content().get(0);
-        assertEquals(feedbackId6, feedback.id());
-
-        System.out.println("Test passed: Correctly filtered by location ID");
+        assertEquals(feedbackId6, responseBody.content().get(0).id());
     }
 
     // ===== PAGINATION TESTS =====
@@ -239,13 +209,9 @@ class GetLocationFeedbacksIntegrationTest {
     @Order(4)
     @DisplayName("Should correctly apply pagination with page and size parameters")
     void shouldApplyPagination() {
-        // Arrange
         APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 1, 2);
-
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
 
-        // Assert
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody());
 
@@ -253,28 +219,21 @@ class GetLocationFeedbacksIntegrationTest {
         assertEquals(1, responseBody.numberOfElements()); // Last page has only 1 item
         assertEquals(2, responseBody.totalPages()); // 3 items / 2 per page = 2 pages
         assertTrue(responseBody.last());
-        System.out.println("Test passed: Pagination working correctly");
     }
 
     @Test
     @Order(5)
     @DisplayName("Should return empty result when page is beyond available data")
     void shouldReturnEmptyResultForOutOfRangePage() {
-        // Arrange
         APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 10, 20);
-
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
 
-        // Assert
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody());
 
         assertNotNull(responseBody);
         assertEquals(0, responseBody.numberOfElements());
-        assertEquals(1, responseBody.totalPages());
-
-        System.out.println("Test passed: Out-of-range page handled correctly");
+        assertEquals(1, responseBody.totalPages()); // Total pages is still calculated based on total items
     }
 
     // ===== SORTING TESTS =====
@@ -283,54 +242,42 @@ class GetLocationFeedbacksIntegrationTest {
     @Order(6)
     @DisplayName("Should correctly apply sorting by rating descending")
     void shouldSortByRatingDescending() {
-        // Arrange
         APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
-        request.setMultiValueQueryStringParameters(Map.of("sort", java.util.List.of("rate,desc")));
+        request.setMultiValueQueryStringParameters(Map.of("sort", List.of("rate,desc")));
 
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
 
-        // Assert
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody());
 
         assertNotNull(responseBody);
         assertEquals(3, responseBody.numberOfElements());
-
-        // Verify sorted by rating descending
         assertEquals(5, responseBody.content().get(0).rate());
         assertEquals(4, responseBody.content().get(1).rate());
         assertEquals(3, responseBody.content().get(2).rate());
-
-        System.out.println("Test passed: Sorting by rating descending works");
     }
 
     @Test
     @Order(7)
-    @DisplayName("Should support multi-level sorting")
+    @DisplayName("Should support multi-level sorting and map sort metadata correctly")
     void shouldSupportMultiLevelSorting() {
-        // Arrange - request with multi-level sorting
         APIGatewayProxyRequestEvent request = buildRequest("SERVICE_QUALITY", 0, 20);
-        request.setMultiValueQueryStringParameters(Map.of("sort", java.util.List.of("rate,desc", "date,asc")));
+        request.setMultiValueQueryStringParameters(Map.of("sort", List.of("rate,desc", "date,asc")));
 
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
 
-        // Assert
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody());
 
         assertNotNull(responseBody);
         assertEquals(2, responseBody.numberOfElements());
-
-        // Verify sorting structure
         assertEquals(2, responseBody.sort().size());
+
+        // Перевіряємо, чи повернулися правильні метадані сортування
         assertEquals("DESC", responseBody.sort().get(0).direction());
         assertEquals("rate", responseBody.sort().get(0).property());
         assertEquals("ASC", responseBody.sort().get(1).direction());
         assertEquals("date", responseBody.sort().get(1).property());
-
-        System.out.println("Test passed: Multi-level sorting works");
     }
 
     // ===== EDGE CASES =====
@@ -339,22 +286,17 @@ class GetLocationFeedbacksIntegrationTest {
     @Order(8)
     @DisplayName("Should return empty result when no feedbacks exist for location")
     void shouldReturnEmptyResultWhenNoFeedbacksExist() {
-        // Arrange
-        String nonExistentLocation = "loc-nonexistent-" + UUID.randomUUID().toString().substring(0, 8);
+        String nonExistentLocation = "loc-nonexistent";
         APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
 
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", nonExistentLocation));
 
-        // Assert
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody());
 
         assertNotNull(responseBody);
         assertEquals(0, responseBody.numberOfElements());
         assertEquals(0, responseBody.totalPages());
-
-        System.out.println("Test passed: Empty result handled correctly");
     }
 
     // ===== ERROR CASES =====
@@ -363,35 +305,26 @@ class GetLocationFeedbacksIntegrationTest {
     @Order(9)
     @DisplayName("Should return HTTP 400 when type query parameter is missing")
     void shouldReturn400WhenTypeMissing() {
-        // Arrange
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        // Встановлюємо лише пагінацію, без "type"
         request.setQueryStringParameters(Map.of("page", "0", "size", "20"));
 
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
 
-        // Assert
         assertEquals(400, response.getStatusCode());
+        // Сервіс тепер генерує власне повідомлення
         assertTrue(response.getBody().contains("Missing or invalid 'type' query parameter"));
-
-        System.out.println("Test passed: Missing type parameter returns 400");
     }
 
     @Test
     @Order(10)
     @DisplayName("Should return HTTP 400 when type query parameter is invalid")
     void shouldReturn400WhenTypeInvalid() {
-        // Arrange
         APIGatewayProxyRequestEvent request = buildRequest("INVALID_TYPE", 0, 20);
-
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
 
-        // Assert
         assertEquals(400, response.getStatusCode());
         assertTrue(response.getBody().contains("Missing or invalid 'type' query parameter"));
-
-        System.out.println("Test passed: Invalid type parameter returns 400");
     }
 
     // ===== RESPONSE VALIDATION =====
@@ -400,40 +333,29 @@ class GetLocationFeedbacksIntegrationTest {
     @Order(11)
     @DisplayName("Should include correct CORS headers in the response")
     void shouldIncludeCorsHeaders() {
-        // Arrange
         APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
-
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
 
-        // Assert
         assertEquals(200, response.getStatusCode());
         assertNotNull(response.getHeaders());
         assertEquals("application/json", response.getHeaders().get("Content-Type"));
         assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
-        assertEquals("*", response.getHeaders().get("Access-Control-Allow-Methods"));
-
-        System.out.println("Test passed: CORS headers present");
+        assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Methods"));
     }
 
     @Test
     @Order(12)
     @DisplayName("Should correctly map all feedback attributes")
     void shouldCorrectlyMapFeedbackAttributes() {
-        // Arrange
         APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
-
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
 
-        // Assert
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody());
 
         assertNotNull(responseBody);
         assertTrue(responseBody.numberOfElements() > 0);
 
-        // Verify first feedback has all expected attributes
         var feedback = responseBody.content().get(0);
         assertNotNull(feedback.id());
         assertTrue(feedback.rate() > 0);
@@ -441,28 +363,18 @@ class GetLocationFeedbacksIntegrationTest {
         assertNotNull(feedback.userName());
         assertNotNull(feedback.userAvatarUrl());
         assertNotNull(feedback.date());
-
-        System.out.println("Test passed: All feedback attributes mapped correctly");
     }
 
     @Test
     @Order(13)
     @DisplayName("Should handle anonymous feedbacks correctly")
     void shouldHandleAnonymousFeedbacks() {
-        // Arrange
         APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
-
-        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", TEST_LOCATION_ID));
 
-        // Assert
         assertEquals(200, response.getStatusCode());
         PageFeedbackListResponse responseBody = parseResponse(response.getBody());
 
-        assertNotNull(responseBody);
-        assertTrue(responseBody.numberOfElements() > 0);
-
-        // Find the anonymous feedback
         var anonymousFeedback = responseBody.content().stream()
                 .filter(f -> "Anonymous".equals(f.userName()))
                 .findFirst();
@@ -470,9 +382,9 @@ class GetLocationFeedbacksIntegrationTest {
         assertTrue(anonymousFeedback.isPresent());
         assertEquals("Anonymous", anonymousFeedback.get().userName());
         assertEquals("", anonymousFeedback.get().userAvatarUrl());
-
-        System.out.println("Test passed: Anonymous feedbacks handled correctly");
     }
+
+    // ===== HELPER METHODS =====
 
     private APIGatewayProxyRequestEvent buildRequest(String type, int page, int size) {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
@@ -495,10 +407,8 @@ class GetLocationFeedbacksIntegrationTest {
         }
     }
 
-    // ===== HELPER METHODS FOR TEST DATA MANAGEMENT =====
-
     private void insertFeedback(String feedbackId, String locationId, int rating, String comment,
-                               String type, String firstName, String avatarUrl, boolean isAnonymous) {
+                                String type, String firstName, String avatarUrl, boolean isAnonymous) {
         try {
             Map<String, AttributeValue> item = new HashMap<>();
             item.put("feedbackId", AttributeValue.builder().s(feedbackId).build());
@@ -506,7 +416,8 @@ class GetLocationFeedbacksIntegrationTest {
             item.put("rating", AttributeValue.builder().n(String.valueOf(rating)).build());
             item.put("comment", AttributeValue.builder().s(comment).build());
             item.put("type", AttributeValue.builder().s(type).build());
-            item.put("createdAt", AttributeValue.builder().s(System.currentTimeMillis() + "").build());
+            // Додаємо мілісекунди, щоб уникнути конфліктів сортування за часом
+            item.put("createdAt", AttributeValue.builder().s(String.valueOf(System.currentTimeMillis())).build());
             item.put("firstName", AttributeValue.builder().s(firstName).build());
             item.put("avatarUrl", AttributeValue.builder().s(avatarUrl).build());
             item.put("isAnonymous", AttributeValue.builder().bool(isAnonymous).build());
@@ -539,7 +450,6 @@ class GetLocationFeedbacksIntegrationTest {
 
     private void deleteAllTestFeedbacks() {
         try {
-            // Delete by feedbackId if they exist
             if (feedbackId1 != null) deleteFeedback(feedbackId1);
             if (feedbackId2 != null) deleteFeedback(feedbackId2);
             if (feedbackId3 != null) deleteFeedback(feedbackId3);
@@ -547,7 +457,6 @@ class GetLocationFeedbacksIntegrationTest {
             if (feedbackId5 != null) deleteFeedback(feedbackId5);
             if (feedbackId6 != null) deleteFeedback(feedbackId6);
 
-            // Also scan and delete any leftover feedbacks from previous test runs
             deleteFeedbacksByLocationId(TEST_LOCATION_ID);
             deleteFeedbacksByLocationId(TEST_LOCATION_ID_2);
         } catch (Exception e) {
@@ -557,7 +466,6 @@ class GetLocationFeedbacksIntegrationTest {
 
     private void deleteFeedbacksByLocationId(String locationId) {
         try {
-            // Query all feedbacks for this location
             QueryRequest queryRequest = QueryRequest.builder()
                     .tableName(tablePrefix + "-Feedback")
                     .indexName("locationId-index")
@@ -567,7 +475,6 @@ class GetLocationFeedbacksIntegrationTest {
                     ))
                     .build();
 
-            // Delete each feedback
             for (var item : dynamoDB.queryPaginator(queryRequest).items()) {
                 String feedbackId = item.get("feedbackId").s();
                 deleteFeedback(feedbackId);

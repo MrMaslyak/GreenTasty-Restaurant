@@ -18,7 +18,6 @@ import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
-import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 import java.util.*;
 
@@ -28,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
+@DisplayName("GetPopularDishes Integration Tests")
 class GetPopularDishesIntegrationTest {
 
     private static final String TEST_PREFIX = "inttest-popular";
@@ -38,7 +38,7 @@ class GetPopularDishesIntegrationTest {
     private static GetPopularDishesHandler handler;
     private static Context context;
     private static ObjectMapper objectMapper;
-    
+
     private String dishAbove1, dishAbove2, dishAbove3, dishAbove4, dishAbove5;
     private String dishBelow1;
 
@@ -65,11 +65,13 @@ class GetPopularDishesIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            DishRepository dishRepository = new DishRepository(dynamoDB, tablePrefix);
-            LocationRepository locationRepository = new LocationRepository(dynamoDB,tablePrefix);
-            DishService feedbackService = new DishService(dishRepository, locationRepository);
 
-            handler = new GetPopularDishesHandler(objectMapper, feedbackService);
+            // Правильна ініціалізація залежностей
+            DishRepository dishRepository = new DishRepository(dynamoDB, tablePrefix);
+            LocationRepository locationRepository = new LocationRepository(dynamoDB, tablePrefix);
+            DishService dishService = new DishService(dishRepository, locationRepository);
+
+            handler = new GetPopularDishesHandler(objectMapper, dishService);
 
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);
@@ -84,7 +86,9 @@ class GetPopularDishesIntegrationTest {
 
     @AfterAll
     static void tearDown() {
-        dynamoDB.close();
+        if (dynamoDB != null) {
+            dynamoDB.close();
+        }
         System.out.println("tearDown completed");
     }
 
@@ -109,7 +113,6 @@ class GetPopularDishesIntegrationTest {
             // 1 dish below threshold — should NOT appear in results
             dishBelow1 = TEST_PREFIX + "-dish-" + UUID.randomUUID().toString().substring(0, 8);
             insertDish(dishBelow1, "Unpopular Soup", "8.00", "200", "dishes/soup.jpg", 5);
-
             System.out.println("Test data inserted successfully");
         } catch (Exception e) {
             e.printStackTrace();
@@ -127,47 +130,25 @@ class GetPopularDishesIntegrationTest {
         }
     }
 
-    private DishResponse[] parseDishesResponse(String body) {
-        try {
-            // Map the wrapper object {"dishes": [...]}
-            Map<String, DishResponse[]> responseMap = objectMapper.readValue(
-                    body,
-                    new TypeReference<Map<String, DishResponse[]>>() {}
-            );
-
-            return responseMap.get("dishes");
-
-        } catch (Exception e) {
-            fail("Failed to parse dishes response: " + e.getMessage());
-            return new DishResponse[0];
-        }
-    }
-
     // ===== HAPPY PATH =====
 
     @Test
     @Order(1)
     @DisplayName("Should return 200 with at most 4 popular dishes")
     void shouldReturnAtMost4PopularDishes() throws Exception {
-        
         APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
 
-        
         assertEquals(200, response.getStatusCode());
         DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(4, dishes.length, "Should return exactly top 4 popular dishes");
-
-        System.out.println("Test passed: 4 popular dishes returned");
     }
 
     @Test
     @Order(2)
     @DisplayName("Should return dishes sorted by orderCount descending")
     void shouldReturnDishesSortedByOrderCountDescending() throws Exception {
-        
         APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
 
-        
         assertEquals(200, response.getStatusCode());
         DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(4, dishes.length);
@@ -179,36 +160,28 @@ class GetPopularDishesIntegrationTest {
         assertTrue(names.contains("Wagyu Steak"),    "Third should be Wagyu Steak (30 orders)");
         assertTrue(names.contains("Tiramisu"),       "Fourth should be Tiramisu (20 orders)");
         assertFalse(names.contains("Crème Brûlée"),  "Fifth dish should be excluded (15 orders)");
-
-        System.out.println("Test passed: correct top-4 returned in order");
     }
 
     @Test
     @Order(3)
     @DisplayName("Should exclude dishes below popularity threshold")
     void shouldExcludeDishesbelowThreshold() throws Exception {
-        
         APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
 
-        
         assertEquals(200, response.getStatusCode());
         DishResponse[] dishes = parseDishesResponse(response.getBody());
 
         boolean containsUnpopular = Arrays.stream(dishes)
                 .anyMatch(d -> "Unpopular Soup".equals(d.name()));
         assertFalse(containsUnpopular, "Dish below threshold must not appear");
-
-        System.out.println("Test passed: unpopular dish excluded");
     }
 
     @Test
     @Order(4)
     @DisplayName("Should correctly map all dish attributes from DynamoDB")
     void shouldCorrectlyMapAllAttributes() throws Exception {
-        
         APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
 
-        
         assertEquals(200, response.getStatusCode());
         DishResponse[] dishes = parseDishesResponse(response.getBody());
 
@@ -222,8 +195,6 @@ class GetPopularDishesIntegrationTest {
             assertTrue(dish.weight() > 0,  "weight must be positive");
             assertNotNull(dish.imageUrl(), "imageUrl must not be null");
         }
-
-        System.out.println("Test passed: all dish attributes mapped correctly");
     }
 
     // ===== EDGE CASES =====
@@ -239,15 +210,11 @@ class GetPopularDishesIntegrationTest {
         deleteDish(dishAbove4);
         deleteDish(dishAbove5);
 
-        
         APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
 
-        
         assertEquals(200, response.getStatusCode());
         DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(0, dishes.length, "Should return empty array when nothing qualifies");
-
-        System.out.println("Test passed: empty array returned when no popular dishes exist");
     }
 
     @Test
@@ -259,15 +226,11 @@ class GetPopularDishesIntegrationTest {
         deleteDish(dishAbove4);
         deleteDish(dishAbove5);
 
-        
         APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
 
-        
         assertEquals(200, response.getStatusCode());
         DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(2, dishes.length, "Should return only 2 popular dishes");
-
-        System.out.println("Test passed: fewer than 4 returned when less qualify");
     }
 
     @Test
@@ -277,15 +240,11 @@ class GetPopularDishesIntegrationTest {
         // Arrange — remove the 5th above-threshold dish
         deleteDish(dishAbove5);
 
-        
         APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
 
-        
         assertEquals(200, response.getStatusCode());
         DishResponse[] dishes = parseDishesResponse(response.getBody());
         assertEquals(4, dishes.length, "Should return exactly 4 when exactly 4 qualify");
-
-        System.out.println("Test passed: exactly 4 returned when exactly 4 qualify");
     }
 
     // ===== RESPONSE VALIDATION =====
@@ -294,42 +253,52 @@ class GetPopularDishesIntegrationTest {
     @Order(8)
     @DisplayName("Should include correct CORS headers in the response")
     void shouldIncludeCorsHeaders() throws Exception {
-        
         APIGatewayProxyResponseEvent response = handler.handle(new APIGatewayProxyRequestEvent(), context, null);
 
-        
         assertEquals(200, response.getStatusCode());
         assertNotNull(response.getHeaders());
         assertEquals("application/json", response.getHeaders().get("Content-Type"));
         assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
         assertEquals("*", response.getHeaders().get("Access-Control-Allow-Methods"));
         assertNotNull(response.getHeaders().get("Access-Control-Allow-Headers"));
-
-        System.out.println("Test passed: CORS headers correct");
     }
 
     // ===== HANDLER INTERFACE =====
 
     @Test
-    @Order(10)
+    @Order(9)
     @DisplayName("Handler should have GET as HTTP method")
     void shouldHaveGetMethod() {
         assertEquals("GET", handler.method());
     }
 
     @Test
-    @Order(11)
+    @Order(10)
     @DisplayName("Handler should have correct path")
     void shouldHaveCorrectPath() {
         assertEquals("/dishes/popular", handler.path());
     }
 
-    // ===== DynamoDB helpers =====
+    // ===== DynamoDB & Parsing helpers =====
+
+    private DishResponse[] parseDishesResponse(String body) {
+        try {
+            Map<String, DishResponse[]> responseMap = objectMapper.readValue(
+                    body,
+                    new TypeReference<Map<String, DishResponse[]>>() {}
+            );
+            return responseMap.get("dishes");
+        } catch (Exception e) {
+            fail("Failed to parse dishes response: " + e.getMessage());
+            return new DishResponse[0];
+        }
+    }
 
     private void insertDish(String dishId, String name, String price, String weight,
                             String dishUrl, int orderCount) {
         Map<String, AttributeValue> item = new HashMap<>();
         item.put("dishId",      AttributeValue.builder().s(dishId).build());
+        item.put("itemType",    AttributeValue.builder().s("DISH").build());
         item.put("name",        AttributeValue.builder().s(name).build());
         item.put("price",       AttributeValue.builder().n(price).build());
         item.put("weight",      AttributeValue.builder().n(weight).build());
@@ -364,7 +333,6 @@ class GetPopularDishesIntegrationTest {
         deleteDish(dishAbove5);
         deleteDish(dishBelow1);
 
-        // Scan and remove any leftover test items
         try {
             ScanRequest scanRequest = ScanRequest.builder()
                     .tableName(tablePrefix + "-MenuItems")
