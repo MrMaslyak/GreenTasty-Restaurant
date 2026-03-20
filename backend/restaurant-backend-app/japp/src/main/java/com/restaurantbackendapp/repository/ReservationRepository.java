@@ -132,14 +132,12 @@ public class ReservationRepository {
                 .build();
         QueryResponse queryResponse = dynamoDB.query(queryRequest);
 
-        List<Reservation> reservations = new ArrayList<>();
-
-        for (Map<String, AttributeValue> item : queryResponse.items()) {
-            reservations.add(ReservationMapper.fromAttributeValue(item));
-        }
-
-        return reservations;
+        return new ArrayList<>(queryResponse.items()
+                .stream()
+                .map(ReservationMapper::fromAttributeValue)
+                .toList());
     }
+
     public List<Reservation> findByWaiterId(String waiterId) {
         QueryRequest queryRequest = QueryRequest.builder()
                 .tableName(tableFullName)
@@ -149,13 +147,10 @@ public class ReservationRepository {
                 .build();
         QueryResponse queryResponse = dynamoDB.query(queryRequest);
 
-        List<Reservation> reservations = new ArrayList<>();
-
-        for (Map<String, AttributeValue> item : queryResponse.items()) {
-            reservations.add(ReservationMapper.fromAttributeValue(item));
-        }
-
-        return reservations;
+        return new ArrayList<>(queryResponse.items()
+                .stream()
+                .map(ReservationMapper::fromAttributeValue)
+                .toList());
     }
 
     /**
@@ -249,12 +244,12 @@ public class ReservationRepository {
      * It queries active reservations via the {@code tableId-startTime-index} and evaluates
      * overlaps using the following condition: {@code (ReqStart < ExistEnd+Buffer) AND (ReqEnd > ExistStart)}.
      *
-     * @param currentId     The ID to ignore (used during updates).
-     * @param tableId       Target table ID.
-     * @param date          Target date.
-     * @param timeFrom      Requested start.
-     * @param timeTo        Requested end.
-     * @param excludeSelf   Whether to filter out {@code currentId} from the results.
+     * @param currentId   The ID to ignore (used during updates).
+     * @param tableId     Target table ID.
+     * @param date        Target date.
+     * @param timeFrom    Requested start.
+     * @param timeTo      Requested end.
+     * @param excludeSelf Whether to filter out {@code currentId} from the results.
      * @return {@code true} if a collision is detected.
      */
     private boolean hasConflict(String currentId, String tableId, String date,
@@ -286,6 +281,7 @@ public class ReservationRepository {
 
     /**
      * Executes a Query against the GSI to find all active (non-canceled) reservations.
+     *
      * @param tableId   The partition key for the index.
      * @param date      The date prefix for the startTime sort key.
      * @param excludeId Optional ID to exclude from the results (used in updates).

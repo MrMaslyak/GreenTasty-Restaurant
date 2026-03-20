@@ -48,19 +48,21 @@ public class ReservationService {
         this.locationRepository = locationRepository;
     }
 
-    public List<ReservationDetailResponse> getReservations(String email, String role) throws ItemNotFoundException {
+    public List<ReservationDetailResponse> getReservations(String email, UserRole role) throws ItemNotFoundException {
         List<Reservation> reservations;
 
-        if (UserRole.WAITER.name().equals(role)) {
-            reservations = reservationRepository.findByWaiterId(email);
-        } else {
-            reservations = reservationRepository.findByCustomerId(email);
+        switch (role) {
+            case WAITER -> reservations = reservationRepository.findByWaiterId(email);
+            case CUSTOMER -> reservations = reservationRepository.findByCustomerId(email);
+            default -> throw new IllegalArgumentException("Only searching for roles CUSTOMER and WAITER is supported.");
         }
+
         List<ReservationDetailResponse> result = new ArrayList<>();
 
         for (Reservation reservation : reservations) {
             RestaurantTable table = tableRepository.findById(reservation.tableId)
                     .orElseThrow(() -> new ItemNotFoundException("Table not found"));
+            //FIXME: n+1
             String locationAddress = locationRepository.getLocationAddressById(reservation.locationId);
             Integer tableNumber = table.tableNumber;
             List<FeedbackInformation> feedbacks = feedbackRepository.getFeedbacksByReservationId(reservation.reservationId);
