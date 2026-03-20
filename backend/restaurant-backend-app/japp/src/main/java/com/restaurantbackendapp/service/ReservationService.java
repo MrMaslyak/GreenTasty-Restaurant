@@ -51,12 +51,11 @@ public class ReservationService {
     public List<ReservationDetailResponse> getReservations(String email, String role) throws ItemNotFoundException {
         List<Reservation> reservations;
 
-        if ("WAITER".equals(role)) {
+        if (UserRole.WAITER.name().equals(role)) {
             reservations = reservationRepository.findByWaiterId(email);
         } else {
             reservations = reservationRepository.findByCustomerId(email);
         }
-
         List<ReservationDetailResponse> result = new ArrayList<>();
 
         for (Reservation reservation : reservations) {
