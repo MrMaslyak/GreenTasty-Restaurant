@@ -1,7 +1,6 @@
 package com.restaurantbackendapp.service;
 
 import com.restaurantbackendapp.exception.ItemNotFoundException;
-import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.Reservation;
@@ -9,7 +8,10 @@ import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.request.ReservationRequest;
-import com.restaurantbackendapp.model.response.*;
+import com.restaurantbackendapp.model.response.CreateReservationResponse;
+import com.restaurantbackendapp.model.response.FeedbackInformation;
+import com.restaurantbackendapp.model.response.ReservationDetailResponse;
+import com.restaurantbackendapp.model.response.UpdateReservationResponse;
 import com.restaurantbackendapp.repository.FeedbackRepository;
 import com.restaurantbackendapp.repository.LocationRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
@@ -26,10 +28,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-
-import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
 
 public class ReservationService {
 
@@ -67,6 +66,7 @@ public class ReservationService {
             Integer tableNumber = table.tableNumber;
             List<FeedbackInformation> feedbacks = feedbackRepository.getFeedbacksByReservationId(reservation.reservationId);
             Integer tableCapacity = table.capacity;
+            //TODO: actually fetch orders
             int preOrder = 0;
             String date = extractDate(reservation.startTime);
             String startTime = extractTime(reservation.startTime);
@@ -110,7 +110,6 @@ public class ReservationService {
         } catch (NumberFormatException e) {
             throw new NumberFormatException("tableNumber must be a valid number");
         }
-
 
 
         if (!DateUtils.isValidDateTimeFormat(req.date, req.timeFrom, req.timeTo)) {
@@ -183,6 +182,7 @@ public class ReservationService {
             throw new IllegalArgumentException("Only reservations with status RESERVED can be modified");
         }
 
+        //FIXME: NullPointerException if a field is missing
         LocalTime timeFrom = parseTime(fields.timeFrom());
         LocalTime timeTo = timeFrom.plusMinutes(RestaurantConstants.TIME_TO_EAT_MIN);
 

@@ -1,341 +1,189 @@
 package com.restaurantbackendapp.handler.Unit;
 
 import com.amazonaws.services.lambda.runtime.Context;
-import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
-import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
-import com.fasterxml.jackson.core.JacksonException;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.reservations.CancelReservationHandler;
+import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.service.ReservationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.*;
 
-import java.time.LocalDateTime;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Base64;
-import java.util.Collections;
-import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
-/*
-@ExtendWith(MockitoExtension.class)
-public class CancelReservationHandlerTest {
 
-    @Mock
-    private DynamoDbClient dynamoDB;
+@ExtendWith(MockitoExtension.class)
+class CancelReservationHandlerTest {
+
+    private static final String RESERVATION_ID = "res-test-123";
+    private static final String CUSTOMER_EMAIL = "customer@example.com";
+    private static final String WAITER_EMAIL = "waiter@example.com";
 
     @Mock
     private Context context;
 
     @Mock
-    private LambdaLogger logger;
+    private ReservationService reservationService;
 
-    private CancelReservationHandler handler;
     private ObjectMapper objectMapper;
-
-    private static final String TABLE_PREFIX = "test-prefix";
-    private static final String RESERVATION_ID = "res-test-123";
-    private static final String CUSTOMER_EMAIL = "customer@example.com";
-    private static final String WAITER_EMAIL = "waiter@example.com";
-    private static final String FUTURE_START_TIME = "2099-01-01T12:00:00.000Z";
-    private static final String PAST_START_TIME = "2000-01-01T12:00:00.000Z";
+    private CancelReservationHandler handler;
 
     @BeforeEach
     void setUp() {
-        lenient().when(context.getLogger()).thenReturn(logger);
-        lenient().doNothing().when(logger).log(anyString());
-
         objectMapper = new ObjectMapper();
-        handler = new CancelReservationHandler(objectMapper, dynamoDB, TABLE_PREFIX);
+        handler = new CancelReservationHandler(objectMapper, reservationService);
     }
-
-    private String buildJwtToken(String email) {
-        String payload = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(("{\"email\":\"" + email + "\"}").getBytes());
-        return "header." + payload + ".signature";
-    }
-
-    private APIGatewayProxyRequestEvent buildRequest(String token) {
-        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
-        request.setHeaders(Map.of("Authorization", "Bearer " + token));
-        return request;
-    }
-
-    private static Map<String, AttributeValue> createReservationItem(
-            String reservationId,
-            String customerId,
-            String waiterId,
-            String tableId,
-            String locationId,
-            Integer guestsCount,
-            String startTime,
-            String endTime,
-            ReservationStatus status,
-            Boolean isAnonymous,
-            String createdBy,
-            String createdAt
-    ) {
-        return Map.ofEntries(
-                Map.entry("reservationId", AttributeValue.builder().s(reservationId).build()),
-                Map.entry("customerId", AttributeValue.builder().s(customerId).build()),
-                Map.entry("waiterId", AttributeValue.builder().s(waiterId).build()),
-                Map.entry("tableId", AttributeValue.builder().s(tableId).build()),
-                Map.entry("locationId", AttributeValue.builder().s(locationId).build()),
-                Map.entry("guestsCount", AttributeValue.builder().n(guestsCount.toString()).build()),
-                Map.entry("startTime", AttributeValue.builder().s(startTime).build()),
-                Map.entry("endTime", AttributeValue.builder().s(endTime).build()),
-                Map.entry("status", AttributeValue.builder().s(status.toString()).build()),
-                Map.entry("isAnonymous", AttributeValue.builder().bool(isAnonymous).build()),
-                Map.entry("createdBy", AttributeValue.builder().s(createdBy).build()),
-                Map.entry("createdAt", AttributeValue.builder().s(createdAt).build())
-        );
-    }
-
-    private Map<String, AttributeValue> createDefaultReservationItem(String customerEmail, String startTime) {
-        return createReservationItem(
-                RESERVATION_ID, customerEmail, WAITER_EMAIL,
-                "table-1", "loc-1", 2,
-                startTime, "2099-01-01T14:00:00.000Z",
-                ReservationStatus.RESERVED, false, customerEmail, "2024-01-01T10:00:00.000Z"
-        );
-    }
-
-    // ===== SUCCESS =====
 
     @Test
-    void shouldReturn200WhenCustomerCancelsOwnReservation() {
-        String token = buildJwtToken(CUSTOMER_EMAIL);
+    void shouldReturn200WhenCustomerCancelsOwnReservation() throws Exception {
+        Reservation canceledReservation = canceledReservation();
+        when(reservationService.cancelReservation(RESERVATION_ID, CUSTOMER_EMAIL)).thenReturn(canceledReservation);
 
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenReturn(ScanResponse.builder()
-                        .items(List.of(createDefaultReservationItem(CUSTOMER_EMAIL, FUTURE_START_TIME)))
-                        .build());
-        when(dynamoDB.updateItem(any(UpdateItemRequest.class)))
-                .thenReturn(UpdateItemResponse.builder().build());
-
-        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
+        var response =
+                handler.handle(buildRequest(CUSTOMER_EMAIL), context, pathParams());
 
         assertEquals(200, response.getStatusCode());
-        assertNotNull(response.getBody());
-        assertTrue(response.getBody().contains(ReservationStatus.CANCELED.toString()));
-        assertTrue(response.getBody().contains(RESERVATION_ID));
+
+        JsonNode body = objectMapper.readTree(response.getBody());
+        assertEquals(RESERVATION_ID, body.get("reservationId").asText());
+        assertEquals(CUSTOMER_EMAIL, body.get("customerId").asText());
+        assertEquals(WAITER_EMAIL, body.get("waiterId").asText());
+        assertEquals("table-1", body.get("tableId").asText());
+        assertEquals("loc-1", body.get("locationId").asText());
+        assertEquals(2, body.get("guestsCount").asInt());
+        assertEquals(canceledReservation.startTime, body.get("startTime").asText());
+        assertEquals(canceledReservation.endTime, body.get("endTime").asText());
+        assertEquals(ReservationStatus.CANCELED.name(), body.get("status").asText());
+        assertEquals(UserRole.CUSTOMER.name(), body.get("createdBy").asText());
+        assertEquals(canceledReservation.createdAt, body.get("createdAt").asText());
+
+        verify(reservationService).cancelReservation(RESERVATION_ID, CUSTOMER_EMAIL);
     }
 
     @Test
-    void shouldReturn200WhenWaiterCancelsReservation() {
-        String token = buildJwtToken(WAITER_EMAIL);
+    void shouldReturn200WhenWaiterCancelsReservation() throws Exception {
+        when(reservationService.cancelReservation(RESERVATION_ID, WAITER_EMAIL)).thenReturn(canceledReservation());
 
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenReturn(ScanResponse.builder()
-                        .items(List.of(createDefaultReservationItem(CUSTOMER_EMAIL, FUTURE_START_TIME)))
-                        .build());
-        when(dynamoDB.updateItem(any(UpdateItemRequest.class)))
-                .thenReturn(UpdateItemResponse.builder().build());
-
-        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
+        var response =
+                handler.handle(buildRequest(WAITER_EMAIL), context, pathParams());
 
         assertEquals(200, response.getStatusCode());
-        assertTrue(response.getBody().contains(ReservationStatus.CANCELED.toString()));
+        assertTrue(response.getBody().contains(ReservationStatus.CANCELED.name()));
+        verify(reservationService).cancelReservation(RESERVATION_ID, WAITER_EMAIL);
     }
 
     @Test
-    void shouldParseAllFieldsCorrectlyInCancelledResponse() throws JacksonException {
-        String token = buildJwtToken(CUSTOMER_EMAIL);
+    void shouldReturn404WhenReservationDoesNotExist() throws Exception {
+        when(reservationService.cancelReservation(RESERVATION_ID, CUSTOMER_EMAIL))
+                .thenThrow(new ItemNotFoundException("Reservation not found"));
 
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenReturn(ScanResponse.builder()
-                        .items(List.of(createDefaultReservationItem(CUSTOMER_EMAIL, FUTURE_START_TIME)))
-                        .build());
-        when(dynamoDB.updateItem(any(UpdateItemRequest.class)))
-                .thenReturn(UpdateItemResponse.builder().build());
-
-        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
-
-        assertEquals(200, response.getStatusCode());
-        String body = response.getBody();
-        assertTrue(body.contains("\"reservationId\":\"" + RESERVATION_ID + "\""));
-        assertTrue(body.contains("\"customerId\":\"" + CUSTOMER_EMAIL + "\""));
-        assertTrue(body.contains("\"waiterId\":\"" + WAITER_EMAIL + "\""));
-        assertTrue(body.contains("\"tableId\":\"table-1\""));
-        assertTrue(body.contains("\"locationId\":\"loc-1\""));
-        assertTrue(body.contains("\"guestsCount\":2"));
-        assertTrue(body.contains("\"startTime\":\"" + FUTURE_START_TIME + "\""));
-        assertTrue(body.contains("\"status\":\"" + ReservationStatus.CANCELED + "\""));
-        assertTrue(body.contains("\"createdBy\":\"" + CUSTOMER_EMAIL + "\""));
-    }
-
-    @Test
-    void shouldReturnAllReservationFieldsInResponse() throws JacksonException {
-        String token = buildJwtToken(CUSTOMER_EMAIL);
-
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenReturn(ScanResponse.builder()
-                        .items(List.of(createDefaultReservationItem(CUSTOMER_EMAIL, FUTURE_START_TIME)))
-                        .build());
-        when(dynamoDB.updateItem(any(UpdateItemRequest.class)))
-                .thenReturn(UpdateItemResponse.builder().build());
-
-        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
-
-        assertEquals(200, response.getStatusCode());
-        Map<?, ?> body = objectMapper.readValue(response.getBody(), Map.class);
-        assertNotNull(body.get("reservationId"));
-        assertNotNull(body.get("customerId"));
-        assertNotNull(body.get("waiterId"));
-        assertNotNull(body.get("tableId"));
-        assertNotNull(body.get("locationId"));
-        assertNotNull(body.get("guestsCount"));
-        assertNotNull(body.get("startTime"));
-        assertNotNull(body.get("endTime"));
-        assertEquals(ReservationStatus.CANCELED.toString(), body.get("status"));
-        assertNotNull(body.get("createdBy"));
-        assertNotNull(body.get("createdAt"));
-    }
-
-    @Test
-    void shouldHaveCorsHeadersInSuccessResponse() {
-        String token = buildJwtToken(CUSTOMER_EMAIL);
-
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenReturn(ScanResponse.builder()
-                        .items(List.of(createDefaultReservationItem(CUSTOMER_EMAIL, FUTURE_START_TIME)))
-                        .build());
-        when(dynamoDB.updateItem(any(UpdateItemRequest.class)))
-                .thenReturn(UpdateItemResponse.builder().build());
-
-        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
-
-        assertNotNull(response.getHeaders());
-        assertEquals("application/json", response.getHeaders().get("Content-Type"));
-        assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
-        assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Headers"));
-        assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Methods"));
-    }
-
-    // ===== NOT FOUND 404 =====
-
-    @Test
-    void shouldReturn404WhenReservationDoesNotExist() {
-        String token = buildJwtToken(CUSTOMER_EMAIL);
-
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build());
-
-        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
+        var response =
+                handler.handle(buildRequest(CUSTOMER_EMAIL), context, pathParams());
 
         assertEquals(404, response.getStatusCode());
         assertTrue(response.getBody().contains("Reservation not found"));
+        verify(reservationService).cancelReservation(RESERVATION_ID, CUSTOMER_EMAIL);
     }
 
-    // ===== FORBIDDEN 403 =====
-
     @Test
-    void shouldReturn403WhenCallerIsNeitherCustomerNorWaiter() {
-        String token = buildJwtToken("other@example.com");
+    void shouldReturn403WhenCallerIsNotAllowed() throws Exception {
+        when(reservationService.cancelReservation(RESERVATION_ID, CUSTOMER_EMAIL))
+                .thenThrow(new AccessDeniedException("You are not allowed to cancel this reservation"));
 
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenReturn(ScanResponse.builder()
-                        .items(List.of(createDefaultReservationItem(CUSTOMER_EMAIL, FUTURE_START_TIME)))
-                        .build());
-
-        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
+        var response =
+                handler.handle(buildRequest(CUSTOMER_EMAIL), context, pathParams());
 
         assertEquals(403, response.getStatusCode());
-        assertTrue(response.getBody().contains("Access denied"));
+        assertTrue(response.getBody().contains("You are not allowed to cancel this reservation"));
+        verify(reservationService).cancelReservation(RESERVATION_ID, CUSTOMER_EMAIL);
     }
-
-    // ===== BAD REQUEST 400 =====
 
     @Test
-    void shouldReturn400WhenCancellingWithin30MinutesOfStartTime() {
-        String token = buildJwtToken(CUSTOMER_EMAIL);
-        String startTimeWithin30Minutes = LocalDateTime.now().plusMinutes(20).toString();
-
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenReturn(ScanResponse.builder()
-                        .items(List.of(createDefaultReservationItem(CUSTOMER_EMAIL, startTimeWithin30Minutes)))
-                        .build());
-
-        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
+    void shouldReturn400WhenReservationIdIsNull() {
+        var response = handler.handle(buildRequest(CUSTOMER_EMAIL), context, new HashMap<>());
 
         assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Cancellation is not allowed"));
+        assertTrue(response.getBody().contains("Reservation ID is required"));
     }
 
-    // ===== UNAUTHORIZED 401 =====
+    @Test
+    void shouldReturn400WhenServiceThrowsIllegalArgumentException() throws Exception {
+        when(reservationService.cancelReservation(RESERVATION_ID, CUSTOMER_EMAIL))
+                .thenThrow(new IllegalArgumentException("Cancellation is not allowed less than 30 minutes before reservation time"));
+
+        var response =
+                handler.handle(buildRequest(CUSTOMER_EMAIL), context, pathParams());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Cancellation is not allowed less than 30 minutes before reservation time"));
+        verify(reservationService).cancelReservation(RESERVATION_ID, CUSTOMER_EMAIL);
+    }
+
+    @Test
+    void shouldReturn400WhenServiceThrowsIllegalStateException() throws Exception {
+        when(reservationService.cancelReservation(RESERVATION_ID, CUSTOMER_EMAIL))
+                .thenThrow(new IllegalStateException("Only reservations with status RESERVED can be cancelled"));
+
+        var response =
+                handler.handle(buildRequest(CUSTOMER_EMAIL), context, pathParams());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Only reservations with status RESERVED can be cancelled"));
+        verify(reservationService).cancelReservation(RESERVATION_ID, CUSTOMER_EMAIL);
+    }
 
     @Test
     void shouldReturn401WhenAuthorizationHeaderIsMissing() {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setHeaders(Map.of());
 
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", RESERVATION_ID));
+        var response = handler.handle(request, context, pathParams());
 
         assertEquals(401, response.getStatusCode());
         assertTrue(response.getBody().contains("Authorization header is required"));
+        verifyNoInteractions(reservationService);
     }
 
     @Test
-    void shouldReturn401WhenHeadersAreNull() {
+    void shouldReturn401WhenTokenIsMalformed() {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
-        request.setHeaders(null);
+        request.setHeaders(Map.of("Authorization", "Bearer malformed-token"));
 
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", RESERVATION_ID));
+        var response = handler.handle(request, context, pathParams());
 
         assertEquals(401, response.getStatusCode());
+        assertTrue(response.getBody().contains("Invalid JWT format"));
+        verifyNoInteractions(reservationService);
     }
 
     @Test
-    void shouldReturn400WhenDynamoDbThrowsException() {
-        String token = buildJwtToken(CUSTOMER_EMAIL);
+    void shouldHaveCorsInResponse() {
+        var request = buildRequest(CUSTOMER_EMAIL);
 
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenThrow(new RuntimeException("DynamoDB connection failed"));
+        var response = handler.handle(request, context, pathParams());
 
-        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
-
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Bad request"));
-    }
-
-    @Test
-    void shouldReturn400WhenDynamoDbThrowsRuntimeException() {
-        String token = buildJwtToken(CUSTOMER_EMAIL);
-
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenThrow(new IllegalStateException("Unexpected state"));
-
-        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
-
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Bad request"));
-    }
-
-    // ===== CORS =====
-
-    @Test
-    void shouldHaveCorsHeadersInErrorResponse() {
-        String token = buildJwtToken(CUSTOMER_EMAIL);
-
-        when(dynamoDB.scan(any(ScanRequest.class)))
-                .thenThrow(new RuntimeException("DynamoDB connection failed"));
-
-        APIGatewayProxyResponseEvent response = handler.handle(buildRequest(token), context, Map.of("id", RESERVATION_ID));
-
-        assertNotNull(response.getHeaders());
         assertEquals("application/json", response.getHeaders().get("Content-Type"));
         assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
+        assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Headers"));
+        assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Methods"));
     }
-
-    // ===== METHOD & PATH =====
 
     @Test
     void shouldReturnDeleteMethod() {
@@ -346,5 +194,47 @@ public class CancelReservationHandlerTest {
     void shouldReturnCorrectPath() {
         assertEquals("/reservations/{id}", handler.path());
     }
+
+    private static APIGatewayProxyRequestEvent buildRequest(String email) {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setHeaders(Map.of("Authorization", "Bearer " + buildJwtToken(email)));
+        return request;
+    }
+
+    private static String buildJwtToken(String email) {
+        String payload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(("{\"email\":\"" + email + "\"}").getBytes(StandardCharsets.UTF_8));
+        return "header." + payload + ".signature";
+    }
+
+    private static Map<String, String> pathParams() {
+        return Map.of("id", RESERVATION_ID);
+    }
+
+    /**
+     * Constructs a canceled reservation with start time guaranteedly in the future
+     *
+     * @return a canceled reservation
+     */
+    private static Reservation canceledReservation() {
+        OffsetDateTime startTime = OffsetDateTime.now(ZoneOffset.UTC).plusHours(2).withMinute(0);
+        OffsetDateTime endTime = startTime.plusMinutes(90);
+        OffsetDateTime createdAt = OffsetDateTime.now(ZoneOffset.UTC).plusHours(-24).withMinute(0);
+
+        return new Reservation(
+                RESERVATION_ID,
+                CUSTOMER_EMAIL,
+                WAITER_EMAIL,
+                "table-1",
+                "loc-1",
+                2,
+                startTime.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+                endTime.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME),
+                ReservationStatus.CANCELED,
+                false,
+                UserRole.CUSTOMER,
+                createdAt.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
+        );
+    }
+
 }
-*/

@@ -6,10 +6,18 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.handler.reservations.GetReservationHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
+import com.restaurantbackendapp.handler.reservations.GetReservationHandler;
+import com.restaurantbackendapp.mapper.ReservationMapper;
+import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
+import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.repository.ReservationRepository;
+import com.restaurantbackendapp.repository.TableRepository;
+import com.restaurantbackendapp.service.ReservationService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
@@ -17,13 +25,15 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
+import java.time.LocalDate;
 import java.util.*;
 
 import static com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider.getRegionFromEnvOrDefault;
 import static com.restaurantbackendapp.handler.Integration.util.EnvironmentUtil.getFromDotenvOrEnv;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-/*
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class GetReservationIntegrationTest {
 
@@ -71,15 +81,15 @@ class GetReservationIntegrationTest {
                     .build();
 
             objectMapper = new ObjectMapper();
-            handler = new GetReservationHandler(objectMapper, dynamoDB, tablePrefix);
+
+            handler = initHandler(tablePrefix, dynamoDB);
 
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);
             when(context.getLogger()).thenReturn(logger);
 
-            // Insert a shared location used by all tests
-            insertLocation(TEST_LOCATION_ID, "100 Integration Test Blvd");
-            insertTable(TEST_TABLE_ID, 1);
+            // Insert shared location and table
+            batchInsertSetupData();
 
             System.out.println("setUp completed. TABLE_PREFIX=" + tablePrefix);
         } catch (Exception e) {
@@ -88,12 +98,25 @@ class GetReservationIntegrationTest {
         }
     }
 
+    private static GetReservationHandler initHandler(String tablePrefix, DynamoDbClient dynamoDB) {
+        //TODO: use repositories instead of raw DynamoDb queries
+        var reservationRepository = new ReservationRepository(tablePrefix, dynamoDB);
+        var tableRepository = new TableRepository(dynamoDB, tablePrefix);
+        var feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
+        var locationRepository = new LocationRepository(dynamoDB, tablePrefix);
+
+        var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository);
+        return new GetReservationHandler(reservationService, objectMapper);
+    }
+
     @AfterAll
     static void tearDown() {
         try {
-            deleteLocation(TEST_LOCATION_ID);
-            deleteTable(TEST_TABLE_ID);
-        } catch (Exception ignored) {}
+            batchDeleteSetupData();
+        } catch (Exception e) {
+            var msg = String.format("Exception in teardown: %s %s", e.getClass().getName(), e.getMessage());
+            System.out.println(msg);
+        }
         dynamoDB.close();
         System.out.println("tearDown completed");
     }
@@ -107,21 +130,15 @@ class GetReservationIntegrationTest {
             reservationId1 = "inttest-res-" + UUID.randomUUID().toString().substring(0, 8);
             reservationId2 = "inttest-res-" + UUID.randomUUID().toString().substring(0, 8);
 
-            insertReservation(reservationId1, TEST_EMAIL, TEST_LOCATION_ID, TEST_TABLE_ID, TEST_WAITER_ID,
-                    ReservationStatus.RESERVED, "2026-08-01T10:00:00", "2026-08-01T11:30:00", 2);
-            insertReservation(reservationId2, TEST_EMAIL, TEST_LOCATION_ID, TEST_TABLE_ID, TEST_WAITER_ID,
-                    ReservationStatus.FINISHED, "2026-07-15T14:00:00", "2026-07-15T15:30:00", 4);
-
             // Orders for reservationId1
             orderId1 = "inttest-order-" + UUID.randomUUID().toString().substring(0, 8);
             orderId2 = "inttest-order-" + UUID.randomUUID().toString().substring(0, 8);
-            insertOrder(orderId1, reservationId1);
-            insertOrder(orderId2, reservationId1);
 
             // Feedback for reservationId1
             feedbackId1 = "inttest-fb-" + UUID.randomUUID().toString().substring(0, 8);
-            insertFeedback(feedbackId1, reservationId1, TEST_LOCATION_ID,
-                    "Wonderful experience", 5, "Anna", "Smith", false, true, "CUISINE_EXPERIENCE");
+
+            // Batch insert all test data at once
+            batchInsertTestData(reservationId1, reservationId2, orderId1, orderId2, feedbackId1);
 
             System.out.println("Test data inserted: " + reservationId1 + ", " + reservationId2);
         } catch (Exception e) {
@@ -145,7 +162,8 @@ class GetReservationIntegrationTest {
             // Tell Jackson to expect the {"reservations": [...]} wrapper
             Map<String, ReservationDetailResponse[]> responseMap = objectMapper.readValue(
                     body,
-                    new TypeReference<Map<String, ReservationDetailResponse[]>>() {}
+                    new TypeReference<Map<String, ReservationDetailResponse[]>>() {
+                    }
             );
 
             // Extract and return just the array
@@ -163,13 +181,10 @@ class GetReservationIntegrationTest {
     @Order(1)
     @DisplayName("Should return 200 with all reservations for the authenticated user")
     void shouldReturnAllReservationsForUser() throws Exception {
-        
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
-        
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
-        
         assertEquals(200, response.getStatusCode());
         ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
@@ -180,8 +195,7 @@ class GetReservationIntegrationTest {
     @Test
     @Order(2)
     @DisplayName("Should return correct location address for each reservation")
-    void shouldReturnCorrectLocationAddress() throws Exception {
-        
+    void shouldReturnCorrectLocationAddress() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
@@ -198,8 +212,7 @@ class GetReservationIntegrationTest {
     @Test
     @Order(3)
     @DisplayName("Should correctly count pre-orders per reservation")
-    void shouldCorrectlyCountPreOrders() throws Exception {
-        
+    void shouldCorrectlyCountPreOrders() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
@@ -226,14 +239,11 @@ class GetReservationIntegrationTest {
     @Test
     @Order(4)
     @DisplayName("Should correctly map feedbacks for reservation")
-    void shouldCorrectlyMapFeedbacks() throws Exception {
-        
+    void shouldCorrectlyMapFeedbacks() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
-        
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
-        
         assertEquals(200, response.getStatusCode());
         ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
@@ -253,14 +263,11 @@ class GetReservationIntegrationTest {
     @Test
     @Order(5)
     @DisplayName("Should correctly parse and format date and timeSlot")
-    void shouldCorrectlyFormatDateAndTimeSlot() throws Exception {
-        
+    void shouldCorrectlyFormatDateAndTimeSlot() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
-        
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
-        
         assertEquals(200, response.getStatusCode());
         ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
@@ -279,9 +286,9 @@ class GetReservationIntegrationTest {
     @Test
     @Order(6)
     @DisplayName("Should return empty list when user has no reservations")
-    void shouldReturnEmptyListWhenNoReservations() throws Exception {
+    void shouldReturnEmptyListWhenNoReservations() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt("no-reservations@example.com");
-        
+
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
         assertEquals(200, response.getStatusCode());
@@ -294,14 +301,14 @@ class GetReservationIntegrationTest {
     @Test
     @Order(7)
     @DisplayName("Should not return reservations belonging to another user")
-    void shouldNotReturnOtherUsersReservations() throws Exception {
+    void shouldNotReturnOtherUsersReservations() {
         String otherResId = "inttest-res-other-" + UUID.randomUUID().toString().substring(0, 8);
         insertReservation(otherResId, OTHER_EMAIL, TEST_LOCATION_ID, TEST_TABLE_ID, TEST_WAITER_ID,
                 ReservationStatus.RESERVED, "2026-08-10T12:00:00", "2026-08-10T13:30:00", 1);
 
         try {
             APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
-            
+
             APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
             assertEquals(200, response.getStatusCode());
@@ -321,12 +328,11 @@ class GetReservationIntegrationTest {
     @Test
     @Order(8)
     @DisplayName("Should return empty feedbacks list when reservation has no feedbacks")
-    void shouldReturnEmptyFeedbacksListWhenNone() throws Exception {
-        
+    void shouldReturnEmptyFeedbacksListWhenNone() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
-        
+
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
-        
+
         assertEquals(200, response.getStatusCode());
         ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
 
@@ -346,13 +352,10 @@ class GetReservationIntegrationTest {
     @Order(9)
     @DisplayName("Should return 401 when Authorization header is missing")
     void shouldReturn400WhenTokenMissing() {
-
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
 
-        
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
 
-        
         assertEquals(401, response.getStatusCode());
         assertTrue(response.getBody().contains("Expired or invalid token"));
 
@@ -363,12 +366,11 @@ class GetReservationIntegrationTest {
     @Order(10)
     @DisplayName("Should return 401 when token is malformed")
     void shouldReturn400WhenTokenMalformed() {
-        
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setHeaders(Map.of("Authorization", "Bearer not.a.valid.jwt.token.at.all"));
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
-        
+
         assertEquals(401, response.getStatusCode());
         assertTrue(response.getBody().contains("Expired or invalid token"));
 
@@ -380,8 +382,7 @@ class GetReservationIntegrationTest {
     @Test
     @Order(11)
     @DisplayName("Should include correct CORS headers in the response")
-    void shouldIncludeCorsHeaders() throws Exception {
-        
+    void shouldIncludeCorsHeaders() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
@@ -401,8 +402,7 @@ class GetReservationIntegrationTest {
      * Builds a request with a real JWT containing the given email.
      * Adjust token generation to match your JWTUtil implementation.
      */
-/*
-    private APIGatewayProxyRequestEvent buildRequestWithJwt(String email) {
+    private static APIGatewayProxyRequestEvent buildRequestWithJwt(String email) {
         String token = generateTestJwt(email);
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setHeaders(Map.of("Authorization", "Bearer " + token));
@@ -411,8 +411,8 @@ class GetReservationIntegrationTest {
 
     /**
      * Generate a test JWT. Replace with your project's actual JWT signing logic.
-     *//*
-    private String generateTestJwt(String email) {
+     */
+    private static String generateTestJwt(String email) {
         // Base64-encoded payload: {"email":"<email>"}
         String header = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString("{\"alg\":\"HS256\",\"typ\":\"JWT\"}".getBytes());
@@ -423,117 +423,258 @@ class GetReservationIntegrationTest {
 
     // ===== DynamoDB helpers =====
 
-    private static void insertLocation(String locationId, String address) {
-        Map<String, AttributeValue> item = new HashMap<>();
-        item.put("locationId", AttributeValue.builder().s(locationId).build());
-        item.put("address", AttributeValue.builder().s(address).build());
-        dynamoDB.putItem(PutItemRequest.builder()
-                .tableName(tablePrefix + "-Locations")
-                .item(item)
-                .build());
-    }
-
-    private static void deleteLocation(String locationId) {
-        dynamoDB.deleteItem(DeleteItemRequest.builder()
-                .tableName(tablePrefix + "-Locations")
-                .key(Map.of("locationId", AttributeValue.builder().s(locationId).build()))
-                .build());
-    }
-/*
-    private void insertReservation(String reservationId, String customerId, String locationId,
-                                   String tableId, String waiterId, ReservationStatus status, String startTime,
-                                   String endTime, int guestsCount) {
-        Map<String, AttributeValue> item = new HashMap<>();
-        item.put("reservationId", AttributeValue.builder().s(reservationId).build());
-        item.put("customerId", AttributeValue.builder().s(customerId).build());
-        item.put("locationId", AttributeValue.builder().s(locationId).build());
-        item.put("tableId", AttributeValue.builder().s(tableId).build());
-        item.put("waiterId", AttributeValue.builder().s(waiterId).build());
-        item.put("status", AttributeValue.builder().s(status.toString()).build());
-        item.put("startTime", AttributeValue.builder().s(startTime).build());
-        item.put("endTime", AttributeValue.builder().s(endTime).build());
-        item.put("guestsCount", AttributeValue.builder().n(String.valueOf(guestsCount)).build());
+    private static void insertReservation(String reservationId, String customerId, String locationId,
+                                          String tableId, String waiterId, ReservationStatus status, String startTime,
+                                          String endTime, int guestsCount) {
+        var reservation = new Reservation(
+                reservationId,
+                customerId,
+                waiterId,
+                tableId,
+                locationId,
+                guestsCount,
+                startTime,
+                endTime,
+                status,
+                false,
+                UserRole.CUSTOMER,
+                LocalDate.now().toString()
+        );
+        var item = ReservationMapper.toAttributeValue(reservation);
         dynamoDB.putItem(PutItemRequest.builder()
                 .tableName(tablePrefix + "-Reservations")
                 .item(item)
                 .build());
     }
 
-    private void deleteReservation(String reservationId) {
+    private static void deleteReservation(String reservationId) {
         dynamoDB.deleteItem(DeleteItemRequest.builder()
                 .tableName(tablePrefix + "-Reservations")
                 .key(Map.of("reservationId", AttributeValue.builder().s(reservationId).build()))
                 .build());
     }
 
-    private void insertOrder(String orderId, String reservationId) {
-        Map<String, AttributeValue> item = new HashMap<>();
-        item.put("orderId", AttributeValue.builder().s(orderId).build());
-        item.put("reservationId", AttributeValue.builder().s(reservationId).build());
-        dynamoDB.putItem(PutItemRequest.builder()
-                .tableName(tablePrefix + "-Orders")
-                .item(item)
-                .build());
-    }
-
-    private void deleteOrder(String orderId) {
+    private static void deleteOrder(String orderId) {
         dynamoDB.deleteItem(DeleteItemRequest.builder()
                 .tableName(tablePrefix + "-Orders")
                 .key(Map.of("orderId", AttributeValue.builder().s(orderId).build()))
                 .build());
     }
 
-    private void insertFeedback(String feedbackId, String reservationId, String locationId,
-                                String comment, int rating, String firstName, String lastName,
-                                boolean isAnonymous, boolean isModerated, String type) {
-        Map<String, AttributeValue> item = new HashMap<>();
-        item.put("feedbackId", AttributeValue.builder().s(feedbackId).build());
-        item.put("reservationId", AttributeValue.builder().s(reservationId).build());
-        item.put("locationId", AttributeValue.builder().s(locationId).build());
-        item.put("comment", AttributeValue.builder().s(comment).build());
-        item.put("rating", AttributeValue.builder().n(String.valueOf(rating)).build());
-        item.put("firstName", AttributeValue.builder().s(firstName).build());
-        item.put("lastName", AttributeValue.builder().s(lastName).build());
-        item.put("isAnonymous", AttributeValue.builder().bool(isAnonymous).build());
-        item.put("isModerated", AttributeValue.builder().bool(isModerated).build());
-        item.put("type", AttributeValue.builder().s(type).build());
-        item.put("createdAt", AttributeValue.builder().s(System.currentTimeMillis() + "").build());
-        dynamoDB.putItem(PutItemRequest.builder()
-                .tableName(tablePrefix + "-Feedback")
-                .item(item)
-                .build());
-    }
-
-    private void deleteFeedback(String feedbackId) {
+    private static void deleteFeedback(String feedbackId) {
         dynamoDB.deleteItem(DeleteItemRequest.builder()
                 .tableName(tablePrefix + "-Feedback")
                 .key(Map.of("feedbackId", AttributeValue.builder().s(feedbackId).build()))
                 .build());
     }
 
-    private static void insertTable(String tableId, int tableNumber) {
-        Map<String, AttributeValue> item = new HashMap<>();
-        item.put("tableId", AttributeValue.builder().s(tableId).build());
-        item.put("tableNumber", AttributeValue.builder().n(String.valueOf(tableNumber)).build());
-        dynamoDB.putItem(PutItemRequest.builder()
-                .tableName(tablePrefix + "-Tables")
-                .item(item)
-                .build());
-    }
-
-    private static void deleteTable(String tableId) {
-        dynamoDB.deleteItem(DeleteItemRequest.builder()
-                .tableName(tablePrefix + "-Tables")
-                .key(Map.of("tableId", AttributeValue.builder().s(tableId).build()))
-                .build());
-    }
-
     private void deleteAllTestData() {
-        if (reservationId1 != null) deleteReservation(reservationId1);
-        if (reservationId2 != null) deleteReservation(reservationId2);
-        if (orderId1 != null) deleteOrder(orderId1);
-        if (orderId2 != null) deleteOrder(orderId2);
-        if (feedbackId1 != null) deleteFeedback(feedbackId1);
+        try {
+            batchDeleteTestData();
+        } catch (Exception e) {
+            System.out.println("Warning: batch delete failed: " + e.getMessage());
+            // Fallback to individual deletes
+            if (reservationId1 != null) deleteReservation(reservationId1);
+            if (reservationId2 != null) deleteReservation(reservationId2);
+            if (orderId1 != null) deleteOrder(orderId1);
+            if (orderId2 != null) deleteOrder(orderId2);
+            if (feedbackId1 != null) deleteFeedback(feedbackId1);
+        }
+    }
+
+    /**
+     * Batch insert setup data (location and table) in a single request.
+     */
+    private static void batchInsertSetupData() {
+        Map<String, AttributeValue> locationItem = new HashMap<>();
+        locationItem.put("locationId", AttributeValue.builder().s(TEST_LOCATION_ID).build());
+        locationItem.put("address", AttributeValue.builder().s("100 Integration Test Blvd").build());
+
+        Map<String, AttributeValue> tableItem = new HashMap<>();
+        tableItem.put("tableId", AttributeValue.builder().s(TEST_TABLE_ID).build());
+        tableItem.put("tableNumber", AttributeValue.builder().n("1").build());
+
+        Map<String, List<WriteRequest>> requestItems = new HashMap<>();
+        requestItems.put(tablePrefix + "-Locations", List.of(
+                WriteRequest.builder()
+                        .putRequest(PutRequest.builder().item(locationItem).build())
+                        .build()
+        ));
+        requestItems.put(tablePrefix + "-Tables", List.of(
+                WriteRequest.builder()
+                        .putRequest(PutRequest.builder().item(tableItem).build())
+                        .build()
+        ));
+
+        dynamoDB.batchWriteItem(BatchWriteItemRequest.builder()
+                .requestItems(requestItems)
+                .build());
+    }
+
+    /**
+     * Batch delete setup data (location and table) in a single request.
+     */
+    private static void batchDeleteSetupData() {
+        Map<String, List<WriteRequest>> requestItems = new HashMap<>();
+        requestItems.put(tablePrefix + "-Locations", List.of(
+                WriteRequest.builder()
+                        .deleteRequest(DeleteRequest.builder()
+                                .key(Map.of("locationId", AttributeValue.builder().s(TEST_LOCATION_ID).build()))
+                                .build())
+                        .build()
+        ));
+        requestItems.put(tablePrefix + "-Tables", List.of(
+                WriteRequest.builder()
+                        .deleteRequest(DeleteRequest.builder()
+                                .key(Map.of("tableId", AttributeValue.builder().s(TEST_TABLE_ID).build()))
+                                .build())
+                        .build()
+        ));
+
+        dynamoDB.batchWriteItem(BatchWriteItemRequest.builder()
+                .requestItems(requestItems)
+                .build());
+    }
+
+    /**
+     * Batch insert all test data (reservations, orders, feedback) in a single request.
+     */
+    private void batchInsertTestData(String resId1, String resId2, String ordId1, String ordId2, String fbId1) {
+        // Prepare reservation items
+        var res1 = new Reservation(
+                resId1, TEST_EMAIL, TEST_WAITER_ID, TEST_TABLE_ID, TEST_LOCATION_ID, 2,
+                "2026-08-01T10:00:00", "2026-08-01T11:30:00",
+                ReservationStatus.RESERVED, false, UserRole.CUSTOMER, LocalDate.now().toString()
+        );
+        var res2 = new Reservation(
+                resId2, TEST_EMAIL, TEST_WAITER_ID, TEST_TABLE_ID, TEST_LOCATION_ID, 4,
+                "2026-07-15T14:00:00", "2026-07-15T15:30:00",
+                ReservationStatus.FINISHED, false, UserRole.CUSTOMER, LocalDate.now().toString()
+        );
+
+        // Prepare order items
+        Map<String, AttributeValue> order1Item = new HashMap<>();
+        order1Item.put("orderId", AttributeValue.builder().s(ordId1).build());
+        order1Item.put("reservationId", AttributeValue.builder().s(resId1).build());
+
+        Map<String, AttributeValue> order2Item = new HashMap<>();
+        order2Item.put("orderId", AttributeValue.builder().s(ordId2).build());
+        order2Item.put("reservationId", AttributeValue.builder().s(resId1).build());
+
+        // Prepare feedback item
+        Map<String, AttributeValue> feedbackItem = new HashMap<>();
+        feedbackItem.put("feedbackId", AttributeValue.builder().s(fbId1).build());
+        feedbackItem.put("reservationId", AttributeValue.builder().s(resId1).build());
+        feedbackItem.put("locationId", AttributeValue.builder().s(TEST_LOCATION_ID).build());
+        feedbackItem.put("comment", AttributeValue.builder().s("Wonderful experience").build());
+        feedbackItem.put("rating", AttributeValue.builder().n("5").build());
+        feedbackItem.put("firstName", AttributeValue.builder().s("Anna").build());
+        feedbackItem.put("lastName", AttributeValue.builder().s("Smith").build());
+        feedbackItem.put("isAnonymous", AttributeValue.builder().bool(false).build());
+        feedbackItem.put("isModerated", AttributeValue.builder().bool(true).build());
+        feedbackItem.put("type", AttributeValue.builder().s("CUISINE_EXPERIENCE").build());
+        feedbackItem.put("createdAt", AttributeValue.builder().s(System.currentTimeMillis() + "").build());
+
+        // Build batch request with items grouped by table
+        Map<String, List<WriteRequest>> requestItems = new HashMap<>();
+
+        // Reservations table
+        requestItems.put(tablePrefix + "-Reservations", List.of(
+                WriteRequest.builder()
+                        .putRequest(PutRequest.builder()
+                                .item(ReservationMapper.toAttributeValue(res1))
+                                .build())
+                        .build(),
+                WriteRequest.builder()
+                        .putRequest(PutRequest.builder()
+                                .item(ReservationMapper.toAttributeValue(res2))
+                                .build())
+                        .build()
+        ));
+
+        // Orders table
+        requestItems.put(tablePrefix + "-Orders", List.of(
+                WriteRequest.builder()
+                        .putRequest(PutRequest.builder().item(order1Item).build())
+                        .build(),
+                WriteRequest.builder()
+                        .putRequest(PutRequest.builder().item(order2Item).build())
+                        .build()
+        ));
+
+        // Feedback table
+        requestItems.put(tablePrefix + "-Feedback", List.of(
+                WriteRequest.builder()
+                        .putRequest(PutRequest.builder().item(feedbackItem).build())
+                        .build()
+        ));
+
+        dynamoDB.batchWriteItem(BatchWriteItemRequest.builder()
+                .requestItems(requestItems)
+                .build());
+    }
+
+    /**
+     * Batch delete all test data (reservations, orders, feedback) in a single request.
+     */
+    private void batchDeleteTestData() {
+        Map<String, List<WriteRequest>> requestItems = new HashMap<>();
+
+        List<WriteRequest> reservationDeletes = new ArrayList<>();
+        if (reservationId1 != null) {
+            reservationDeletes.add(WriteRequest.builder()
+                    .deleteRequest(DeleteRequest.builder()
+                            .key(Map.of("reservationId", AttributeValue.builder().s(reservationId1).build()))
+                            .build())
+                    .build());
+        }
+        if (reservationId2 != null) {
+            reservationDeletes.add(WriteRequest.builder()
+                    .deleteRequest(DeleteRequest.builder()
+                            .key(Map.of("reservationId", AttributeValue.builder().s(reservationId2).build()))
+                            .build())
+                    .build());
+        }
+        if (!reservationDeletes.isEmpty()) {
+            requestItems.put(tablePrefix + "-Reservations", reservationDeletes);
+        }
+
+        List<WriteRequest> orderDeletes = new ArrayList<>();
+        if (orderId1 != null) {
+            orderDeletes.add(WriteRequest.builder()
+                    .deleteRequest(DeleteRequest.builder()
+                            .key(Map.of("orderId", AttributeValue.builder().s(orderId1).build()))
+                            .build())
+                    .build());
+        }
+        if (orderId2 != null) {
+            orderDeletes.add(WriteRequest.builder()
+                    .deleteRequest(DeleteRequest.builder()
+                            .key(Map.of("orderId", AttributeValue.builder().s(orderId2).build()))
+                            .build())
+                    .build());
+        }
+        if (!orderDeletes.isEmpty()) {
+            requestItems.put(tablePrefix + "-Orders", orderDeletes);
+        }
+
+        List<WriteRequest> feedbackDeletes = new ArrayList<>();
+        if (feedbackId1 != null) {
+            feedbackDeletes.add(WriteRequest.builder()
+                    .deleteRequest(DeleteRequest.builder()
+                            .key(Map.of("feedbackId", AttributeValue.builder().s(feedbackId1).build()))
+                            .build())
+                    .build());
+        }
+        if (!feedbackDeletes.isEmpty()) {
+            requestItems.put(tablePrefix + "-Feedback", feedbackDeletes);
+        }
+
+        if (!requestItems.isEmpty()) {
+            dynamoDB.batchWriteItem(BatchWriteItemRequest.builder()
+                    .requestItems(requestItems)
+                    .build());
+        }
     }
 }
-*/
+

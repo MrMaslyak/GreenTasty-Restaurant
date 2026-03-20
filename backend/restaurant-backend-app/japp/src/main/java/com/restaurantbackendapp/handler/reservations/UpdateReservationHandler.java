@@ -4,33 +4,16 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
-import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
-import com.restaurantbackendapp.mapper.ReservationMapper;
-import com.restaurantbackendapp.model.Reservation;
-import com.restaurantbackendapp.model.enums.ReservationStatus;
-import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.model.response.UpdateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.ReservationService;
-import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
-import com.restaurantbackendapp.util.RestaurantConstants;
-import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
 import java.nio.file.AccessDeniedException;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
@@ -39,7 +22,6 @@ public class UpdateReservationHandler implements RouteHandler {
 
     private final ObjectMapper objectMapper;
     private final ReservationService reservationService;
-
 
     @Inject
     public UpdateReservationHandler(
@@ -68,7 +50,12 @@ public class UpdateReservationHandler implements RouteHandler {
             String callerId = extractCallerId(request);
             if (callerId == null || callerId.isEmpty()) {
                 return createSimpleResponse(401,
-                        Map.of("message", "Unauthorized"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+                        Map.of("message", "Unauthorized"), objectMapper, HttpHeaders.DEFAULT_CORS);
+            }
+
+            if (pathParams == null || pathParams.get("id") == null || pathParams.get("id").isBlank()) {
+                return createSimpleResponse(400,
+                        Map.of("message", "Reservation ID is required"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
             UpdateFields fields = objectMapper.readValue(request.getBody(), UpdateFields.class);
@@ -76,10 +63,10 @@ public class UpdateReservationHandler implements RouteHandler {
                     pathParams.get("id"), callerId, fields
             );
 
-            return createSimpleResponse(200, response, objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(200, response, objectMapper, HttpHeaders.DEFAULT_CORS);
 
         } catch (IllegalArgumentException e) {
-            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (UnrecognizedPropertyException e) {
             String unknownField = e.getPropertyName();
             String userMessage = String.format(
@@ -88,7 +75,7 @@ public class UpdateReservationHandler implements RouteHandler {
                     String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
             );
             context.getLogger().log("ERROR: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (JsonProcessingException e) {
             context.getLogger().log("Sign-out error: " + e.getMessage());
             throw new RuntimeException(e);
@@ -114,6 +101,6 @@ public class UpdateReservationHandler implements RouteHandler {
     }
 
     // ── inner record ───────────────────────────────────────────────────────────
-    public record UpdateFields(String date, String guestsNumber, String timeFrom, String timeTo ) {
+    public record UpdateFields(String date, String guestsNumber, String timeFrom, String timeTo) {
     }
 }

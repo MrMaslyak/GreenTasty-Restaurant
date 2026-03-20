@@ -47,13 +47,17 @@ public class CancelReservationHandler implements RouteHandler {
         try {
             String token = JWTUtil.extractToken(request);
             String callerEmail = JWTUtil.extractEmail(token, objectMapper);
+
+            if (pathParams == null || pathParams.get("id") == null || pathParams.get("id").isBlank()) {
+                return createSimpleResponse(400,
+                        Map.of("message", "Reservation ID is required"), objectMapper, HttpHeaders.DEFAULT_CORS);
+            }
             String reservationId = pathParams.get("id");
 
             Reservation updated = reservationService.cancelReservation(reservationId, callerEmail);
 
             return createSimpleResponse(200, updated, objectMapper, HttpHeaders.DEFAULT_CORS);
-        }
-        catch (ItemNotFoundException e) {
+        } catch (ItemNotFoundException e) {
             return createSimpleResponse(404, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (AccessDeniedException e) {
             return createSimpleResponse(403, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
