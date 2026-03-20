@@ -26,7 +26,6 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 public class ReservationService {
@@ -285,6 +284,11 @@ public class ReservationService {
         } catch (NumberFormatException e) {
             throw new IllegalArgumentException("Guests count must be a valid positive number.");
         }
+        try {
+            Integer.parseInt(tableNumber);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("tableNumber must be a valid number");
+        }
 
         // 2. Validate dates
         if (!DateUtils.isValidDateTimeFormat(date, timeFrom, timeTo)) {
@@ -294,7 +298,7 @@ public class ReservationService {
             throw new IllegalArgumentException("Reservation time cannot be in the past");
         }
         if (!DateUtils.isTimeRangeValid(timeFrom, timeTo)) {
-            throw new IllegalArgumentException("timeTo must be after timeFrom");
+            throw new IllegalArgumentException("Invalid time slot");
         }
 
         // 3. Find Table and Check Capacity
