@@ -714,7 +714,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReservationRequest"
+                "$ref": "#/components/schemas/ReservationClientRequest"
               },
               "example": {
                 "locationId": "loc-001",
@@ -770,6 +770,133 @@
                 },
                 "example": {
                   "message": "Unauthorized"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Table not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Table not found for locationId: loc-001 and tableNumber: 1"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Table conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "This table is already booked for the selected time"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ]
+      }
+    },
+    "/bookings/waiter": {
+      "post": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Create a table reservation by Waiter",
+        "description": "Allows a staff member (WAITER) to book a table for either a registered customer or an anonymous walk-in guest. Extracts the waiter ID from the Authorization token, validates the staff role, and checks for booking conflicts.",
+        "operationId": "bookTableByWaiter",
+        "requestBody": {
+          "description": "Reservation request parameters for a waiter-initiated booking",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReservationWaiterRequest"
+              },
+              "example": {
+                "clientType": "CUSTOMER",
+                "customerId": "client@example.com",
+                "locationId": "loc-001",
+                "tableNumber": "1",
+                "date": "2026-03-11",
+                "guestsNumber": "4",
+                "timeFrom": "12:15",
+                "timeTo": "14:00"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Table booked successfully by waiter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateReservationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request (Missing fields, invalid date, or missing client type)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "examples": {
+                  "Missing Client Type": {
+                    "value": {
+                      "message": "customerType is required for waiter reservations."
+                    }
+                  },
+                  "Invalid Date Format": {
+                    "value": {
+                      "message": "Invalid date or time format. Expected YYYY-MM-DD and HH:mm"
+                    }
+                  },
+                  "Missing Fields": {
+                    "value": {
+                      "message": "Missing required fields in reservation request"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Unauthorized"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (User is not a WAITER)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Forbidden: Only staff can access this endpoint."
                 }
               }
             }
@@ -1349,7 +1476,7 @@
           }
         }
       },
-      "ReservationRequest": {
+      "ReservationClientRequest": {
         "type": "object",
         "properties": {
           "locationId": {
@@ -1409,6 +1536,50 @@
             "type": "string"
           }
         }
+      },
+      "ReservationWaiterRequest": {
+        "type": "object",
+        "properties": {
+          "clientType": {
+            "type": "string",
+            "enum": [
+              "CUSTOMER",
+              "ANONYMOUS"
+            ],
+            "description": "Specify if the guest is a registered CUSTOMER or an ANONYMOUS walk-in."
+          },
+          "customerId": {
+            "type": "string",
+            "description": "Required if clientType is CUSTOMER. The email ID of the user."
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "tableNumber": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "guestsNumber": {
+            "type": "string"
+          },
+          "timeFrom": {
+            "type": "string"
+          },
+          "timeTo": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "clientType",
+          "locationId",
+          "tableNumber",
+          "date",
+          "timeFrom",
+          "timeTo",
+          "guestsNumber"
+        ]
       },
       "ReservationPatchRequest": {
         "type": "object",

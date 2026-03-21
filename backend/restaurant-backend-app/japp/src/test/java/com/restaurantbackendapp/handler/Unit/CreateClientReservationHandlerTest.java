@@ -4,13 +4,14 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
-import com.restaurantbackendapp.handler.reservations.CreateReservationHandler;
+import com.restaurantbackendapp.handler.reservations.CreateClientReservationHandler;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
-import com.restaurantbackendapp.model.request.ReservationRequest;
+import com.restaurantbackendapp.model.request.ReservationClientRequest;
 import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.service.ReservationService;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,7 +32,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-class CreateReservationHandlerTest {
+class CreateClientReservationHandlerTest {
 
     private static final String CUSTOMER_EMAIL = "customer@example.com";
     private static final String LOCATION_ID = "loc-1";
@@ -47,19 +48,20 @@ class CreateReservationHandlerTest {
     @Mock
     private ReservationService reservationService;
 
-    private CreateReservationHandler handler;
+    private CreateClientReservationHandler handler;
     private ObjectMapper objectMapper;
 
     @BeforeEach
     void setUp() {
         lenient().when(context.getLogger()).thenReturn(lambdaLogger);
-        objectMapper = new ObjectMapper();
-        handler = new CreateReservationHandler(objectMapper, reservationService);
+        objectMapper = new ObjectMapper()
+                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true);
+        handler = new CreateClientReservationHandler(objectMapper, reservationService);
     }
 
     @Test
     void shouldReturn401WhenAuthorizationHeaderIsMissing() throws Exception {
-        ReservationRequest req = validRequest(futureDate(7));
+        ReservationClientRequest req = validRequest(futureDate(7));
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent()
                 .withBody(objectMapper.writeValueAsString(req));
 
@@ -72,7 +74,7 @@ class CreateReservationHandlerTest {
 
     @Test
     void shouldReturn401WhenJwtPayloadCannotBeParsed() throws Exception {
-        ReservationRequest req = validRequest(futureDate(7));
+        ReservationClientRequest req = validRequest(futureDate(7));
         APIGatewayProxyRequestEvent request = buildRequest("invalid.token.here", req);
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
@@ -116,7 +118,7 @@ class CreateReservationHandlerTest {
     @Test
     void shouldReturn200AndDelegateToService() throws Exception {
         String date = futureDate(7);
-        ReservationRequest req = validRequest(date);
+        ReservationClientRequest req = validRequest(date);
         APIGatewayProxyRequestEvent request = buildRequest(buildJwtToken(), req);
 
         CreateReservationResponse serviceResponse = new CreateReservationResponse(
@@ -130,7 +132,7 @@ class CreateReservationHandlerTest {
                 ReservationStatus.RESERVED
         );
 
-        when(reservationService.createReservation(eq(CUSTOMER_EMAIL), argThat(matchesRequest(req))))
+        when(reservationService.createReservationByCustomer(eq(CUSTOMER_EMAIL), argThat(matchesRequest(req))))
                 .thenReturn(serviceResponse);
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
@@ -140,15 +142,15 @@ class CreateReservationHandlerTest {
         assertEquals("res-123", body.get("reservationId").asText());
         assertEquals(CUSTOMER_EMAIL, body.get("customerId").asText());
         assertEquals("RESERVED", body.get("status").asText());
-        verify(reservationService).createReservation(eq(CUSTOMER_EMAIL), argThat(matchesRequest(req)));
+        verify(reservationService).createReservationByCustomer(eq(CUSTOMER_EMAIL), argThat(matchesRequest(req)));
     }
 
     @Test
     void shouldMapItemNotFoundExceptionTo404() throws Exception {
-        ReservationRequest req = validRequest(futureDate(5));
+        ReservationClientRequest req = validRequest(futureDate(5));
         APIGatewayProxyRequestEvent request = buildRequest(buildJwtToken(), req);
 
-        when(reservationService.createReservation(eq(CUSTOMER_EMAIL), argThat(matchesRequest(req))))
+        when(reservationService.createReservationByCustomer(eq(CUSTOMER_EMAIL), argThat(matchesRequest(req))))
                 .thenThrow(new ItemNotFoundException("Table not found"));
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
@@ -159,10 +161,10 @@ class CreateReservationHandlerTest {
 
     @Test
     void shouldMapInvalidTokenExceptionTo401() throws Exception {
-        ReservationRequest req = validRequest(futureDate(3));
+        ReservationClientRequest req = validRequest(futureDate(3));
         APIGatewayProxyRequestEvent request = buildRequest(buildJwtToken(), req);
 
-        when(reservationService.createReservation(eq(CUSTOMER_EMAIL), argThat(matchesRequest(req))))
+        when(reservationService.createReservationByCustomer(eq(CUSTOMER_EMAIL), argThat(matchesRequest(req))))
                 .thenThrow(new InvalidTokenException("Unauthorized"));
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
@@ -173,10 +175,10 @@ class CreateReservationHandlerTest {
 
     @Test
     void shouldMapIllegalArgumentExceptionTo400() throws Exception {
-        ReservationRequest req = validRequest(futureDate(2));
+        ReservationClientRequest req = validRequest(futureDate(2));
         APIGatewayProxyRequestEvent request = buildRequest(buildJwtToken(), req);
 
-        when(reservationService.createReservation(eq(CUSTOMER_EMAIL), argThat(matchesRequest(req))))
+        when(reservationService.createReservationByCustomer(eq(CUSTOMER_EMAIL), argThat(matchesRequest(req))))
                 .thenThrow(new IllegalArgumentException("Missing required fields in reservation request"));
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
@@ -187,10 +189,10 @@ class CreateReservationHandlerTest {
 
     @Test
     void shouldMapIllegalStateExceptionTo409() throws Exception {
-        ReservationRequest req = validRequest(futureDate(1));
+        ReservationClientRequest req = validRequest(futureDate(1));
         APIGatewayProxyRequestEvent request = buildRequest(buildJwtToken(), req);
 
-        when(reservationService.createReservation(eq(CUSTOMER_EMAIL), argThat(matchesRequest(req))))
+        when(reservationService.createReservationByCustomer(eq(CUSTOMER_EMAIL), argThat(matchesRequest(req))))
                 .thenThrow(new IllegalStateException("This table is already booked for the selected time"));
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
@@ -209,27 +211,30 @@ class CreateReservationHandlerTest {
         assertEquals("/bookings/client", handler.path());
     }
 
+    // ── helpers ────────────────────────────────────────────────────────────────
+
     private static String buildJwtToken() {
         String payload = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(("{\"email\":\"" + CUSTOMER_EMAIL + "\"}").getBytes());
+                .encodeToString(("{\"email\":\"" + CUSTOMER_EMAIL
+                        + "\",\"cognito:groups\":[\"CUSTOMER\"]}").getBytes());
         return "header." + payload + ".signature";
     }
 
-    private APIGatewayProxyRequestEvent buildRequest(String token, ReservationRequest req) throws Exception {
+    private APIGatewayProxyRequestEvent buildRequest(String token, ReservationClientRequest req) throws Exception {
         return new APIGatewayProxyRequestEvent()
                 .withHeaders(Map.of("Authorization", "Bearer " + token))
                 .withBody(objectMapper.writeValueAsString(req));
     }
 
-    private static ReservationRequest validRequest(String date) {
-        return new ReservationRequest(LOCATION_ID, TABLE_NUMBER, date, GUESTS_NUMBER, "12:00", "13:30");
+    private static ReservationClientRequest validRequest(String date) {
+        return new ReservationClientRequest(LOCATION_ID, TABLE_NUMBER, date, GUESTS_NUMBER, "12:00", "13:30");
     }
 
     private static String futureDate(int daysAhead) {
         return LocalDate.now().plusDays(daysAhead).format(DateTimeFormatter.ISO_LOCAL_DATE);
     }
 
-    private static ArgumentMatcher<ReservationRequest> matchesRequest(ReservationRequest expected) {
+    private static ArgumentMatcher<ReservationClientRequest> matchesRequest(ReservationClientRequest expected) {
         return actual -> actual != null
                 && expected.locationId.equals(actual.locationId)
                 && expected.tableNumber.equals(actual.tableNumber)

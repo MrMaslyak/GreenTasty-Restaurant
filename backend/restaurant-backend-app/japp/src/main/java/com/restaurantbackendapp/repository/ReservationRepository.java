@@ -225,7 +225,7 @@ public class ReservationRepository {
      * rather than creating a new, incomplete record (preventing an accidental upsert).
      *
      * @param reservationId The unique identifier of the reservation to update.
-     * @param date          The {@link UpdateReservationHandler.UpdateFields} object containing the new date,
+     * @param date          The object containing the new date,
      *                      start time, end time, and guest count.
      * @throws ConditionalCheckFailedException if a reservation
      *                                         with the specified ID does not exist in the table.
@@ -242,6 +242,24 @@ public class ReservationRepository {
                         ":st", DynamoDbMapper.str(date + "T" + timeFrom + ":00Z"),
                         ":et", DynamoDbMapper.str(date + "T" + timeTo + ":00Z"),
                         ":gc", DynamoDbMapper.num(guests)
+                ))
+                .build());
+    }
+
+    public void update(String reservationId, String date, String timeFrom, String timeTo, String guests,
+                       String tableId, String locationId) {
+        dynamoDB.updateItem(UpdateItemRequest.builder()
+                .tableName(tableFullName)
+                .key(Map.of("reservationId", AttributeValue.builder().s(reservationId).build()))
+                .updateExpression("SET startTime = :st, endTime = :et, guestsCount = :gc, tableId = :tid, " +
+                        "locationId = :lid")
+                .conditionExpression("attribute_exists(reservationId)")
+                .expressionAttributeValues(Map.of(
+                        ":st", DynamoDbMapper.str(date + "T" + timeFrom + ":00Z"),
+                        ":et", DynamoDbMapper.str(date + "T" + timeTo + ":00Z"),
+                        ":gc", DynamoDbMapper.num(guests),
+                        ":tid", DynamoDbMapper.str(tableId),
+                        ":lid", DynamoDbMapper.str(locationId)
                 ))
                 .build());
     }

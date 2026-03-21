@@ -32,4 +32,9 @@ public class RepositoriesModule {
     DishRepository provideDishRepository(@TablePrefix String tablePrefix, DynamoDbClient dynamoDb) {
         return new DishRepository(dynamoDb, tablePrefix);
     }
+
+    @Provides
+    StaffRepository provideStaffRepository(@TablePrefix String tablePrefix, DynamoDbClient dynamoDb) {
+        return new StaffRepository(dynamoDb, tablePrefix);
+    }
 }

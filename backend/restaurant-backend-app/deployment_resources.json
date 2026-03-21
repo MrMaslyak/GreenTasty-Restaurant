@@ -553,13 +553,29 @@
           "default_error_pattern": true,
           "enable_proxy": true
         }
+      },
+      "/bookings/waiter": {
+        "enable_cors": true,
+        "POST": {
+          "authorization_type": "tm5-user-pool-authorizer",
+          "authorization_scopes": [],
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
       }
     },
     "tags": {
       "team": "5"
     }
   },
-  "team-5-swagger-bucket": {
+  "team-5-swagger-bucket-dev": {
     "resource_type": "s3_bucket",
     "location": "eu-north-1",
     "public_access_block": {

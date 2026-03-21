@@ -3,7 +3,7 @@ import HelperText from './HelperText';
 import oneEye from './openEye.svg';
 import closedEye from './closedEye.svg';
 
-const InputTemplate = forwardRef(({ label, placeholder, error, strength, isValid, helperText, isPrimaryPassword, type, ...rest }, ref) => {
+const InputTemplate = forwardRef(({ isWaiterForm = false, label, placeholder, error, strength, isValid, helperText, isPrimaryPassword, type, ...rest }, ref) => {
   const [showPassword, setShowPassword] = useState(false);
   const inputType = type === 'password' && showPassword ? 'text' : type;
 
@@ -50,7 +50,7 @@ const InputTemplate = forwardRef(({ label, placeholder, error, strength, isValid
       </div>
 
       {/* Helper Text / Validation List */}
-      <div className="text-caption min-h-[33px]">
+      <div className={`text-caption ${!isWaiterForm ? 'min-h-[33px]' : ''}`}>
         <HelperText error={error} isValid={isValid} helperText={helperText} />
       </div>
 

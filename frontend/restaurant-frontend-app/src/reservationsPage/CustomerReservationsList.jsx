@@ -22,7 +22,7 @@ const STATUS_STYLES = {
 
 const formatStatus = (raw) => STATUS_MAP[raw] || raw;
 
-const ReservationsList = ({ data, onCancel, onEdit }) => {
+const CustomerReservationsList = ({ data, onCancel, onEdit }) => {
   const [feedbackModal, setFeedbackModal] = useState(null);
 
   return (
@@ -105,4 +105,4 @@ const ReservationsList = ({ data, onCancel, onEdit }) => {
   );
 };
 
-export default ReservationsList;
+export default CustomerReservationsList;

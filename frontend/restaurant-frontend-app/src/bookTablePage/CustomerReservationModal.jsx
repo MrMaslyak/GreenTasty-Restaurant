@@ -6,7 +6,7 @@ import TimeSelectInput from "./inputs/TimeSelectInput";
 import {formatDateDisplay} from "./formatTime";
 import useReservationSubmit from "./useReservationSubmit";
 
-const ReservationModal = ({isOpen, onClose, onSuccessCallback, data}) => {
+const CustomerReservationModal = ({isOpen, onClose, onSuccessCallback, data}) => {
   const [guestsCount, setGuestsCount] = useState(1);
   const [selectedSlot, setSelectedSlot] = useState("");
   const [isTimeFromOpen, setIsTimeFromOpen] = useState(false);
@@ -40,7 +40,6 @@ const ReservationModal = ({isOpen, onClose, onSuccessCallback, data}) => {
       setSelectedSlot(fullSlot);
     }
   };
-
 
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
@@ -123,4 +122,4 @@ const ReservationModal = ({isOpen, onClose, onSuccessCallback, data}) => {
   );
 };
 
-export default ReservationModal;
+export default CustomerReservationModal;

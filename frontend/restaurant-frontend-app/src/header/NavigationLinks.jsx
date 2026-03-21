@@ -13,8 +13,8 @@ const NAVIGATION_CONFIG = {
     { id: 'reservations', label: 'Reservations', path: '/reservations' },
   ],
   WAITER: [
-    { id: 'reservations', label: 'Reservations', path: '/waiter/reservations' },
-    { id: 'menu', label: 'Menu', path: '/waiter/menu' },
+    { id: 'reservations', label: 'Reservations', path: '/reservations' },
+    { id: 'menu', label: 'Menu', path: '/menu' },
   ],
   ADMIN: [
     { id: 'reports', label: 'Reports', path: '/admin/reports' },

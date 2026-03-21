@@ -9,7 +9,8 @@ import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
-import com.restaurantbackendapp.model.request.ReservationRequest;
+import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.model.request.ReservationClientRequest;
 import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.ReservationService;
@@ -20,14 +21,14 @@ import java.util.Map;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
 
-public class CreateReservationHandler implements RouteHandler {
+public class CreateClientReservationHandler implements RouteHandler {
 
     private final ObjectMapper objectMapper;
     private final ReservationService reservationService;
 
 
     @Inject
-    public CreateReservationHandler(
+    public CreateClientReservationHandler(
             ObjectMapper objectMapper,
             ReservationService reservationService) {
         this.objectMapper = objectMapper;
@@ -51,13 +52,17 @@ public class CreateReservationHandler implements RouteHandler {
             Map<String, String> pathParams) {
         try {
             String customerId = extractCustomerId(request);
+            String role = JWTUtil.extractRole(JWTUtil.extractToken(request), objectMapper);
             if (customerId == null || customerId.isEmpty()) {
                 return createSimpleResponse(401,
                         Map.of("message", "Unauthorized"), objectMapper,  HttpHeaders.DEFAULT_CORS);
             }
+            if (!UserRole.CUSTOMER.toString().equalsIgnoreCase(role)) {
+                return createSimpleResponse(403, Map.of("message", "Forbidden: Only customer can access this endpoint."), objectMapper, HttpHeaders.DEFAULT_CORS);
+            }
 
-            ReservationRequest req = objectMapper.readValue(request.getBody(), ReservationRequest.class);
-            CreateReservationResponse response = reservationService.createReservation(customerId, req);
+            ReservationClientRequest req = objectMapper.readValue(request.getBody(), ReservationClientRequest.class);
+            CreateReservationResponse response = reservationService.createReservationByCustomer(customerId, req);
 
             return createSimpleResponse(200, response, objectMapper,  HttpHeaders.DEFAULT_CORS);
 
