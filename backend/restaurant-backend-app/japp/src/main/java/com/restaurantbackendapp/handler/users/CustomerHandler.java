@@ -38,7 +38,7 @@ public class CustomerHandler implements RouteHandler {
 
     @Override
     public String path() {
-        return "/customers";
+        return "/customers/options";
     }
 
     @Override

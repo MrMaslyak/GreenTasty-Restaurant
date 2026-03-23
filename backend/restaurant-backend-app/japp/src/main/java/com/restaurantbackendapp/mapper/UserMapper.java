@@ -24,7 +24,7 @@ public class UserMapper {
         String createdAt = DynamoDbAttributeHelper.getStringOrEmpty(item, "createdAt");
         String updatedAt = DynamoDbAttributeHelper.getStringOrEmpty(item, "updatedAt");
 
-        return new User(userId, email, firstName, lastName, role, photoUrl, createdAt, updatedAt);
+        return new User(userId, email, role, firstName, lastName, avatarUrl, createdAt, updatedAt);
     }
 
     public static CustomerSearchResponse toCustomerSearchResponse(User user) {
@@ -32,14 +32,13 @@ public class UserMapper {
             return null;
         }
 
-        String firstName = user.firstName != null ? user.firstName : "";
-        String lastName = user.lastName != null ? user.lastName : "";
+        String firstName = user.firstName() != null ? user.firstName() : "";
+        String lastName = user.lastName() != null ? user.lastName() : "";
 
         return new CustomerSearchResponse(
-                user.email,
+                user.email(),
                 firstName,
                 lastName
         );
-        return new User(userId, email, role, firstName, lastName, avatarUrl, createdAt, updatedAt);
     }
 }
