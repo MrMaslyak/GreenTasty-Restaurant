@@ -1,5 +1,6 @@
 package com.restaurantbackendapp.model.response;
 
+import com.restaurantbackendapp.model.enums.ClientType;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 
 import java.util.List;
@@ -16,6 +17,8 @@ public record ReservationDetailResponse(
         Integer tableCapacity,
         Integer preOrder,
         String waiterId,
+        ClientType clientType,
+        String clientName,
         List<FeedbackInformation> feedbacks
 ) {
     public String getReservationId() {

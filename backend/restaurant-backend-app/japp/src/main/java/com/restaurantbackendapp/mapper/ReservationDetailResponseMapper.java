@@ -1,5 +1,6 @@
 package com.restaurantbackendapp.mapper;
 
+import com.restaurantbackendapp.model.enums.ClientType;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -17,6 +18,8 @@ public class ReservationDetailResponseMapper {
             Integer tableNumber,
             Integer tableCapacity,
             Integer preOrder,
+            String clientName,
+            ClientType clientType,
             List<FeedbackInformation> feedbacks
     ) {
         var reservation = ReservationMapper.fromAttributeValue(reservationItem);
@@ -38,6 +41,8 @@ public class ReservationDetailResponseMapper {
                 preOrder,
                 tableCapacity,
                 reservation.waiterId,
+                clientType,
+                clientName,
                 feedbacks
         );
     }

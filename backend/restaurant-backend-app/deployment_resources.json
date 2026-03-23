@@ -153,9 +153,11 @@
         "index_key_type": "S"
       },
       {
-        "name": "waiterId-index",
+        "name": "waiterId-startTime-index",
         "index_key_name": "waiterId",
-        "index_key_type": "S"
+        "index_key_type": "S",
+        "index_sort_key_name": "startTime",
+        "index_sort_key_type": "S"
       },
       {
         "name": "tableId-index",

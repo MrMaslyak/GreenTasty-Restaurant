@@ -5,12 +5,21 @@ import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.RestaurantTable;
+import com.restaurantbackendapp.model.User;
+import com.restaurantbackendapp.model.enums.ClientType;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.model.query.ReservationsQuery;
 import com.restaurantbackendapp.model.request.ReservationClientRequest;
 import com.restaurantbackendapp.model.request.ReservationWaiterRequest;
-import com.restaurantbackendapp.model.response.*;
+import com.restaurantbackendapp.model.response.CreateReservationResponse;
+import com.restaurantbackendapp.model.response.FeedbackInformation;
+import com.restaurantbackendapp.model.response.ReservationDetailResponse;
+import com.restaurantbackendapp.model.response.UpdateReservationResponse;
 import com.restaurantbackendapp.repository.*;
+import com.restaurantbackendapp.service.reservationstrategy.CustomerFetchStrategy;
+import com.restaurantbackendapp.service.reservationstrategy.ReservationFetchStrategy;
+import com.restaurantbackendapp.service.reservationstrategy.WaiterFetchStrategy;
 import com.restaurantbackendapp.util.DateUtils;
 import com.restaurantbackendapp.util.RestaurantConstants;
 
@@ -21,10 +30,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.UUID;
+import java.util.*;
 
 public class ReservationService {
 
@@ -32,50 +38,91 @@ public class ReservationService {
     private final TableRepository tableRepository;
     private final FeedbackRepository feedbackRepository;
     private final LocationRepository locationRepository;
+    private final UserRepository userRepository;
     private final StaffRepository staffRepository;
+
+    private static final EnumMap<UserRole, ReservationFetchStrategy> fetchStrategies = new EnumMap<>(Map.of(
+            UserRole.CUSTOMER, new CustomerFetchStrategy(),
+            UserRole.WAITER, new WaiterFetchStrategy()
+    ));
 
     @Inject
     public ReservationService(ReservationRepository reservationRepository,
                               TableRepository tableRepository,
                               FeedbackRepository feedbackRepository,
-                              LocationRepository locationRepository,StaffRepository staffRepository) {
+                              LocationRepository locationRepository,
+                              UserRepository userRepository,
+                              StaffRepository staffRepository) {
         this.reservationRepository = reservationRepository;
         this.tableRepository = tableRepository;
         this.feedbackRepository = feedbackRepository;
         this.locationRepository = locationRepository;
+        this.userRepository = userRepository;
         this.staffRepository = staffRepository;
     }
 
-    public List<ReservationDetailResponse> getReservations(String email, String role) throws ItemNotFoundException {
-        List<Reservation> reservations;
-
-        if (UserRole.WAITER.name().equals(role)) {
-            reservations = reservationRepository.findByWaiterId(email);
-        } else {
-            reservations = reservationRepository.findByCustomerId(email);
+    public List<ReservationDetailResponse> getReservations(String email, UserRole role, ReservationsQuery query) throws ItemNotFoundException {
+        ReservationFetchStrategy strategy = fetchStrategies.get(role);
+        if (strategy == null) {
+            throw new IllegalArgumentException("Only searching for roles CUSTOMER and WAITER is supported.");
         }
 
+        List<Reservation> reservations = strategy.fetch(reservationRepository, email, query);
         reservations.sort(Comparator.comparing((Reservation r) -> r.startTime).reversed());
 
+        var reservationDetails = getReservationDetails(reservations);
+
+        return strategy.filterDetails(reservationDetails, query);
+    }
+
+    private List<ReservationDetailResponse> getReservationDetails(List<Reservation> reservations) throws ItemNotFoundException {
         List<ReservationDetailResponse> result = new ArrayList<>();
 
-        for (Reservation reservation : reservations) {
-            RestaurantTable table = tableRepository.findById(reservation.tableId)
-                    .orElseThrow(() -> new ItemNotFoundException("Table not found"));
-            String locationAddress = locationRepository.getLocationAddressById(reservation.locationId);
+        var locationAddressCache = new HashMap<String, String>();
+        var tableCache = new HashMap<String, RestaurantTable>();
+        var clientCache = new HashMap<String, String>();
+        for (var reservation : reservations) {
+            RestaurantTable table;
+            if (tableCache.containsKey(reservation.tableId)) {
+                table = tableCache.get(reservation.tableId);
+            } else {
+                table = tableRepository.findById(reservation.tableId)
+                        .orElseThrow(() -> new ItemNotFoundException("Table not found"));
+                tableCache.put(reservation.tableId, table);
+            }
+
+            locationAddressCache.computeIfAbsent(reservation.locationId, locationRepository::getLocationAddressById);
+
             Integer tableNumber = table.tableNumber;
             List<FeedbackInformation> feedbacks = feedbackRepository.getFeedbacksByReservationId(reservation.reservationId);
             Integer tableCapacity = table.capacity;
+            //TODO: actually fetch orders
             int preOrder = 0;
             String date = extractDate(reservation.startTime);
             String startTime = extractTime(reservation.startTime);
             String endTime = extractTime(reservation.endTime);
             String timeSlot = startTime + " - " + endTime;
 
+            ClientType clientType = reservation.createdBy == UserRole.CUSTOMER ? ClientType.CUSTOMER : ClientType.ANONYMOUS;
+
+            String clientName = null;
+            if (clientCache.containsKey(reservation.customerId)) {
+                clientName = clientCache.get(reservation.customerId);
+            } else {
+                var createdById = reservation.createdBy == UserRole.CUSTOMER ? reservation.customerId : reservation.waiterId;
+                Optional<User> optUser = userRepository.findById(createdById);
+                if (optUser.isPresent()) {
+                    var user = optUser.get();
+                    clientName = String.format("%s %s", user.firstName(), user.lastName());
+                    clientCache.put(createdById, clientName);
+                }
+            }
+
+
             ReservationDetailResponse response = new ReservationDetailResponse(
                     reservation.reservationId,
                     reservation.status,
-                    locationAddress,
+                    locationAddressCache.get(reservation.locationId),
                     reservation.locationId,
                     tableNumber,
                     date,
@@ -84,6 +131,8 @@ public class ReservationService {
                     tableCapacity,
                     preOrder,
                     reservation.waiterId,
+                    clientType,
+                    clientName,
                     feedbacks
             );
 
@@ -139,6 +188,7 @@ public class ReservationService {
             throw new IllegalArgumentException("Only reservations with status RESERVED can be modified");
         }
 
+        //FIXME: NullPointerException if a field is missing
         LocalTime timeFrom = parseTime(fields.timeFrom());
         LocalTime timeTo = timeFrom.plusMinutes(RestaurantConstants.TIME_TO_EAT_MIN);
 
@@ -180,8 +230,8 @@ public class ReservationService {
 
         String locationAddress = locationRepository.getLocationAddressById(table.locationId);
 
-        if(fields instanceof UpdateReservationHandler.UpdateFieldsWaiter waiterFields) {
-            if(waiterFields.tableNumber() == null || waiterFields.locationId() == null){
+        if (fields instanceof UpdateReservationHandler.UpdateFieldsWaiter waiterFields) {
+            if (waiterFields.tableNumber() == null || waiterFields.locationId() == null) {
                 throw new IllegalArgumentException("Table number and location id is required");
             }
             Integer newTableNumber = waiterFields.tableNumber();

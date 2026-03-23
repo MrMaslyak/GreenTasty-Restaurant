@@ -7,6 +7,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
+import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.model.parser.ReservationsQueryParser;
+import com.restaurantbackendapp.model.query.ReservationsQuery;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.ReservationService;
@@ -47,17 +50,24 @@ public class GetReservationHandler implements RouteHandler {
         try {
             String token = JWTUtil.extractToken(request);
             String currentEmail = JWTUtil.extractEmail(token, objectMapper);
-            String role = JWTUtil.extractRole(token, objectMapper);
+            String roleStr = JWTUtil.extractRole(token, objectMapper);
+            UserRole role = UserRole.valueOf(roleStr); // May produce IllegalArgumentException
 
-            List<ReservationDetailResponse> reservations = reservationService.getReservations(currentEmail, role);
+            Map<String, String> params = request.getQueryStringParameters() == null ? Map.of() : request.getQueryStringParameters();
+            ReservationsQuery query = ReservationsQueryParser.parse(params);
 
-             return createSimpleResponse(200, Map.of("reservations", reservations), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            List<ReservationDetailResponse> reservations = reservationService.getReservations(currentEmail, role, query);
+
+            return createSimpleResponse(200, Map.of("reservations", reservations), objectMapper, HttpHeaders.DEFAULT_CORS);
+        } catch (IllegalArgumentException e) {
+            context.getLogger().log(e.getClass().getName() + ": " + e.getMessage());
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (NullPointerException e) {
-            return createSimpleResponse(400, Map.of("message", "Missing token"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(400, Map.of("message", "Missing token"), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (InvalidTokenException | ExpiredTokenException e) {
-            return createSimpleResponse(401, Map.of("message", "Expired or invalid token"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(401, Map.of("message", "Expired or invalid token"), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (ItemNotFoundException e) {
-            return createSimpleResponse(400, Map.of("message", "Table not found"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(400, Map.of("message", "Table not found"), objectMapper, HttpHeaders.DEFAULT_CORS);
 
         }
     }

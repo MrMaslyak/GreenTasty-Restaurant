@@ -1,7 +1,6 @@
 package com.restaurantbackendapp.repository;
 
 import com.restaurantbackendapp.di.annotation.TablePrefix;
-import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
@@ -12,6 +11,8 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.*;
@@ -132,30 +133,98 @@ public class ReservationRepository {
                 .build();
         QueryResponse queryResponse = dynamoDB.query(queryRequest);
 
-        List<Reservation> reservations = new ArrayList<>();
-
-        for (Map<String, AttributeValue> item : queryResponse.items()) {
-            reservations.add(ReservationMapper.fromAttributeValue(item));
-        }
-
-        return reservations;
+        return new ArrayList<>(queryResponse.items()
+                .stream()
+                .map(ReservationMapper::fromAttributeValue)
+                .toList());
     }
+
+    /**
+     * Retrieves a list of all the reservations for a particular waiter
+     *
+     * @param waiterId waiterId (email) to look for
+     * @return A list of reservations
+     */
     public List<Reservation> findByWaiterId(String waiterId) {
+        String filter = "#s <> :canceled";
+
         QueryRequest queryRequest = QueryRequest.builder()
                 .tableName(tableFullName)
-                .indexName("waiterId-index")
+                .indexName("waiterId-startTime-index")
                 .keyConditionExpression("waiterId = :waiterId")
+                .filterExpression(filter)
+                .expressionAttributeValues(Map.of(":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())))
+                .expressionAttributeNames(Map.of("#s", "status"))
                 .expressionAttributeValues(Map.of(":waiterId", DynamoDbMapper.str(waiterId)))
                 .build();
         QueryResponse queryResponse = dynamoDB.query(queryRequest);
 
-        List<Reservation> reservations = new ArrayList<>();
+        return new ArrayList<>(queryResponse.items()
+                .stream()
+                .map(ReservationMapper::fromAttributeValue)
+                .toList());
+    }
 
-        for (Map<String, AttributeValue> item : queryResponse.items()) {
-            reservations.add(ReservationMapper.fromAttributeValue(item));
-        }
+    /**
+     * Retrieves a list of reservations for a particular waiter that start on particular date at particular time
+     *
+     * @param waiterId waiterId (email) to look for
+     * @param date     Reservation date to look for
+     * @param time     Reservation time to look for
+     * @return A list of reservations
+     */
+    public List<Reservation> findByWaiterIdAndDateTime(String waiterId, LocalDate date, LocalTime time) {
+        String filter = "#s <> :canceled";
 
-        return reservations;
+        var dateTimeStr = LocalDateTime.of(date, time).toString();
+        QueryRequest queryRequest = QueryRequest.builder()
+                .tableName(tableFullName)
+                .indexName("waiterId-startTime-index")
+                .keyConditionExpression("waiterId = :waiterId AND startTime = :dateTime)")
+                .filterExpression(filter)
+                .expressionAttributeValues(Map.of(":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())))
+                .expressionAttributeNames(Map.of("#s", "status"))
+                .expressionAttributeValues(Map.of(
+                        ":waiterId", DynamoDbMapper.str(waiterId),
+                        ":dateTime", DynamoDbMapper.str(dateTimeStr)
+                ))
+                .build();
+
+        var response = dynamoDB.query(queryRequest);
+        return new ArrayList<>(response.items()
+                .stream()
+                .map(ReservationMapper::fromAttributeValue)
+                .toList());
+    }
+
+    /**
+     * Retrieves a list of reservations for a particular waiter that start on particular date
+     *
+     * @param waiterId waiterId (email) to look for
+     * @param date     Reservation date to look for
+     * @return A list of reservations
+     */
+    public List<Reservation> findByWaiterIdAndDate(String waiterId, LocalDate date) {
+        String filter = "#s <> :canceled";
+
+        QueryRequest queryRequest = QueryRequest.builder()
+                .tableName(tableFullName)
+                .indexName("waiterId-startTime-index")
+                .keyConditionExpression("waiterId = :waiterId AND begins_with(startTime, :date)")
+                .filterExpression(filter)
+                .expressionAttributeValues(Map.of(":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())))
+                .expressionAttributeNames(Map.of("#s", "status"))
+                .expressionAttributeValues(Map.of(
+                        ":waiterId", DynamoDbMapper.str(waiterId),
+                        ":date", DynamoDbMapper.str(date.toString())
+                ))
+                .build();
+
+        var response = dynamoDB.query(queryRequest);
+        return new ArrayList<>(response.items()
+                .stream()
+                .map(ReservationMapper::fromAttributeValue)
+                .toList());
     }
 
     /**
@@ -267,12 +336,12 @@ public class ReservationRepository {
      * It queries active reservations via the {@code tableId-startTime-index} and evaluates
      * overlaps using the following condition: {@code (ReqStart < ExistEnd+Buffer) AND (ReqEnd > ExistStart)}.
      *
-     * @param currentId     The ID to ignore (used during updates).
-     * @param tableId       Target table ID.
-     * @param date          Target date.
-     * @param timeFrom      Requested start.
-     * @param timeTo        Requested end.
-     * @param excludeSelf   Whether to filter out {@code currentId} from the results.
+     * @param currentId   The ID to ignore (used during updates).
+     * @param tableId     Target table ID.
+     * @param date        Target date.
+     * @param timeFrom    Requested start.
+     * @param timeTo      Requested end.
+     * @param excludeSelf Whether to filter out {@code currentId} from the results.
      * @return {@code true} if a collision is detected.
      */
     private boolean hasConflict(String currentId, String tableId, String date,
@@ -304,6 +373,7 @@ public class ReservationRepository {
 
     /**
      * Executes a Query against the GSI to find all active (non-canceled) reservations.
+     *
      * @param tableId   The partition key for the index.
      * @param date      The date prefix for the startTime sort key.
      * @param excludeId Optional ID to exclude from the results (used in updates).

@@ -37,4 +37,9 @@ public class RepositoriesModule {
     StaffRepository provideStaffRepository(@TablePrefix String tablePrefix, DynamoDbClient dynamoDb) {
         return new StaffRepository(dynamoDb, tablePrefix);
     }
+
+    @Provides
+    UserRepository provideUserRepository(@TablePrefix String tablePrefix, DynamoDbClient dynamoDb) {
+        return new UserRepository(dynamoDb, tablePrefix);
+    }
 }
