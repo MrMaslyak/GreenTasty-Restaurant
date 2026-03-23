@@ -4,16 +4,18 @@
 # This looks in the parent directory of wherever this script is located
 source "$(dirname "$0")/../../auth-helper.sh"
 
+# If the auth helper failed, stop the script immediately
 if [ $? -ne 0 ]; then
     echo "Aborting database insertion due to authentication failure."
     exit 1
 fi
 
-API_URL="https://lmqizt3609.execute-api.eu-north-1.amazonaws.com/dev/auth/sign-up"
+# Configuration
 REGION="eu-north-1"
 POOL_NAME="tm5-user-pool"
+TABLE_NAME="dev-Users"
 
-echo "Registering users via API and auto-confirming..."
+echo "Registering users..."
 
 # 1. Fetch User Pool ID dynamically for the confirmation command
 POOL_ID=$(aws cognito-idp list-user-pools \
@@ -33,7 +35,7 @@ set_avatar_url() {
     local AVATAR_URL=$2
 
     aws dynamodb update-item \
-        --table-name "dev-Users" \
+        --table-name "$TABLE_NAME" \
         --key "{\"userId\": {\"S\": \"$EMAIL\"}}" \
         --update-expression "SET avatarUrl = :url" \
         --expression-attribute-values "{\":url\": {\"S\": \"$AVATAR_URL\"}}" \
@@ -53,23 +55,61 @@ register_user() {
     local EMAIL=$3
     local PASSWORD=$4
     local AVATAR_URL=$5
+    local GROUP=$6  # CUSTOMER, WAITER, or ADMIN
 
     echo "  -> Registering $EMAIL..."
 
-    HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$API_URL" \
-         -H "Content-Type: application/json" \
-         -d "{
-               \"firstName\": \"$FIRST_NAME\",
-               \"lastName\": \"$LAST_NAME\",
-               \"email\": \"$EMAIL\",
-               \"password\": \"$PASSWORD\"
-             }")
+    # Create user directly in Cognito
+    aws cognito-idp admin-create-user \
+        --user-pool-id "$POOL_ID" \
+        --username "$EMAIL" \
+        --user-attributes \
+            Name=email,Value="$EMAIL" \
+            Name=given_name,Value="$FIRST_NAME" \
+            Name=family_name,Value="$LAST_NAME" \
+            Name=email_verified,Value=true \
+        --message-action SUPPRESS \
+        --region "$REGION" > /dev/null 2>&1
 
-    if [ "$HTTP_STATUS" -eq 200 ] || [ "$HTTP_STATUS" -eq 201 ]; then
-        set_avatar_url "$EMAIL" "$AVATAR_URL"
-        echo "     ✓ Success (API Data Saved & Cognito Confirmed)"
+    # Set permanent password
+    aws cognito-idp admin-set-user-password \
+        --user-pool-id "$POOL_ID" \
+        --username "$EMAIL" \
+        --password "$PASSWORD" \
+        --permanent \
+        --region "$REGION" > /dev/null 2>&1
+
+    # Add to Cognito group
+    aws cognito-idp admin-add-user-to-group \
+        --user-pool-id "$POOL_ID" \
+        --username "$EMAIL" \
+        --group-name "$GROUP" \
+        --region "$REGION" > /dev/null 2>&1
+
+    local CREATED_AT=$(python3 -c "from datetime import datetime, timezone; print(datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
+
+    local SEARCH_STRING=$(echo "$FIRST_NAME $LAST_NAME $EMAIL" | tr '[:upper:]' '[:lower:]')
+
+    # Save user directly to DynamoDB
+    aws dynamodb put-item \
+        --table-name "$TABLE_NAME" \
+        --item "{
+            \"userId\": {\"S\": \"$EMAIL\"},
+            \"email\": {\"S\": \"$EMAIL\"},
+            \"firstName\": {\"S\": \"$FIRST_NAME\"},
+            \"lastName\": {\"S\": \"$LAST_NAME\"},
+            \"searchString\": {\"S\": \"$SEARCH_STRING\"},
+            \"role\": {\"S\": \"$GROUP\"},
+            \"avatarUrl\": {\"S\": \"$AVATAR_URL\"},
+            \"createdAt\": {\"S\": \"$CREATED_AT\"},
+            \"updatedAt\": {\"S\": \"$CREATED_AT\"}
+        }" \
+        --region "$REGION" > /dev/null 2>&1
+
+    if [ $? -eq 0 ]; then
+        echo "     ✓ Success"
     else
-        echo "     ! Failed (HTTP $HTTP_STATUS) - Check logs"
+        echo "     ! Failed for $EMAIL"
     fi
 }
 
