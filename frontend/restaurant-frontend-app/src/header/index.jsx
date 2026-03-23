@@ -67,7 +67,7 @@ const Header = () => {
         </div> :
         <Link
           to='/auth/sign-in'
-          className='absolute top-3 right-10 text-body-bold font-bold text-green-200 border border-green-200 rounded-lg py-2 px-3'>
+          className='absolute top-3 right-10 text-body-bold font-bold text-green-200 border border-green-200 rounded-lg py-2 px-3 hover:bg-green-100'>
           Sign In
         </Link>
       }

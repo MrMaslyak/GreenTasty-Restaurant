@@ -3,6 +3,7 @@ import { useLocations } from "../homepage/api";
 import Feedbacks from "./Feedbacks";
 import SpecialityDishes from "./SpecialityDishes";
 import LocationDescription from "./LocationDescription";
+import ListLoader from "../menuPage/ListLoader";
 
 const LocationPage = () => {
   const { id } = useParams();
@@ -13,7 +14,7 @@ const LocationPage = () => {
   if (isLoading) {
     return (
       <div className="w-full bg-neutral-100 px-10 flex flex-col gap-8">
-        <h2 className='text-h2'>Loading location...</h2>
+        <ListLoader height='min-h-screen'/>
       </div>
     );
   }

@@ -8,6 +8,7 @@ import CustomerReservationModal from "../bookTablePage/CustomerReservationModal"
 import CustomerReservationsList from "./CustomerReservationsList";
 import useReservationActions from "./useReservationActions";
 import WaiterReservationsList from "./WaiterReservationsList";
+import ListLoader from "../menuPage/ListLoader";
 
 const ReservationsPage = () => {
   const username = Cookies.get('username');
@@ -27,7 +28,7 @@ const ReservationsPage = () => {
 
       {isLoading && (
         <div className='w-full flex-1 flex items-center justify-center mt-10'>
-          <span className='text-h3'>Loading reservations...</span>
+          <ListLoader/>
         </div>
       )}
 
@@ -59,18 +60,20 @@ const ReservationsPage = () => {
       )}
 
       {role === 'Customer' && !isLoading && !isError && data?.length > 0 && (
-        <CustomerReservationsList data={data} onCancel={handleCancel} onEdit={handleEdit} />
+        <CustomerReservationsList data={data} onCancel={handleCancel} onEdit={handleEdit}/>
       )}
 
       {role === 'Waiter' && !isLoading && !isError && data?.length > 0 && (
-        <WaiterReservationsList />
+        <WaiterReservationsList/>
       )}
 
-      <CustomerReservationModal
-        isOpen={!!editingReservation}
-        onClose={closeEdit}
-        data={editingReservation}
-      />
+      {role === 'Customer' &&
+        <CustomerReservationModal
+          isOpen={!!editingReservation}
+          onClose={closeEdit}
+          data={editingReservation}
+        />
+      }
     </div>
   );
 };

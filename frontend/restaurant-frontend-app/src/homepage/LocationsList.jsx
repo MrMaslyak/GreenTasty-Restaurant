@@ -1,13 +1,10 @@
 import { Link } from "react-router-dom";
 import { useLocations } from "./api";
 import locIcon from './location.svg';
+import ListLoader from "../menuPage/ListLoader";
 
 const LocationsList = () => {
   const { data, isLoading, isError } = useLocations();
-
-  if (isLoading) {
-    return (<p className='text-body-bold'>Loading popular locations...</p>);
-  }
 
   if (isError) {
     return (<p className='text-body-bold'>Error loading locations.</p>);
@@ -17,6 +14,7 @@ const LocationsList = () => {
     <div className='flex flex-col gap-10 w-full'>
       <h2 className='text-h2 text-neutral-900'>Locations</h2>
 
+      {isLoading && <ListLoader height={'min-h-[256px]'} />}
       <div className='grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8'>
         {data?.map((location) => (
           <Link to={`/locations/${location.id}`} key={location.id}

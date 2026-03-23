@@ -33,7 +33,8 @@ const NavigationLinks = () => {
       {links.map((link) => {
         const isActive =
           location.pathname === link.path ||
-          (link.id === 'main' && location.pathname.startsWith('/locations'));
+          (link.id === 'main' && location.pathname.startsWith('/locations')) ||
+          (link.id === 'main' && location.pathname.startsWith('/menu'));
 
         return (
           <Link
