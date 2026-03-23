@@ -51,7 +51,7 @@ add_menu_item() {
         \"dishUrl\": {\"S\": \"$DISH_URL\"},
         \"isSpecial\": {\"BOOL\": $IS_SPECIAL},
         \"isOnStop\": {\"BOOL\": $IS_ON_STOP},
-        \"description\": {\"S\": $DESCRIPTION}
+        \"description\": {\"S\": \"$DESCRIPTION\"}
     "
 
     if [ -n "$LOCATION_ID" ]; then
