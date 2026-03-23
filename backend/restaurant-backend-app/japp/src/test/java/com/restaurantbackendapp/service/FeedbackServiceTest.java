@@ -1,5 +1,6 @@
 package com.restaurantbackendapp.service;
 
+import com.restaurantbackendapp.model.enums.FeedbackType;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.repository.FeedbackRepository;
@@ -10,7 +11,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -48,7 +52,7 @@ public class FeedbackServiceTest {
             mockFeedbacks.add(new FeedbackByLocationResponse("fb" + i, 5, "Comment", "User", "url", "2026"));
         }
 
-        when(feedbackRepository.getFeedbacksByLocationIdIndex(eq("loc-1"), anyString())).thenReturn(mockFeedbacks);
+        when(feedbackRepository.getFeedbacksByLocationIdIndex(eq("loc-1"), any())).thenReturn(mockFeedbacks);
 
         Map<String, String> queryParams = Map.of("type", "CUISINE_EXPERIENCE", "page", "0", "size", "7");
         PageFeedbackListResponse response = feedbackService.getFeedbacks("loc-1", queryParams, null);
@@ -65,7 +69,7 @@ public class FeedbackServiceTest {
         for (int i = 0; i < 23; i++) {
             mockFeedbacks.add(new FeedbackByLocationResponse("fb" + i, 5, "Comment", "User", "url", "2026"));
         }
-        when(feedbackRepository.getFeedbacksByLocationIdIndex(eq("loc-1"), anyString())).thenReturn(mockFeedbacks);
+        when(feedbackRepository.getFeedbacksByLocationIdIndex(eq("loc-1"), any())).thenReturn(mockFeedbacks);
 
         Map<String, String> queryParams = Map.of("type", "CUISINE_EXPERIENCE", "page", "3", "size", "7");
         PageFeedbackListResponse response = feedbackService.getFeedbacks("loc-1", queryParams, null);
@@ -78,7 +82,7 @@ public class FeedbackServiceTest {
     @Test
     @DisplayName("Should handle empty list correctly")
     void shouldHandleEmptyList() {
-        when(feedbackRepository.getFeedbacksByLocationIdIndex(eq("loc-1"), anyString())).thenReturn(Collections.emptyList());
+        when(feedbackRepository.getFeedbacksByLocationIdIndex(eq("loc-1"), any())).thenReturn(Collections.emptyList());
 
         Map<String, String> queryParams = Map.of("type", "CUISINE_EXPERIENCE", "page", "0", "size", "20");
         PageFeedbackListResponse response = feedbackService.getFeedbacks("loc-1", queryParams, null);
@@ -91,14 +95,14 @@ public class FeedbackServiceTest {
     @Test
     @DisplayName("Should validate feedback types correctly (including edge cases)")
     void shouldValidateFeedbackTypes() {
-        assertTrue(FeedbackService.isValidFeedbackType("CUISINE_EXPERIENCE"));
-        assertTrue(FeedbackService.isValidFeedbackType("SERVICE_QUALITY"));
+        assertEquals(FeedbackService.tryParseFeedbackType("CUISINE_EXPERIENCE"), FeedbackType.CUISINE_EXPERIENCE);
+        assertEquals(FeedbackService.tryParseFeedbackType("SERVICE_QUALITY"), FeedbackType.SERVICE_QUALITY);
 
-        assertFalse(FeedbackService.isValidFeedbackType("INVALID_TYPE"));
-        assertFalse(FeedbackService.isValidFeedbackType(""));
-        assertFalse(FeedbackService.isValidFeedbackType("   "));
-        assertFalse(FeedbackService.isValidFeedbackType(null));
-        assertFalse(FeedbackService.isValidFeedbackType("cuisine_experience")); // чутливість до регістру
+        assertNull(FeedbackService.tryParseFeedbackType("INVALID_TYPE"));
+        assertNull(FeedbackService.tryParseFeedbackType(""));
+        assertNull(FeedbackService.tryParseFeedbackType("   "));
+        assertNull(FeedbackService.tryParseFeedbackType(null));
+        assertNull(FeedbackService.tryParseFeedbackType("cuisine_experience")); // case-sensitivity
     }
 
     @Test
@@ -143,7 +147,7 @@ public class FeedbackServiceTest {
         mockFeedbacks.add(new FeedbackByLocationResponse("fb1", 5, "Great", "User", "url", "2026-03-01"));
         mockFeedbacks.add(new FeedbackByLocationResponse("fb2", 4, "Good", "User", "url", "2026-03-02"));
 
-        when(feedbackRepository.getFeedbacksByLocationIdIndex(eq("loc-1"), anyString())).thenReturn(mockFeedbacks);
+        when(feedbackRepository.getFeedbacksByLocationIdIndex(eq("loc-1"), any())).thenReturn(mockFeedbacks);
 
         Map<String, String> queryParams = Map.of("type", "SERVICE_QUALITY", "page", "0", "size", "10");
 

@@ -109,16 +109,16 @@ public class FeedbackRepository {
      * automatically manage the network calls to fetch all subsequent pages of data before returning.
      *
      * @param locationId The unique identifier of the restaurant location.
-     * @param type       The specific category or type of feedback to filter by (e.g., "CUISINE_EXPERIENCE").
+     * @param type       The type of feedback to filter by
      * @return A {@link List} of {@link FeedbackByLocationResponse} objects containing the filtered feedback.
      * Returns an empty list if no matching feedbacks are found.
      * @throws software.amazon.awssdk.services.dynamodb.model.DynamoDbException if the AWS SDK encounters
      *                                                                          a service or network error during the query operation.
      */
-    public List<FeedbackByLocationResponse> getFeedbacksByLocationIdIndex(String locationId, String type) {
+    public List<FeedbackByLocationResponse> getFeedbacksByLocationIdIndex(String locationId, FeedbackType type) {
         Map<String, AttributeValue> expressionAttributeValues = Map.of(
                 ":locId", AttributeValue.builder().s(locationId).build(),
-                ":typeVal", AttributeValue.builder().s(type).build()
+                ":typeVal", AttributeValue.builder().s(type.toString()).build()
         );
 
         QueryRequest queryRequest = QueryRequest.builder()
@@ -170,7 +170,7 @@ public class FeedbackRepository {
         QueryResponse queryResponse = dynamoDB.query(queryRequest);
 
         return queryResponse.items().stream()
-                .map(FeedbackInformationMapper::feedbackFromAttributeValues)
+                .map(FeedbackInformationMapper::fromAttributeValue)
                 .toList();
     }
 }

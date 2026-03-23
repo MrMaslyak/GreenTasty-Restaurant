@@ -1,5 +1,6 @@
 package com.restaurantbackendapp.repository;
 
+import com.restaurantbackendapp.model.enums.FeedbackType;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,7 +52,7 @@ public class FeedbackRepositoryTest {
         when(queryIterable.items()).thenReturn(items::iterator);
         when(dynamoDbClient.queryPaginator(any(QueryRequest.class))).thenReturn(queryIterable);
 
-        List<FeedbackByLocationResponse> result = feedbackRepository.getFeedbacksByLocationIdIndex("loc-123", "CUISINE_EXPERIENCE");
+        List<FeedbackByLocationResponse> result = feedbackRepository.getFeedbacksByLocationIdIndex("loc-123", FeedbackType.CUISINE_EXPERIENCE);
 
         assertEquals(1, result.size());
         FeedbackByLocationResponse feedback = result.get(0);
@@ -72,7 +73,7 @@ public class FeedbackRepositoryTest {
         when(queryIterable.items()).thenReturn(emptyIterable);
         when(dynamoDbClient.queryPaginator(any(QueryRequest.class))).thenReturn(queryIterable);
 
-        List<FeedbackByLocationResponse> result = feedbackRepository.getFeedbacksByLocationIdIndex("loc-123", "CUISINE_EXPERIENCE");
+        List<FeedbackByLocationResponse> result = feedbackRepository.getFeedbacksByLocationIdIndex("loc-123", FeedbackType.CUISINE_EXPERIENCE);
 
         assertTrue(result.isEmpty());
     }
@@ -84,7 +85,7 @@ public class FeedbackRepositoryTest {
         when(queryIterable.items()).thenReturn(emptyIterable);
         when(dynamoDbClient.queryPaginator(any(QueryRequest.class))).thenReturn(queryIterable);
 
-        feedbackRepository.getFeedbacksByLocationIdIndex("loc-123", "CUISINE_EXPERIENCE");
+        feedbackRepository.getFeedbacksByLocationIdIndex("loc-123", FeedbackType.CUISINE_EXPERIENCE);
 
         verify(dynamoDbClient).queryPaginator(argThat((QueryRequest req) ->
                 req.tableName().equals(TABLE_PREFIX + "-Feedback") &&
@@ -104,7 +105,7 @@ public class FeedbackRepositoryTest {
                 .thenThrow(new RuntimeException("DynamoDB connection failed"));
 
         assertThrows(RuntimeException.class, () ->
-                feedbackRepository.getFeedbacksByLocationIdIndex("loc-123", "CUISINE_EXPERIENCE"));
+                feedbackRepository.getFeedbacksByLocationIdIndex("loc-123", FeedbackType.CUISINE_EXPERIENCE));
     }
 
     @Test
