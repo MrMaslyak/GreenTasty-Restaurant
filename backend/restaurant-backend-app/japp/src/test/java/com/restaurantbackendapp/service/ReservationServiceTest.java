@@ -4,6 +4,8 @@ import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.RestaurantTable;
+import com.restaurantbackendapp.model.User;
+import com.restaurantbackendapp.model.enums.ClientType;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.query.ReservationsQuery;
@@ -21,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.nio.file.AccessDeniedException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -292,6 +295,7 @@ public class ReservationServiceTest {
         );
 
         when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation));
+        when(staffRepository.getLocationIdByEmail("waiter-1")).thenReturn("loc-1");
 
         Reservation result = reservationService.cancelReservation("res-1", "waiter-1");
 
@@ -318,5 +322,187 @@ public class ReservationServiceTest {
 
         assertTrue(ex.getMessage().contains("less than 30 minutes"));
         verify(reservationRepository, never()).updateStatus(any(), any());
+    }
+
+    @Test
+    void shouldReturnReservationDetailsForWaiterWithoutFilters() throws ItemNotFoundException {
+        Reservation reservation1 = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
+                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+        Reservation reservation2 = new Reservation(
+                "res-2", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
+                "2099-02-11T14:00:00Z", "2099-02-11T15:30:00Z", ReservationStatus.RESERVED,
+                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
+        );
+        Reservation reservation3 = new Reservation(
+                "res-3", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
+                "2099-02-11T16:00:00Z", "2099-02-11T17:30:00Z", ReservationStatus.RESERVED,
+                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
+        );
+
+        when(reservationRepository.findByWaiterId("waiter-1")).thenReturn(new ArrayList<>(List.of(reservation1, reservation2, reservation3)));
+        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
+        when(tableRepository.findById("table-2")).thenReturn(Optional.of(new RestaurantTable("table-2", "loc-1", 3, 8, "waiter-1")));
+        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
+
+        var nullQuery = new ReservationsQuery(null, null, null);
+        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, nullQuery);
+
+        assertEquals(3, result.size());
+        // Results should be sorted by startTime in descending order
+        assertEquals("res-3", result.get(0).reservationId());
+        assertEquals("res-2", result.get(1).reservationId());
+        assertEquals("res-1", result.get(2).reservationId());
+
+        // Verify we query name by reservation creator's role:
+        // res-1 was created by a CUSTOMER, res-2 and res-3 by a WAITER
+        verify(userRepository, times(1)).findById("customer@mail.com");
+        verify(userRepository, times(2)).findById("waiter-1");
+    }
+
+    @Test
+    void shouldReturnReservationDetailsForWaiterFilteredByTableNumber() throws ItemNotFoundException {
+        Reservation reservation1 = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
+                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+        Reservation reservation2 = new Reservation(
+                "res-2", "anonymous", "waiter-1", "table-2", "loc-1", 2,
+                "2099-02-11T14:00:00Z", "2099-02-11T15:30:00Z", ReservationStatus.RESERVED,
+                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
+        );
+
+        when(reservationRepository.findByWaiterId("waiter-1")).thenReturn(new ArrayList<>(List.of(reservation1, reservation2)));
+        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
+        when(tableRepository.findById("table-2")).thenReturn(Optional.of(new RestaurantTable("table-2", "loc-1", 3, 8, "waiter-1")));
+        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
+        when(feedbackRepository.getFeedbacksByReservationId(any())).thenReturn(List.of());
+
+        var queryWithTableNumber = new ReservationsQuery(null, null, 7);
+        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, queryWithTableNumber);
+
+        assertEquals(1, result.size());
+        assertEquals("res-1", result.get(0).reservationId());
+        assertEquals(7, result.get(0).tableNumber());
+    }
+
+    @Test
+    void shouldReturnReservationDetailsForWaiterFilteredByDate() throws ItemNotFoundException {
+        Reservation reservation1 = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
+                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+
+        when(reservationRepository.findByWaiterIdAndDate("waiter-1", LocalDate.parse("2099-02-10"))).thenReturn(new ArrayList<>(List.of(reservation1)));
+        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
+        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
+        when(feedbackRepository.getFeedbacksByReservationId("res-1")).thenReturn(List.of());
+        when(userRepository.findById("customer@mail.com")).thenReturn(Optional.of(
+                createUser("customer1@mail.com", "customer1@mail.com", UserRole.CUSTOMER)
+        ));
+
+        var queryWithDate = new ReservationsQuery(LocalDate.parse("2099-02-10"), null, null);
+        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, queryWithDate);
+
+        assertEquals(1, result.size());
+        assertEquals("res-1", result.get(0).reservationId());
+        assertEquals("2099-02-10", result.get(0).date());
+    }
+
+    @Test
+    void shouldReturnReservationDetailsForWaiterFilteredByDateAndTime() throws ItemNotFoundException {
+        Reservation reservation = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
+                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+
+        when(reservationRepository.findByWaiterIdAndDateTime("waiter-1",
+                LocalDate.parse("2099-02-10"),
+                LocalTime.of(12, 0)))
+                .thenReturn(new ArrayList<>(List.of(reservation)));
+        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
+        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
+        when(feedbackRepository.getFeedbacksByReservationId("res-1")).thenReturn(List.of());
+        when(userRepository.findById("customer@mail.com")).thenReturn(Optional.of(
+                createUser("customer1@mail.com", "customer1@mail.com", UserRole.CUSTOMER)
+        ));
+
+        var queryWithDateAndTime = new ReservationsQuery(LocalDate.parse("2099-02-10"), java.time.LocalTime.of(12, 0), null);
+        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, queryWithDateAndTime);
+
+        assertEquals(1, result.size());
+        assertEquals("res-1", result.get(0).reservationId());
+        assertEquals("2099-02-10", result.get(0).date());
+        assertEquals("12:00:00Z - 13:30:00Z", result.get(0).timeSlot());
+    }
+
+    @Test
+    void shouldReturnEmptyListForWaiterWithNoReservations() throws ItemNotFoundException {
+        when(reservationRepository.findByWaiterId("waiter-1")).thenReturn(new ArrayList<>());
+
+        var nullQuery = new ReservationsQuery(null, null, null);
+        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, nullQuery);
+
+        assertEquals(0, result.size());
+    }
+
+    @Test
+    void shouldReturnReservationWithAnonymousClientForWaiter() throws ItemNotFoundException {
+        Reservation reservation = new Reservation(
+                "res-1", "waiter-1", "waiter-1", "table-1", "loc-1", 4,
+                "2099-02-10T18:00:00Z", "2099-02-10T19:30:00Z", ReservationStatus.RESERVED,
+                true, UserRole.WAITER, "2099-01-01T09:00:00Z"
+        );
+
+        when(reservationRepository.findByWaiterId("waiter-1")).thenReturn(new ArrayList<>(List.of(reservation)));
+        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 5, 5, "waiter-1")));
+        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
+        when(feedbackRepository.getFeedbacksByReservationId("res-1")).thenReturn(List.of());
+        when(userRepository.findById("waiter-1")).thenReturn(Optional.of(
+                createUser("waiter-1", "waiter@mail.com", UserRole.WAITER)
+        ));
+
+        var nullQuery = new ReservationsQuery(null, null, null);
+        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, nullQuery);
+
+        assertEquals(1, result.size());
+        assertEquals(ClientType.ANONYMOUS, result.get(0).clientType());
+        assertEquals("John Doe", result.get(0).clientName());
+    }
+
+    @Test
+    void shouldThrowWhenWaiterTableNotFound() {
+        Reservation reservation = new Reservation(
+                "res-1", "customer@mail.com", "waiter-1", "table-missing", "loc-1", 3,
+                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
+                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
+        );
+
+        when(reservationRepository.findByWaiterId("waiter-1")).thenReturn(new ArrayList<>(List.of(reservation)));
+        when(tableRepository.findById("table-missing")).thenReturn(Optional.empty());
+
+        var nullQuery = new ReservationsQuery(null, null, null);
+        assertThrows(
+                ItemNotFoundException.class,
+                () -> reservationService.getReservations("waiter-1", UserRole.WAITER, nullQuery)
+        );
+    }
+
+    /**
+     * Construct a simplified user record with userId, email and userRole.
+     * All other fields are generic.
+     *
+     * @param userId   userId to use
+     * @param email    email to use
+     * @param userRole UserRole to use
+     * @return a new User object
+     */
+    private static User createUser(String userId, String email, UserRole userRole) {
+        return new User(userId, email, userRole, "John", "Doe", "https://avatar.jpg", "2099-01-01T12:00Z", "2099-01-01T13:00Z");
     }
 }
