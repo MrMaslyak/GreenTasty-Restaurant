@@ -29,6 +29,7 @@ add_menu_item() {
     local IS_SPECIAL=${15}
     local LOCATION_ID=${16}
     local IS_ON_STOP=${17}
+    local DESCRIPTION=${18}
 
     echo "  -> Adding $NAME ($CATEGORY, special=$IS_SPECIAL)..."
 
@@ -116,7 +117,7 @@ add_menu_item "dish-009" "Beef Tenderloin" "MAIN_COURSE" "125" "450" "520" "46-5
   "A hearty, simply seasoned cut with salt, pepper, and rosemary"
 
 
-add_menu_item "dish-010" "Mushroom Risotto" "MAIN_COURSE" "48" "380" "390" "12-14" "14-17" "52-26" \
+add_menu_item "dish-010" "Mushroom Risotto" "MAIN_COURSE" "48" "380" "390" "12-14" "14-17" "52-56" \
   '{"S": "Vitamin D"}, {"S": "selenium"}, {"S": "folate"}' \
   true \
   '{"S": "arborio rice"}, {"S": "porcini mushrooms"}, {"S": "parmesan"}, {"S": "white wine"}' \
@@ -334,7 +335,7 @@ add_menu_item "dish-sp-503" "Matcha Souffle" "DESSERT" "91" "170" "280" "8-11"  
   true \
   '{"S": "matcha"}, {"S": "egg whites"}, {"S": "sugar"}, {"S": "cream"}' \
   "4" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/dishes/dish_7.png" true "loc-002" true \
-  " Light and airy Japanese green tea soufflé with a delicate, earthy sweetness"
+  "Light and airy Japanese green tea soufflé with a delicate, earthy sweetness"
 
 
 # loc-003: 9 Abashidze Street & 33 Pekini Avenue combined
