@@ -1,19 +1,19 @@
 package com.restaurantbackendapp.repository;
 
 import com.restaurantbackendapp.di.annotation.TablePrefix;
+import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.FeedbackInformationMapper;
 import com.restaurantbackendapp.mapper.FeedbackMapper;
 import com.restaurantbackendapp.mapper.FeedbackResponseMapper;
 import com.restaurantbackendapp.model.Feedback;
+import com.restaurantbackendapp.model.enums.FeedbackType;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
-import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -56,6 +56,45 @@ public class FeedbackRepository {
                 .conditionExpression("attribute_not_exists(feedbackId)")
                 .build();
         dynamoDB.putItem(request);
+    }
+
+    /**
+     * Updates the details of an existing feedback.
+     *
+     * @param feedbackId  ID of the feedback to update. It must exist in the database
+     * @param comment     The new comment to insert
+     * @param rating      The new rating to insert
+     * @param avatarUrl   The new avatar URL
+     * @param firstName   The new first name
+     * @param lastName    The new last name
+     * @param isModerated Whether the feedback is moderated
+     * @param type        The new type
+     */
+    public void update(String feedbackId, String comment, Integer rating, String avatarUrl, String firstName,
+                       String lastName, boolean isModerated, FeedbackType type) {
+        var request = UpdateItemRequest.builder()
+                .tableName(tableName)
+                .key(Map.of("feedbackId", DynamoDbMapper.str(feedbackId)))
+                .updateExpression("SET #comment = :c, avatarUrl = :au, #rate = :r, firstName = :fn, lastName = :ln, isModerated = :im, #type = :type, updatedAt = :ua")
+                .expressionAttributeNames(Map.of(
+                        "#comment", "comment",
+                        "#rate", "rating",
+                        "#type", "type"
+                ))
+                .expressionAttributeValues(Map.of(
+                        ":c", DynamoDbMapper.str(comment),
+                        ":au", DynamoDbMapper.str(avatarUrl),
+                        ":r", DynamoDbMapper.num(rating.toString()),
+                        ":fn", DynamoDbMapper.str(firstName),
+                        ":ln", DynamoDbMapper.str(lastName),
+                        ":im", DynamoDbMapper.bool(isModerated),
+                        ":type", DynamoDbMapper.str(type.toString()),
+                        ":ua", DynamoDbMapper.str(LocalDateTime.now().toString())
+                ))
+                .conditionExpression("attribute_exists(reservationId)")
+                .build();
+
+        dynamoDB.updateItem(request);
     }
 
     /**
