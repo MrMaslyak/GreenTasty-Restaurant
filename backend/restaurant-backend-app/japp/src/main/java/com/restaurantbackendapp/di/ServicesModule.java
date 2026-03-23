@@ -1,5 +1,6 @@
 package com.restaurantbackendapp.di;
 
+import com.restaurantbackendapp.handler.users.CustomerHandler;
 import com.restaurantbackendapp.repository.*;
 import com.restaurantbackendapp.service.*;
 import dagger.Module;

@@ -4,12 +4,20 @@ import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.UserMapper;
 import com.restaurantbackendapp.model.User;
+import com.restaurantbackendapp.model.enums.UserRole;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
+import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
 
 import javax.inject.Inject;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 public class UserRepository {
     private final DynamoDbClient dynamoDb;
@@ -32,5 +40,42 @@ public class UserRepository {
             return Optional.of(UserMapper.fromAttributeValue(response.item()));
         }
         return Optional.empty();
+    }
+
+    public List<User> searchCustomers(String searchQuery) {
+        if (searchQuery == null || searchQuery.trim().length() < 3) {
+            return new ArrayList<>();
+        }
+
+        String[] searchTerms = searchQuery.trim().toLowerCase().split("\\s+");
+
+        List<String> filterConditions = new ArrayList<>();
+        Map<String, AttributeValue> expressionAttributeValues = new HashMap<>();
+        Map<String, String> expressionAttributeNames = new HashMap<>();
+
+        expressionAttributeNames.put("#userRole", "role");
+        expressionAttributeValues.put(":roleValue", AttributeValue.builder().s("CUSTOMER").build());
+        filterConditions.add("#userRole = :roleValue");
+
+        for (int i = 0; i < searchTerms.length; i++) {
+            String placeholder = ":val" + i;
+            filterConditions.add("contains(searchString, " + placeholder + ")");
+            expressionAttributeValues.put(placeholder, AttributeValue.builder().s(searchTerms[i]).build());
+        }
+
+        String filterExpression = String.join(" AND ", filterConditions);
+
+        ScanRequest scanRequest = ScanRequest.builder()
+                .tableName(TABLE_NAME)
+                .filterExpression(filterExpression)
+                .expressionAttributeNames(expressionAttributeNames)
+                .expressionAttributeValues(expressionAttributeValues)
+                .build();
+
+        ScanResponse response = dynamoDb.scan(scanRequest);
+
+        return response.items().stream()
+                .map(UserMapper::fromAttributeValue)
+                .collect(Collectors.toList());
     }
 }

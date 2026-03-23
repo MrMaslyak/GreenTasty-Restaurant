@@ -634,8 +634,8 @@
             "s3:DeleteObject"
           ],
           "Resource": [
-            "arn:aws:s3:::tm5-team-5-swagger-bucket-dev",
-            "arn:aws:s3:::tm5-team-5-swagger-bucket-dev/*"
+            "arn:aws:s3:::team-5-swagger-bucket",
+            "arn:aws:s3:::team-5-swagger-bucket/*"
           ],
           "Condition": {
             "IpAddress": {
@@ -673,8 +673,8 @@
             "s3:DeleteObject"
           ],
           "Resource": [
-            "arn:aws:s3:::tm5-team-5-images-bucket-dev",
-            "arn:aws:s3:::tm5-team-5-images-bucket-dev/*"
+            "arn:aws:s3:::team-5-images-bucket",
+            "arn:aws:s3:::team-5-images-bucket/*"
           ],
           "Condition": {
             "IpAddress": {

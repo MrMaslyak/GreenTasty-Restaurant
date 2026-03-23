@@ -13,6 +13,7 @@ import com.restaurantbackendapp.handler.menu.GetDishByIdHandler;
 import com.restaurantbackendapp.handler.menu.GetMenuHandler;
 import com.restaurantbackendapp.handler.reservations.*;
 import com.restaurantbackendapp.handler.tables.GetAvailableTablesHandler;
+import com.restaurantbackendapp.handler.users.CustomerHandler;
 import com.restaurantbackendapp.router.RouteHandler;
 import dagger.Binds;
 import dagger.Module;
