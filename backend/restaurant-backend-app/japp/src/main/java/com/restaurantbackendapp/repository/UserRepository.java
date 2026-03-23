@@ -33,6 +33,15 @@ public class UserRepository {
         var request = GetItemRequest.builder()
                 .tableName(TABLE_NAME)
                 .key(Map.of("userId", DynamoDbMapper.str(userId)))
+                .build();
+
+        var response = dynamoDb.getItem(request);
+        if (response.hasItem()) {
+            return Optional.of(UserMapper.fromAttributeValue(response.item()));
+        }
+        return Optional.empty();
+    }
+
     public List<User> searchCustomers(String searchQuery) {
         if (searchQuery == null || searchQuery.trim().length() < 3) {
             return new ArrayList<>();
@@ -45,7 +54,7 @@ public class UserRepository {
         Map<String, String> expressionAttributeNames = new HashMap<>();
 
         expressionAttributeNames.put("#userRole", "role");
-        expressionAttributeValues.put(":roleValue", AttributeValue.builder().s(UserRole.CUSTOMER.toString()).build());
+        expressionAttributeValues.put(":roleValue", AttributeValue.builder().s("CUSTOMER").build());
         filterConditions.add("#userRole = :roleValue");
 
         for (int i = 0; i < searchTerms.length; i++) {
@@ -57,17 +66,13 @@ public class UserRepository {
         String filterExpression = String.join(" AND ", filterConditions);
 
         ScanRequest scanRequest = ScanRequest.builder()
-                .tableName(tableName)
+                .tableName(TABLE_NAME)
                 .filterExpression(filterExpression)
                 .expressionAttributeNames(expressionAttributeNames)
                 .expressionAttributeValues(expressionAttributeValues)
                 .build();
 
-        var response = dynamoDb.getItem(request);
-        if (response.hasItem()) {
-            return Optional.of(UserMapper.fromAttributeValue(response.item()));
-        }
-        return Optional.empty();
+        ScanResponse response = dynamoDb.scan(scanRequest);
 
         return response.items().stream()
                 .map(UserMapper::fromAttributeValue)
