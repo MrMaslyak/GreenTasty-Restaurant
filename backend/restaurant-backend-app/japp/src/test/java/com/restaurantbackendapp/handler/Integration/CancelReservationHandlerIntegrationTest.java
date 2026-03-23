@@ -51,6 +51,10 @@ class CancelReservationHandlerIntegrationTest {
     private static final String FUTURE_END_TIME = "2099-01-01T14:00:00.000Z";
     private static final String PAST_START_TIME = "2000-01-01T12:00:00.000Z";
     private static final String PAST_END_TIME = "2000-01-01T14:00:00.000Z";
+    private static final String STAFF_TABLE_NAME = "StaffEmailList";
+    private static final Map<String, String> createdStaff = new HashMap<>();
+    private static final String OTHER_WAITER_EMAIL = "alien-waiter@example.com";
+    private static final String OTHER_LOCATION_ID = "loc-999";
 
     private static final Map<String, String> createdReservations = new HashMap<>();
 
@@ -80,6 +84,8 @@ class CancelReservationHandlerIntegrationTest {
             LambdaLogger logger = mock(LambdaLogger.class);
             when(context.getLogger()).thenReturn(logger);
 
+            createStaffInDynamoDB(WAITER_EMAIL, LOCATION_ID);
+            createStaffInDynamoDB(OTHER_WAITER_EMAIL, OTHER_LOCATION_ID);
             System.out.println("CancelReservationHandlerIntegrationTest setUp completed");
 
         } catch (Exception e) {
@@ -95,14 +101,17 @@ class CancelReservationHandlerIntegrationTest {
         var feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
         var locationRepository = new LocationRepository(dynamoDB, tablePrefix);
         var userRepository = new UserRepository(dynamoDB, tablePrefix);
+        var staffRepository = new com.restaurantbackendapp.repository.StaffRepository(dynamoDB, tablePrefix);
 
-        var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository, userRepository);
+        var reservationService = new ReservationService(reservationRepository,
+                tableRepository, feedbackRepository, locationRepository, userRepository, staffRepository);
         return new CancelReservationHandler(objectMapper, reservationService);
     }
 
     @AfterAll
     static void tearDown() {
         createdReservations.values().forEach(CancelReservationHandlerIntegrationTest::deleteReservationFromDynamoDB);
+        createdStaff.values().forEach(CancelReservationHandlerIntegrationTest::deleteStaffFromDynamoDB);
         dynamoDB.close();
     }
 
@@ -171,6 +180,31 @@ class CancelReservationHandlerIntegrationTest {
                     .build());
         } catch (Exception e) {
             System.out.println("Could not delete reservation: " + reservationId);
+        }
+    }
+
+    private static void createStaffInDynamoDB(String email, String locationId) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("email", AttributeValue.builder().s(email).build());
+        item.put("locationId", AttributeValue.builder().s(locationId).build());
+        item.put("role", AttributeValue.builder().s("WAITER").build());
+
+        dynamoDB.putItem(PutItemRequest.builder()
+                .tableName(tablePrefix + "-" + STAFF_TABLE_NAME)
+                .item(item)
+                .build());
+
+        createdStaff.put(email, email);
+    }
+
+    private static void deleteStaffFromDynamoDB(String email) {
+        try {
+            dynamoDB.deleteItem(DeleteItemRequest.builder()
+                    .tableName(tablePrefix + "-" + STAFF_TABLE_NAME)
+                    .key(Map.of("email", AttributeValue.builder().s(email).build()))
+                    .build());
+        } catch (Exception e) {
+            System.out.println("Could not delete staff: " + email);
         }
     }
 
@@ -301,7 +335,7 @@ class CancelReservationHandlerIntegrationTest {
 
         System.out.println("Response: " + response.getBody());
         assertEquals(403, response.getStatusCode());
-        assertTrue(response.getBody().contains("not allowed"));
+        assertTrue(response.getBody().contains("Access denied"));
 
         Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
         assertNotNull(item);
@@ -370,6 +404,27 @@ class CancelReservationHandlerIntegrationTest {
         assertNotNull(response.getHeaders());
         assertEquals("application/json", response.getHeaders().get("Content-Type"));
         assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
+    }
+
+    @Test
+    @Order(14)
+    void shouldReturn403WhenWaiterIsFromDifferentLocation() {
+        String reservationId = "integ-cancel-diff-loc-" + UUID.randomUUID();
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, ReservationStatus.RESERVED);
+
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(OTHER_WAITER_EMAIL), context, Map.of("id", reservationId)
+        );
+
+        System.out.println("Response: " + response.getBody());
+
+        assertEquals(403, response.getStatusCode());
+
+        assertTrue(response.getBody().contains("You are not allowed to modify reservations for this location"));
+
+        Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
+        assertNotNull(item);
+        assertEquals(ReservationStatus.RESERVED.toString(), item.get("status").s());
     }
 
     // ===== METHOD & PATH =====

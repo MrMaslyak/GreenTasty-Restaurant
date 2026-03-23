@@ -102,8 +102,10 @@ class GetReservationIntegrationTest {
         var feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
         var locationRepository = new LocationRepository(dynamoDB, tablePrefix);
         var userRepository = new UserRepository(dynamoDB, tablePrefix);
+        var staffRepository = new com.restaurantbackendapp.repository.StaffRepository(dynamoDB, tablePrefix);
 
-        var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository, userRepository);
+        var reservationService = new ReservationService(reservationRepository,
+                tableRepository, feedbackRepository, locationRepository, userRepository, staffRepository);
         return new GetReservationHandler(reservationService, objectMapper);
     }
 

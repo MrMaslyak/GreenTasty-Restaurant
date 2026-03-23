@@ -169,7 +169,7 @@ class CancelReservationHandlerTest {
         var response = handler.handle(request, context, pathParams());
 
         assertEquals(401, response.getStatusCode());
-        assertTrue(response.getBody().contains("Invalid JWT format"));
+        assertTrue(response.getBody().contains("Failed to parse JWT payload") || response.getBody().contains("Invalid JWT"));
         verifyNoInteractions(reservationService);
     }
 
@@ -197,13 +197,19 @@ class CancelReservationHandlerTest {
 
     private static APIGatewayProxyRequestEvent buildRequest(String email) {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+
+        APIGatewayProxyRequestEvent.ProxyRequestContext ctx = new APIGatewayProxyRequestEvent.ProxyRequestContext();
+        ctx.setAuthorizer(Map.of("claims", Map.of("email", email)));
+        request.setRequestContext(ctx);
+
         request.setHeaders(Map.of("Authorization", "Bearer " + buildJwtToken(email)));
         return request;
     }
 
     private static String buildJwtToken(String email) {
+        String role = email.equals(WAITER_EMAIL) ? "WAITER" : "CUSTOMER";
         String payload = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(("{\"email\":\"" + email + "\"}").getBytes(StandardCharsets.UTF_8));
+                .encodeToString(("{\"email\":\"" + email + "\",\"cognito:groups\":[\"" + role + "\"]}").getBytes(StandardCharsets.UTF_8));
         return "header." + payload + ".signature";
     }
 

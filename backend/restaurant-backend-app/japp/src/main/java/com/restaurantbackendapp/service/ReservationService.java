@@ -39,6 +39,7 @@ public class ReservationService {
     private final FeedbackRepository feedbackRepository;
     private final LocationRepository locationRepository;
     private final UserRepository userRepository;
+    private final StaffRepository staffRepository;
 
     private static final EnumMap<UserRole, ReservationFetchStrategy> fetchStrategies = new EnumMap<>(Map.of(
             UserRole.CUSTOMER, new CustomerFetchStrategy(),
@@ -50,12 +51,14 @@ public class ReservationService {
                               TableRepository tableRepository,
                               FeedbackRepository feedbackRepository,
                               LocationRepository locationRepository,
-                              UserRepository userRepository) {
+                              UserRepository userRepository,
+                              StaffRepository staffRepository) {
         this.reservationRepository = reservationRepository;
         this.tableRepository = tableRepository;
         this.feedbackRepository = feedbackRepository;
         this.locationRepository = locationRepository;
         this.userRepository = userRepository;
+        this.staffRepository = staffRepository;
     }
 
     public List<ReservationDetailResponse> getReservations(String email, UserRole role, ReservationsQuery query) throws ItemNotFoundException {
@@ -179,9 +182,7 @@ public class ReservationService {
         Reservation existing = reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new ItemNotFoundException("Reservation not found"));
 
-        if (!callerId.equals(existing.customerId) && !callerId.equals(existing.waiterId)) {
-            throw new AccessDeniedException("Access denied");
-        }
+        validateAccess(callerId, existing);
 
         if (existing.status != ReservationStatus.RESERVED) {
             throw new IllegalArgumentException("Only reservations with status RESERVED can be modified");
@@ -307,9 +308,7 @@ public class ReservationService {
         Reservation reservation = reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new ItemNotFoundException("Reservation not found"));
 
-        if (!callerEmail.equals(reservation.customerId) && !callerEmail.equals(reservation.waiterId)) {
-            throw new AccessDeniedException("You are not allowed to cancel this reservation");
-        }
+        validateAccess(callerEmail, reservation);
 
         if (reservation.status != ReservationStatus.RESERVED) {
             throw new IllegalStateException("Only reservations with status RESERVED can be cancelled");
@@ -458,4 +457,19 @@ public class ReservationService {
         }
     }
 
+    private void validateAccess(String callerId, Reservation reservation) throws AccessDeniedException {
+        boolean isCustomer = callerId.equals(reservation.customerId);
+
+        if (!isCustomer) {
+            String staffLocationId = staffRepository.getLocationIdByEmail(callerId);
+
+            if (staffLocationId == null) {
+                throw new AccessDeniedException("Access denied");
+            }
+
+            if (!staffLocationId.equals(reservation.locationId)) {
+                throw new AccessDeniedException("You are not allowed to modify reservations for this location");
+            }
+        }
+    }
 }

@@ -48,11 +48,15 @@ public class ReservationServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock
+    private StaffRepository staffRepository;
+
     private ReservationService reservationService;
 
     @BeforeEach
     void setUp() {
-        reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository, userRepository);
+        reservationService = new ReservationService(reservationRepository,
+                tableRepository, feedbackRepository, locationRepository, userRepository, staffRepository);
     }
 
     @Test

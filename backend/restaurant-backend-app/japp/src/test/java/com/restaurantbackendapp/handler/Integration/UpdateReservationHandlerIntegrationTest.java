@@ -21,6 +21,7 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
 import java.time.LocalDate;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -52,11 +53,11 @@ class UpdateReservationHandlerIntegrationTest {
     private static final String FUTURE_END_TIME = "2099-01-01T13:30:00.000Z";
     private static final String PAST_START_TIME = "2000-01-01T12:00:00.000Z";
     private static final String PAST_END_TIME = "2000-01-01T13:30:00.000Z";
-
+    private static final String STAFF_TABLE_NAME = "StaffEmailList";
+    private static final Map<String, String> createdStaff = new HashMap<>();
     // Valid 90-minute update body
     private static final String VALID_UPDATE_BODY =
             "{\"date\":\"2099-01-01\",\"timeFrom\":\"15:00\",\"timeTo\":\"16:30\",\"guestsNumber\":\"3\"}";
-
     private static final Map<String, String> createdReservations = new HashMap<>();
 
     @BeforeAll
@@ -84,7 +85,7 @@ class UpdateReservationHandlerIntegrationTest {
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);
             when(context.getLogger()).thenReturn(logger);
-
+            createStaffInDynamoDB(WAITER_EMAIL, LOCATION_ID);
             System.out.println("UpdateReservationHandlerIntegrationTest setUp completed");
 
         } catch (Exception e) {
@@ -100,14 +101,17 @@ class UpdateReservationHandlerIntegrationTest {
         var feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
         var locationRepository = new LocationRepository(dynamoDB, tablePrefix);
         var userRepository = new UserRepository(dynamoDB, tablePrefix);
+        var staffRepository = new com.restaurantbackendapp.repository.StaffRepository(dynamoDB, tablePrefix);
 
-        var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository, userRepository);
+        var reservationService = new ReservationService(reservationRepository,
+                tableRepository, feedbackRepository, locationRepository, userRepository, staffRepository);
         return new UpdateReservationHandler(objectMapper, reservationService);
     }
 
     @AfterAll
     static void tearDown() {
         createdReservations.values().forEach(UpdateReservationHandlerIntegrationTest::deleteReservationFromDynamoDB);
+        createdStaff.values().forEach(UpdateReservationHandlerIntegrationTest::deleteStaffFromDynamoDB);
         dynamoDB.close();
     }
 
@@ -121,7 +125,18 @@ class UpdateReservationHandlerIntegrationTest {
         ctx.setAuthorizer(Map.of("claims", Map.of("email", callerEmail)));
         request.setRequestContext(ctx);
 
+        String role = "CUSTOMER";
+        if (callerEmail.equals(WAITER_EMAIL) || callerEmail.equals(OTHER_EMAIL)) {
+            role = "WAITER";
+        }
+
+        String payload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(("{\"email\":\"" + callerEmail + "\",\"cognito:groups\":[\"" + role + "\"]}").getBytes());
+        String fakeToken = "header." + payload + ".signature";
+
+        request.setHeaders(Map.of("Authorization", "Bearer " + fakeToken));
         request.setBody(body);
+
         return request;
     }
 
@@ -179,6 +194,30 @@ class UpdateReservationHandlerIntegrationTest {
         }
     }
 
+    private static void createStaffInDynamoDB(String email, String locationId) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("email", AttributeValue.builder().s(email).build());
+        item.put("locationId", AttributeValue.builder().s(locationId).build());
+        item.put("role", AttributeValue.builder().s("WAITER").build());
+
+        dynamoDB.putItem(PutItemRequest.builder()
+                .tableName(tablePrefix + "-" + STAFF_TABLE_NAME)
+                .item(item)
+                .build());
+
+        createdStaff.put(email, email);
+    }
+
+    private static void deleteStaffFromDynamoDB(String email) {
+        try {
+            dynamoDB.deleteItem(DeleteItemRequest.builder()
+                    .tableName(tablePrefix + "-" + STAFF_TABLE_NAME)
+                    .key(Map.of("email", AttributeValue.builder().s(email).build()))
+                    .build());
+        } catch (Exception e) {
+            System.out.println("Could not delete staff: " + email);
+        }
+    }
     // ===== SUCCESS =====
 
     @Test
@@ -351,7 +390,7 @@ class UpdateReservationHandlerIntegrationTest {
         String reservationId = "integ-update-400-past-" + UUID.randomUUID();
         createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, PAST_START_TIME, PAST_END_TIME, ReservationStatus.RESERVED);
 
-        String body = "{\"date\":\"2000-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        String body = "{\"date\":\"2028-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", reservationId)
         );
