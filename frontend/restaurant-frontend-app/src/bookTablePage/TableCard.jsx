@@ -3,9 +3,12 @@ import greenTime from './icons/greenTime.svg';
 import greenPlus from './icons/greenPlus.svg';
 import { formatTime } from "./formatTime";
 
-const TableCard = ({ table, displayDate, onSlotClick, onShowAll }) => {
+const TableCard = ({ table, index, displayDate, onSlotClick, onShowAll }) => {
   return (
-    <div className='flex items-center w-[664px]'>
+    <div
+      className='flex items-center w-[664px] opacity-0 animate-fade-in-up'
+      style={{ animationDelay: `${index * 150}ms` }}
+    >
       <img
         src={table.locationImgUrl}
         alt="Location"

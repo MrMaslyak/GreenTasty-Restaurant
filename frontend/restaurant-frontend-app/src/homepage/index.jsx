@@ -1,6 +1,7 @@
 import bgImage from './background.jpg';
 import LocationsList from "./LocationsList";
 import DishesList from "./DishesList";
+import { Link } from "react-router-dom";
 
 const Homepage = () => {
 
@@ -20,10 +21,10 @@ const Homepage = () => {
               <p className='text-body text-neutral-0'>Our diverse menu includes vegetarian and vegan options, crafted to
                 highlight the rich flavors of Georgian cuisine with a modern twist.</p>
             </div>
-            <button
-              className="bg-green-200 w-full h-[56px] text-neutral-0 text-button py-2 px-4 rounded-lg hover:bg-green-300">
+            <Link to='/menu'
+              className="bg-green-200 w-full h-[56px] text-neutral-0 py-2 px-4 rounded-lg hover:bg-green-300 flex items-center justify-center text-button">
               View Menu
-            </button>
+            </Link>
           </div>
         </div>
       </div>

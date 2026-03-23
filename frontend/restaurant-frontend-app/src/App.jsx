@@ -13,6 +13,7 @@ import ScrollToTop from "./topScroller";
 import BookTablePage from "./bookTablePage";
 import ReservationsPage from "./reservationsPage";
 import ProtectedRoute from "./auth/ProtectedRoute";
+import MenuPage from "./menuPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -35,6 +36,7 @@ function App() {
               <Route path='/' element={<Homepage/>}/>
               <Route path='/locations/:id' element={<LocationPage/>}/>
               <Route path='/book' element={<BookTablePage/>}/>
+              <Route path='/menu' element={<MenuPage/>}/>
 
               <Route element={<ProtectedRoute/>}>
                 <Route path='/reservations' element={<ReservationsPage/>}/>

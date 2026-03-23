@@ -28,12 +28,15 @@ const CustomerReservationsList = ({ data, onCancel, onEdit }) => {
   return (
     <>
       <div className='w-full max-w-[1360px] mx-auto mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8'>
-        {data.map((item) => {
+        {data.map((item, index) => {
           const status = formatStatus(item.status);
 
           return (
-            <div key={item.reservationId}
-                 className='flex flex-col w-[432px] h-[256px] rounded-[24px] p-6 justify-between bg-neutral-0 shadow-neutral-card'>
+            <div
+              key={item.reservationId}
+              className='flex flex-col w-[432px] h-[256px] rounded-[24px] p-6 justify-between bg-neutral-0 shadow-neutral-card opacity-0 animate-fade-in-up'
+              style={{ animationDelay: `${index * 150}ms` }}
+            >
               <div className='flex w-full justify-between'>
                 <div className='flex flex-col gap-2'>
                   <div className='flex items-center w-full gap-2'>

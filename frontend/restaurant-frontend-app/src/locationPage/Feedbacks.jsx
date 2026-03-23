@@ -4,14 +4,22 @@ import paginationArrow from './paginationArrow.svg';
 import star from './star.svg';
 import anonymous from './anonymousAvatar.svg';
 import { useFeedbacks } from "./api";
+import ListLoader from "../menuPage/ListLoader";
 
 const Feedbacks = ({ locationId }) => {
   const [queryParams, setQueryParams] = useState({
     type: "SERVICE_QUALITY",
     page: 0,
     size: 4,
-    sort: null
+    sort: 'date,desc'
   });
+
+  const sortOptions = [
+    { label: 'Top rated first', value: 'rate,desc' },
+    { label: 'Low rated first', value: 'rate,asc' },
+    { label: 'Newest first', value: 'date,desc' },
+    { label: 'Oldest first', value: 'date,asc' }
+  ];
 
   const updateParams = (newParams) => {
     setQueryParams((prev) => ({ ...prev, ...newParams }));
@@ -56,15 +64,17 @@ const Feedbacks = ({ locationId }) => {
           <div className='flex items-center gap-4'>
             <span className='text-body-bold'>Sort by:</span>
             <SortDropdown
+              options={sortOptions}
               value={queryParams.sort}
               onChange={(val) => updateParams({ sort: val || null, page: 0 })}
+              width='w-[147px]'
             />
           </div>
 
         </div>
 
         {isLoading && (
-          <h2 className='h-[324px] text-body-bold pt-5'>Loading feedbacks.</h2>
+          <ListLoader height='min-h-[380px]'/>
         )}
 
         {isError && (
