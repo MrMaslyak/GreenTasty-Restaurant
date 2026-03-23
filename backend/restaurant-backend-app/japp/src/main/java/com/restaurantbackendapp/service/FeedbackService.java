@@ -1,12 +1,13 @@
 package com.restaurantbackendapp.service;
 
+import com.restaurantbackendapp.model.enums.FeedbackType;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.SortObject;
 import com.restaurantbackendapp.repository.FeedbackRepository;
 import com.restaurantbackendapp.util.PaginationSortUtils;
-import javax.inject.Inject;
 
+import javax.inject.Inject;
 import java.util.List;
 import java.util.Map;
 
@@ -19,8 +20,9 @@ public class FeedbackService {
     }
 
     public PageFeedbackListResponse getFeedbacks(String locationId, Map<String, String> queryParams, List<String> sortParams) {
-        String type = queryParams != null ? queryParams.get("type") : null;
-        if (!isValidFeedbackType(type)) {
+        String typeStr = queryParams != null ? queryParams.get("type") : null;
+        FeedbackType type = tryParseFeedbackType(typeStr);
+        if (type == null) {
             throw new IllegalArgumentException("Missing or invalid 'type' query parameter. Must be CUISINE_EXPERIENCE or SERVICE_QUALITY");
         }
 
@@ -49,8 +51,18 @@ public class FeedbackService {
         );
     }
 
-    public static boolean isValidFeedbackType(String type) {
-        return type != null && (type.equals("CUISINE_EXPERIENCE") || type.equals("SERVICE_QUALITY"));
+    /**
+     * Try to parse FeedbackType from a string.
+     *
+     * @param type The string to parse
+     * @return FeedbackType value if successful, null if no such value exists
+     */
+    public static FeedbackType tryParseFeedbackType(String type) {
+        try {
+            return FeedbackType.valueOf(type);
+        } catch (IllegalArgumentException | NullPointerException e) {
+            return null;
+        }
     }
 
     /**
@@ -62,7 +74,8 @@ public class FeedbackService {
         if (queryParams != null && queryParams.containsKey("page")) {
             try {
                 page = Integer.parseInt(queryParams.get("page"));
-            } catch (NumberFormatException ignored) {}
+            } catch (NumberFormatException ignored) {
+            }
         }
         return Math.max(page, 0);
     }
@@ -76,7 +89,8 @@ public class FeedbackService {
         if (queryParams != null && queryParams.containsKey("size")) {
             try {
                 size = Integer.parseInt(queryParams.get("size"));
-            } catch (NumberFormatException ignored) {}
+            } catch (NumberFormatException ignored) {
+            }
         }
         return size > 0 ? size : 20;
     }

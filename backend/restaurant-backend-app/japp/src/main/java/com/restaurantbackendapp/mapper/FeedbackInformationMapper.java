@@ -1,5 +1,6 @@
 package com.restaurantbackendapp.mapper;
 
+import com.restaurantbackendapp.model.enums.FeedbackType;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -10,7 +11,7 @@ public class FeedbackInformationMapper {
     private FeedbackInformationMapper() {
     }
 
-    public static FeedbackInformation feedbackFromAttributeValues(Map<String, AttributeValue> feedbackItem) {
+    public static FeedbackInformation fromAttributeValue(Map<String, AttributeValue> feedbackItem) {
         String feedbackId = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "feedbackId");
         String comment = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "comment");
         String createdAt = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "createdAt");
@@ -20,7 +21,8 @@ public class FeedbackInformationMapper {
         Boolean isModerated = DynamoDbAttributeHelper.getBooleanOrNull(feedbackItem, "isModerated");
         String locationId = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "locationId");
         Integer rating = DynamoDbAttributeHelper.getIntegerOrNull(feedbackItem, "rating");
-        String type = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "type");
+        String typeStr = DynamoDbAttributeHelper.getStringOrEmpty(feedbackItem, "type");
+        FeedbackType type = tryParseFeedbackType(typeStr);
 
         return new FeedbackInformation(
                 feedbackId,
@@ -34,5 +36,13 @@ public class FeedbackInformationMapper {
                 rating,
                 type
         );
+    }
+
+    private static FeedbackType tryParseFeedbackType(String type) {
+        try {
+            return FeedbackType.valueOf(type);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }
