@@ -13,10 +13,7 @@ import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
-import com.restaurantbackendapp.repository.FeedbackRepository;
-import com.restaurantbackendapp.repository.LocationRepository;
-import com.restaurantbackendapp.repository.ReservationRepository;
-import com.restaurantbackendapp.repository.TableRepository;
+import com.restaurantbackendapp.repository.*;
 import com.restaurantbackendapp.service.ReservationService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
@@ -104,8 +101,9 @@ class GetReservationIntegrationTest {
         var tableRepository = new TableRepository(dynamoDB, tablePrefix);
         var feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
         var locationRepository = new LocationRepository(dynamoDB, tablePrefix);
+        var userRepository = new UserRepository(dynamoDB, tablePrefix);
 
-        var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository);
+        var reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository, userRepository);
         return new GetReservationHandler(reservationService, objectMapper);
     }
 

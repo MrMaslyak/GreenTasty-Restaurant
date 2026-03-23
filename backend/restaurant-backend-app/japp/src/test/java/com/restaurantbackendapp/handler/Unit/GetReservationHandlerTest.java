@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.reservations.GetReservationHandler;
+import com.restaurantbackendapp.model.enums.ClientType;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.query.ReservationsQuery;
@@ -224,6 +225,8 @@ class GetReservationHandlerTest {
                 4,
                 1,
                 "waiter-1",
+                ClientType.CUSTOMER,
+                "John Doe",
                 List.of()
         );
     }

@@ -11,10 +11,7 @@ import com.restaurantbackendapp.model.request.ReservationClientRequest;
 import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
 import com.restaurantbackendapp.model.response.UpdateReservationResponse;
-import com.restaurantbackendapp.repository.FeedbackRepository;
-import com.restaurantbackendapp.repository.LocationRepository;
-import com.restaurantbackendapp.repository.ReservationRepository;
-import com.restaurantbackendapp.repository.TableRepository;
+import com.restaurantbackendapp.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,11 +45,14 @@ public class ReservationServiceTest {
     @Mock
     private LocationRepository locationRepository;
 
+    @Mock
+    private UserRepository userRepository;
+
     private ReservationService reservationService;
 
     @BeforeEach
     void setUp() {
-        reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository);
+        reservationService = new ReservationService(reservationRepository, tableRepository, feedbackRepository, locationRepository, userRepository);
     }
 
     @Test

@@ -5,6 +5,8 @@ import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.RestaurantTable;
+import com.restaurantbackendapp.model.User;
+import com.restaurantbackendapp.model.enums.ClientType;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.query.ReservationsQuery;
@@ -14,10 +16,7 @@ import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
 import com.restaurantbackendapp.model.response.UpdateReservationResponse;
-import com.restaurantbackendapp.repository.FeedbackRepository;
-import com.restaurantbackendapp.repository.LocationRepository;
-import com.restaurantbackendapp.repository.ReservationRepository;
-import com.restaurantbackendapp.repository.TableRepository;
+import com.restaurantbackendapp.repository.*;
 import com.restaurantbackendapp.service.reservationstrategy.CustomerFetchStrategy;
 import com.restaurantbackendapp.service.reservationstrategy.ReservationFetchStrategy;
 import com.restaurantbackendapp.service.reservationstrategy.WaiterFetchStrategy;
@@ -39,6 +38,7 @@ public class ReservationService {
     private final TableRepository tableRepository;
     private final FeedbackRepository feedbackRepository;
     private final LocationRepository locationRepository;
+    private final UserRepository userRepository;
 
     private static final EnumMap<UserRole, ReservationFetchStrategy> fetchStrategies = new EnumMap<>(Map.of(
             UserRole.CUSTOMER, new CustomerFetchStrategy(),
@@ -49,11 +49,13 @@ public class ReservationService {
     public ReservationService(ReservationRepository reservationRepository,
                               TableRepository tableRepository,
                               FeedbackRepository feedbackRepository,
-                              LocationRepository locationRepository) {
+                              LocationRepository locationRepository,
+                              UserRepository userRepository) {
         this.reservationRepository = reservationRepository;
         this.tableRepository = tableRepository;
         this.feedbackRepository = feedbackRepository;
         this.locationRepository = locationRepository;
+        this.userRepository = userRepository;
     }
 
     public List<ReservationDetailResponse> getReservations(String email, UserRole role, ReservationsQuery query) throws ItemNotFoundException {
@@ -75,6 +77,7 @@ public class ReservationService {
 
         var locationAddressCache = new HashMap<String, String>();
         var tableCache = new HashMap<String, RestaurantTable>();
+        var clientCache = new HashMap<String, String>();
         for (var reservation : reservations) {
             RestaurantTable table;
             if (tableCache.containsKey(reservation.tableId)) {
@@ -97,6 +100,22 @@ public class ReservationService {
             String endTime = extractTime(reservation.endTime);
             String timeSlot = startTime + " - " + endTime;
 
+            ClientType clientType = reservation.createdBy == UserRole.CUSTOMER ? ClientType.CUSTOMER : ClientType.ANONYMOUS;
+
+            String clientName = null;
+            if (clientCache.containsKey(reservation.customerId)) {
+                clientName = clientCache.get(reservation.customerId);
+            } else {
+                var createdById = reservation.createdBy == UserRole.CUSTOMER ? reservation.customerId : reservation.waiterId;
+                Optional<User> optUser = userRepository.findById(createdById);
+                if (optUser.isPresent()) {
+                    var user = optUser.get();
+                    clientName = String.format("%s %s", user.firstName(), user.lastName());
+                    clientCache.put(createdById, clientName);
+                }
+            }
+
+
             ReservationDetailResponse response = new ReservationDetailResponse(
                     reservation.reservationId,
                     reservation.status,
@@ -109,6 +128,8 @@ public class ReservationService {
                     tableCapacity,
                     preOrder,
                     reservation.waiterId,
+                    clientType,
+                    clientName,
                     feedbacks
             );
 

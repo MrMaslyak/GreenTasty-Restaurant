@@ -1,25 +1,14 @@
 package com.restaurantbackendapp.model;
 
-public class User {
-    public String userId;
-    public String email;
-    public String firstName;
-    public String lastName;
-    public String role;
-    public String photoUrl;
-    public String createdAt;
-    public String updatedAt;
+import com.restaurantbackendapp.model.enums.UserRole;
 
-    public User(String userId, String email, String firstName,
-                String lastName, String role, String photoUrl,
-                String createdAt, String updatedAt) {
-        this.userId = userId;
-        this.email = email;
-        this.firstName = firstName;
-        this.lastName = lastName;
-        this.role = role;
-        this.photoUrl = photoUrl;
-        this.createdAt = createdAt;
-        this.updatedAt = updatedAt;
-    }
+public record User(String userId,
+                   String email,
+                   UserRole userRole,
+                   String firstName,
+                   String lastName,
+                   String avatarUrl,
+                   String createdAt,
+                   String updatedAt) {
+
 }
