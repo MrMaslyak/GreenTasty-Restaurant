@@ -38,4 +38,9 @@ public class ServicesModule {
     DishService provideDishService(DishRepository dishRepository, LocationRepository locationRepository) {
         return new DishService(dishRepository, locationRepository);
     }
+
+    @Provides
+    MenuService provideDMenuService(DishRepository dishRepository) {
+        return new MenuService(dishRepository);
+    }
 }
