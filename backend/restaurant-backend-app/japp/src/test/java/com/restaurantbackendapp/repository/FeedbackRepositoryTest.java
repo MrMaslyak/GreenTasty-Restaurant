@@ -1,5 +1,6 @@
 package com.restaurantbackendapp.repository;
 
+import com.restaurantbackendapp.model.Feedback;
 import com.restaurantbackendapp.model.enums.FeedbackType;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
@@ -11,9 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.core.pagination.sync.SdkIterable;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
-import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.model.*;
 import software.amazon.awssdk.services.dynamodb.paginators.QueryIterable;
 
 import java.util.Collections;
@@ -166,6 +165,54 @@ public class FeedbackRepositoryTest {
                 feedbackRepository.getFeedbacksByReservationId("res-001"));
     }
 
+    @Test
+    @DisplayName("Should save feedback with expected PutItemRequest")
+    void shouldSaveFeedbackSuccessfully() {
+        Feedback feedback = createFeedback();
+
+        feedbackRepository.save(feedback);
+
+        verify(dynamoDbClient, times(1)).putItem(any(PutItemRequest.class));
+    }
+
+    @Test
+    @DisplayName("Should propagate exception when DynamoDB fails on save")
+    void shouldPropagateDynamoDbExceptionOnSave() {
+        doThrow(new RuntimeException("Save failed"))
+                .when(dynamoDbClient)
+                .putItem(any(PutItemRequest.class));
+
+        assertThrows(RuntimeException.class, () -> feedbackRepository.save(createFeedback()));
+    }
+
+    @Test
+    @DisplayName("Should update feedback with expected UpdateItemRequest")
+    void shouldUpdateFeedbackSuccessfully() {
+        feedbackRepository.update(
+                "fb-123",
+                "Updated comment",
+                5,
+                "updated-avatar.jpg",
+                "Jane",
+                "Smith",
+                true,
+                FeedbackType.CUISINE_EXPERIENCE
+        );
+
+        verify(dynamoDbClient, times(1)).updateItem(any(UpdateItemRequest.class));
+    }
+
+    @Test
+    @DisplayName("Should propagate exception when DynamoDB fails on update")
+    void shouldPropagateDynamoDbExceptionOnUpdate() {
+        doThrow(new RuntimeException("Update failed"))
+                .when(dynamoDbClient)
+                .updateItem(any(UpdateItemRequest.class));
+
+        assertThrows(RuntimeException.class, () ->
+                feedbackRepository.update("fb-123", "comment", 3, "avatar.jpg", "John", "Doe", false, FeedbackType.SERVICE_QUALITY));
+    }
+
     private Map<String, AttributeValue> createLocationFeedbackItem(String id, String comment, int rating, String firstName, String avatarUrl) {
         return Map.of(
                 "feedbackId", AttributeValue.builder().s(id).build(),
@@ -192,4 +239,23 @@ public class FeedbackRepositoryTest {
                 "type", AttributeValue.builder().s("CUISINE_EXPERIENCE").build()
         );
     }
+
+    private Feedback createFeedback() {
+        return new Feedback(
+                "fb-123",
+                "res-123",
+                "loc-123",
+                "avatar.jpg",
+                FeedbackType.SERVICE_QUALITY,
+                4,
+                "Great service",
+                "John",
+                "Doe",
+                true,
+                false,
+                "2026-03-01T10:00:00",
+                "2026-03-01T10:00:00"
+        );
+    }
 }
+
