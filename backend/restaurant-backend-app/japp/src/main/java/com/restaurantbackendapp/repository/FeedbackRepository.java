@@ -2,13 +2,18 @@ package com.restaurantbackendapp.repository;
 
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import com.restaurantbackendapp.mapper.FeedbackInformationMapper;
+import com.restaurantbackendapp.mapper.FeedbackMapper;
 import com.restaurantbackendapp.mapper.FeedbackResponseMapper;
+import com.restaurantbackendapp.model.Feedback;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
-import javax.inject.Inject;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.*;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
+import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 
+import javax.inject.Inject;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -23,18 +28,34 @@ import java.util.stream.Collectors;
 public class FeedbackRepository {
     private final DynamoDbClient dynamoDB;
     private final String TABLE_PREFIX;
+    private final String tableName;
 
     /**
      * Constructs a new FeedbackRepository.
      *
      * @param dynamoDB    The AWS DynamoDB client used to execute database requests.
      * @param tablePrefix The environment-specific prefix for the DynamoDB table, injected
-     * dynamically based on the deployment configuration.
+     *                    dynamically based on the deployment configuration.
      */
     @Inject
     public FeedbackRepository(DynamoDbClient dynamoDB, @TablePrefix String tablePrefix) {
         this.dynamoDB = dynamoDB;
         this.TABLE_PREFIX = tablePrefix;
+        this.tableName = TABLE_PREFIX + "-Feedback";
+    }
+
+    /**
+     * Save a feedback to DynamoDb table. The feedback is assumed to have all the required fields.
+     *
+     * @param feedback The feedback to save.
+     */
+    public void save(Feedback feedback) {
+        var request = PutItemRequest.builder()
+                .tableName(tableName)
+                .item(FeedbackMapper.toAttributeValue(feedback))
+                .conditionExpression("attribute_not_exists(feedbackId)")
+                .build();
+        dynamoDB.putItem(request);
     }
 
     /**
@@ -53,7 +74,7 @@ public class FeedbackRepository {
      * @return A {@link List} of {@link FeedbackByLocationResponse} objects containing the filtered feedback.
      * Returns an empty list if no matching feedbacks are found.
      * @throws software.amazon.awssdk.services.dynamodb.model.DynamoDbException if the AWS SDK encounters
-     * a service or network error during the query operation.
+     *                                                                          a service or network error during the query operation.
      */
     public List<FeedbackByLocationResponse> getFeedbacksByLocationIdIndex(String locationId, String type) {
         Map<String, AttributeValue> expressionAttributeValues = Map.of(
@@ -62,7 +83,7 @@ public class FeedbackRepository {
         );
 
         QueryRequest queryRequest = QueryRequest.builder()
-                .tableName(TABLE_PREFIX + "-Feedback")
+                .tableName(tableName)
                 .indexName("locationId-index")
                 .keyConditionExpression("locationId = :locId")
                 .filterExpression("#typ = :typeVal")
@@ -93,7 +114,7 @@ public class FeedbackRepository {
      */
     public List<FeedbackInformation> getFeedbacksByReservationId(String reservationId) {
         QueryRequest queryRequest = QueryRequest.builder()
-                .tableName(TABLE_PREFIX + "-Feedback")
+                .tableName(tableName)
                 .indexName("reservationId-index")
                 .keyConditionExpression("reservationId = :reservationId")
                 .projectionExpression("feedbackId, #comm, createdAt, firstName, lastName, isAnonymous, isModerated, locationId, #rate, #typ")
