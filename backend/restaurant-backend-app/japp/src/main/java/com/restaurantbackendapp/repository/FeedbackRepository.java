@@ -91,7 +91,7 @@ public class FeedbackRepository {
                         ":type", DynamoDbMapper.str(type.toString()),
                         ":ua", DynamoDbMapper.str(LocalDateTime.now().toString())
                 ))
-                .conditionExpression("attribute_exists(reservationId)")
+                .conditionExpression("attribute_exists(feedbackId)")
                 .build();
 
         dynamoDB.updateItem(request);
