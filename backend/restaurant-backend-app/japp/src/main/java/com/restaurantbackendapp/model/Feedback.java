@@ -2,6 +2,9 @@ package com.restaurantbackendapp.model;
 
 import com.restaurantbackendapp.model.enums.FeedbackType;
 
+/**
+ * General-purpose Feedback model that represents a Feedback object in the database
+ */
 public record Feedback(
         String feedbackId,
         String reservationId,
