@@ -569,6 +569,22 @@
           "default_error_pattern": true,
           "enable_proxy": true
         }
+      },
+      "/customers/options": {
+        "enable_cors": true,
+        "GET": {
+          "authorization_type": "tm5-user-pool-authorizer",
+          "authorization_scopes": [],
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
       }
     },
     "tags": {
@@ -604,8 +620,8 @@
             "s3:DeleteObject"
           ],
           "Resource": [
-            "arn:aws:s3:::tm5-team-5-swagger-bucket-dev",
-            "arn:aws:s3:::tm5-team-5-swagger-bucket-dev/*"
+            "arn:aws:s3:::team-5-swagger-bucket",
+            "arn:aws:s3:::team-5-swagger-bucket/*"
           ],
           "Condition": {
             "IpAddress": {
@@ -643,8 +659,8 @@
             "s3:DeleteObject"
           ],
           "Resource": [
-            "arn:aws:s3:::tm5-team-5-images-bucket-dev",
-            "arn:aws:s3:::tm5-team-5-images-bucket-dev/*"
+            "arn:aws:s3:::team-5-images-bucket",
+            "arn:aws:s3:::team-5-images-bucket/*"
           ],
           "Condition": {
             "IpAddress": {

@@ -13,6 +13,7 @@ fi
 # Configuration
 REGION="eu-north-1"
 POOL_NAME="tm5-user-pool"
+TABLE_NAME="test-Users"
 
 echo "Registering users..."
 
@@ -34,7 +35,7 @@ set_avatar_url() {
     local AVATAR_URL=$2
 
     aws dynamodb update-item \
-        --table-name "dev-Users" \
+        --table-name "$TABLE_NAME" \
         --key "{\"userId\": {\"S\": \"$EMAIL\"}}" \
         --update-expression "SET avatarUrl = :url" \
         --expression-attribute-values "{\":url\": {\"S\": \"$AVATAR_URL\"}}" \
@@ -87,14 +88,17 @@ register_user() {
 
     local CREATED_AT=$(python3 -c "from datetime import datetime, timezone; print(datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))")
 
+    local SEARCH_STRING=$(echo "$FIRST_NAME $LAST_NAME $EMAIL" | tr '[:upper:]' '[:lower:]')
+
     # Save user directly to DynamoDB
     aws dynamodb put-item \
-        --table-name "test-Users" \
+        --table-name "$TABLE_NAME" \
         --item "{
             \"userId\": {\"S\": \"$EMAIL\"},
             \"email\": {\"S\": \"$EMAIL\"},
             \"firstName\": {\"S\": \"$FIRST_NAME\"},
             \"lastName\": {\"S\": \"$LAST_NAME\"},
+            \"searchString\": {\"S\": \"$SEARCH_STRING\"},
             \"role\": {\"S\": \"$GROUP\"},
             \"avatarUrl\": {\"S\": \"$AVATAR_URL\"},
             \"createdAt\": {\"S\": \"$CREATED_AT\"},
