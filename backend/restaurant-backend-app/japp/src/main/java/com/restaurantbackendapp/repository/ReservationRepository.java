@@ -1,7 +1,6 @@
 package com.restaurantbackendapp.repository;
 
 import com.restaurantbackendapp.di.annotation.TablePrefix;
-import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.mapper.ReservationMapper;
 import com.restaurantbackendapp.model.Reservation;
@@ -147,10 +146,15 @@ public class ReservationRepository {
      * @return A list of reservations
      */
     public List<Reservation> findByWaiterId(String waiterId) {
+        String filter = "#s <> :canceled";
+
         QueryRequest queryRequest = QueryRequest.builder()
                 .tableName(tableFullName)
                 .indexName("waiterId-startTime-index")
                 .keyConditionExpression("waiterId = :waiterId")
+                .filterExpression(filter)
+                .expressionAttributeValues(Map.of(":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())))
+                .expressionAttributeNames(Map.of("#s", "status"))
                 .expressionAttributeValues(Map.of(":waiterId", DynamoDbMapper.str(waiterId)))
                 .build();
         QueryResponse queryResponse = dynamoDB.query(queryRequest);
@@ -170,11 +174,16 @@ public class ReservationRepository {
      * @return A list of reservations
      */
     public List<Reservation> findByWaiterIdAndDateTime(String waiterId, LocalDate date, LocalTime time) {
+        String filter = "#s <> :canceled";
+
         var dateTimeStr = LocalDateTime.of(date, time).toString();
         QueryRequest queryRequest = QueryRequest.builder()
                 .tableName(tableFullName)
                 .indexName("waiterId-startTime-index")
                 .keyConditionExpression("waiterId = :waiterId AND startTime = :dateTime)")
+                .filterExpression(filter)
+                .expressionAttributeValues(Map.of(":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())))
+                .expressionAttributeNames(Map.of("#s", "status"))
                 .expressionAttributeValues(Map.of(
                         ":waiterId", DynamoDbMapper.str(waiterId),
                         ":dateTime", DynamoDbMapper.str(dateTimeStr)
@@ -196,10 +205,15 @@ public class ReservationRepository {
      * @return A list of reservations
      */
     public List<Reservation> findByWaiterIdAndDate(String waiterId, LocalDate date) {
+        String filter = "#s <> :canceled";
+
         QueryRequest queryRequest = QueryRequest.builder()
                 .tableName(tableFullName)
                 .indexName("waiterId-startTime-index")
                 .keyConditionExpression("waiterId = :waiterId AND begins_with(startTime, :date)")
+                .filterExpression(filter)
+                .expressionAttributeValues(Map.of(":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())))
+                .expressionAttributeNames(Map.of("#s", "status"))
                 .expressionAttributeValues(Map.of(
                         ":waiterId", DynamoDbMapper.str(waiterId),
                         ":date", DynamoDbMapper.str(date.toString())
