@@ -153,9 +153,11 @@ public class ReservationRepository {
                 .indexName("waiterId-startTime-index")
                 .keyConditionExpression("waiterId = :waiterId")
                 .filterExpression(filter)
-                .expressionAttributeValues(Map.of(":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())))
                 .expressionAttributeNames(Map.of("#s", "status"))
-                .expressionAttributeValues(Map.of(":waiterId", DynamoDbMapper.str(waiterId)))
+                .expressionAttributeValues(Map.of(
+                        ":waiterId", DynamoDbMapper.str(waiterId),
+                        ":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())
+                ))
                 .build();
         QueryResponse queryResponse = dynamoDB.query(queryRequest);
 
@@ -180,13 +182,13 @@ public class ReservationRepository {
         QueryRequest queryRequest = QueryRequest.builder()
                 .tableName(tableFullName)
                 .indexName("waiterId-startTime-index")
-                .keyConditionExpression("waiterId = :waiterId AND startTime = :dateTime)")
+                .keyConditionExpression("waiterId = :waiterId AND startTime = :dateTime")
                 .filterExpression(filter)
-                .expressionAttributeValues(Map.of(":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())))
                 .expressionAttributeNames(Map.of("#s", "status"))
                 .expressionAttributeValues(Map.of(
                         ":waiterId", DynamoDbMapper.str(waiterId),
-                        ":dateTime", DynamoDbMapper.str(dateTimeStr)
+                        ":dateTime", DynamoDbMapper.str(dateTimeStr),
+                        ":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())
                 ))
                 .build();
 
@@ -212,11 +214,11 @@ public class ReservationRepository {
                 .indexName("waiterId-startTime-index")
                 .keyConditionExpression("waiterId = :waiterId AND begins_with(startTime, :date)")
                 .filterExpression(filter)
-                .expressionAttributeValues(Map.of(":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())))
                 .expressionAttributeNames(Map.of("#s", "status"))
                 .expressionAttributeValues(Map.of(
                         ":waiterId", DynamoDbMapper.str(waiterId),
-                        ":date", DynamoDbMapper.str(date.toString())
+                        ":date", DynamoDbMapper.str(date.toString()),
+                        ":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())
                 ))
                 .build();
 
@@ -357,8 +359,14 @@ public class ReservationRepository {
             LocalTime requestedTo = LocalTime.parse(timeTo);
 
             for (var res : reservations) {
-                LocalTime exFrom = tryParseIsoDateTime(res.get("startTime").s()).toLocalTime();
-                LocalTime exTo = tryParseIsoDateTime(res.get("endTime").s()).toLocalTime().plusMinutes(TIME_TO_CLEAN_MIN);
+                OffsetDateTime existingStart = tryParseIsoDateTime(res.get("startTime").s());
+                OffsetDateTime existingEnd = tryParseIsoDateTime(res.get("endTime").s());
+                if (existingStart == null || existingEnd == null) {
+                    continue;
+                }
+
+                LocalTime exFrom = existingStart.toLocalTime();
+                LocalTime exTo = existingEnd.toLocalTime().plusMinutes(TIME_TO_CLEAN_MIN);
 
                 if (requestedFrom.isBefore(exTo) && requestedTo.isAfter(exFrom)) {
                     return true;
