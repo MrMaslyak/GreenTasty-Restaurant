@@ -1,5 +1,6 @@
 package com.restaurantbackendapp.di;
 
+import com.restaurantbackendapp.handler.users.CustomerHandler;
 import com.restaurantbackendapp.repository.*;
 import com.restaurantbackendapp.service.*;
 import dagger.Module;
@@ -37,5 +38,10 @@ public class ServicesModule {
     @Provides
     DishService provideDishService(DishRepository dishRepository, LocationRepository locationRepository) {
         return new DishService(dishRepository, locationRepository);
+    }
+
+    @Provides
+    UserService provideUserService(UserRepository userRepository) {
+        return new UserService(userRepository);
     }
 }

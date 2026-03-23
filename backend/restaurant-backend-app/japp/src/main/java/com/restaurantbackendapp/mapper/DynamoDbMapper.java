@@ -34,6 +34,7 @@ public class DynamoDbMapper {
         item.put("email",     str(email));
         item.put("firstName", str(firstName));
         item.put("lastName",  str(lastName));
+        item.put("searchString",  str(firstName + " " + lastName + " " + email));
         item.put("role",      str(role));
         item.put("createdAt", str(now));
         item.put("updatedAt", str(now));
