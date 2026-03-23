@@ -10,6 +10,7 @@ import software.amazon.awssdk.services.dynamodb.model.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Repository for managing Dish entities within the MenuItems DynamoDB table.
@@ -107,5 +108,49 @@ public class DishRepository {
         return queryResponse.items().stream()
                 .map(DishResponseMapper::fromAttributeValue)
                 .toList();
+    }
+
+    /**
+     * Retrieves all dishes from the menu, optionally filtered by dish type.
+     *
+     * @param dishType Optional filter by dish type (APPETIZER, MAIN_COURSE, DESSERT).
+     *                 If null — returns all dishes.
+     * @return A list of all matching dishes.
+     */
+    public List<DishResponse> findAll(String dishType) {
+        ScanRequest.Builder builder = ScanRequest.builder()
+                .tableName(TABLE_PREFIX + "-MenuItems");
+
+        if (dishType != null && !dishType.isEmpty()) {
+            builder.filterExpression("dishType = :dishType")
+                    .expressionAttributeValues(Map.of(
+                            ":dishType", AttributeValue.builder().s(dishType).build()
+                    ));
+        }
+
+        ScanResponse response = dynamoDB.scan(builder.build());
+
+        return response.items().stream()
+                .map(DishResponseMapper::fromAttributeValue)
+                .toList();
+    }
+
+    /**
+     * Retrieves a single dish by its unique identifier.
+     *
+     * @param dishId The unique identifier of the dish.
+     * @return An Optional containing the dish if found, or empty if not.
+     */
+    public Optional<DishResponse> findById(String dishId) {
+        GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
+                .tableName(TABLE_PREFIX + "-MenuItems")
+                .key(Map.of("dishId", AttributeValue.builder().s(dishId).build()))
+                .build());
+
+        if (!response.hasItem()) {
+            return Optional.empty();
+        }
+
+        return Optional.of(DishResponseMapper.fromAttributeValue(response.item()));
     }
 }

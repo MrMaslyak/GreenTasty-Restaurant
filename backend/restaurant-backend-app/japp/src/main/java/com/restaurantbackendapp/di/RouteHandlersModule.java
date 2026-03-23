@@ -9,6 +9,8 @@ import com.restaurantbackendapp.handler.dishes.GetSpecialityDishesHandler;
 import com.restaurantbackendapp.handler.locations.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.handler.locations.GetLocationOptionsHandler;
 import com.restaurantbackendapp.handler.locations.GetLocationsHandler;
+import com.restaurantbackendapp.handler.menu.GetDishByIdHandler;
+import com.restaurantbackendapp.handler.menu.GetMenuHandler;
 import com.restaurantbackendapp.handler.reservations.*;
 import com.restaurantbackendapp.handler.tables.GetAvailableTablesHandler;
 import com.restaurantbackendapp.handler.users.CustomerHandler;
@@ -85,5 +87,9 @@ public interface RouteHandlersModule {
 
     @Binds
     @IntoSet
-    RouteHandler bindCustomerHandler(CustomerHandler handler);
+    RouteHandler bindGetMenuHandler(GetMenuHandler handler);
+
+    @Binds
+    @IntoSet
+    RouteHandler bindGetDishByIdHandler(GetDishByIdHandler handler);
 }

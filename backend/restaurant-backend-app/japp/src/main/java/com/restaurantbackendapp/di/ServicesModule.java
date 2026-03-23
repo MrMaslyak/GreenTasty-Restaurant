@@ -41,7 +41,7 @@ public class ServicesModule {
     }
 
     @Provides
-    UserService provideUserService(UserRepository userRepository) {
-        return new UserService(userRepository);
+    MenuService provideDMenuService(DishRepository dishRepository) {
+        return new MenuService(dishRepository);
     }
 }
