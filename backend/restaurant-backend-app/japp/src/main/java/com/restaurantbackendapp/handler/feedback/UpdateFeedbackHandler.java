@@ -32,7 +32,7 @@ public class UpdateFeedbackHandler implements RouteHandler {
 
     @Override
     public String path() {
-        return "/feedbacks/{feedbackId}";
+        return "/feedbacks/{id}";
     }
 
     @Inject
@@ -47,12 +47,12 @@ public class UpdateFeedbackHandler implements RouteHandler {
             String token = JWTUtil.extractToken(request);
             String userId = JWTUtil.extractEmail(token, objectMapper);
 
-            if (pathParams == null || pathParams.get("feedbackId") == null) {
+            if (pathParams == null || pathParams.get("id") == null) {
                 return createSimpleResponse(400,
                         Map.of("message", "Feedback ID is required"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
-            String feedbackId = pathParams.get("feedbackId");
+            String feedbackId = pathParams.get("id");
 
             FeedbackUpdateRequest body = objectMapper.readValue(request.getBody(), FeedbackUpdateRequest.class);
             Feedback updated = feedbackService.updateFeedback(feedbackId, userId, body);
