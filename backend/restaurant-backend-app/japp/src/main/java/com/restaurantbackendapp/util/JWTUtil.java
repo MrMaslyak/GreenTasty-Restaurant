@@ -1,14 +1,19 @@
 package com.restaurantbackendapp.util;
 
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.exception.InvalidTokenException;
+import com.restaurantbackendapp.model.JwtPayload;
+import com.restaurantbackendapp.model.enums.UserRole;
 
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 
 public class JWTUtil {
-    private JWTUtil() {}
+    private JWTUtil() {
+    }
 
     public static String extractToken(APIGatewayProxyRequestEvent request) {
         Map<String, String> headers = request.getHeaders();
@@ -57,6 +62,47 @@ public class JWTUtil {
             if (groupList.isEmpty()) throw new InvalidTokenException("Groups list is empty");
 
             return groupList.get(0).toString();
+        } catch (InvalidTokenException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new InvalidTokenException("Failed to parse JWT payload", e);
+        }
+    }
+
+    public static JwtPayload decodeJwt(String token, ObjectMapper objectMapper) throws InvalidTokenException {
+        String[] parts = token.split("\\.");
+        if (parts.length < 2) {
+            throw new InvalidTokenException("Invalid JWT format");
+        }
+        try {
+            String payload = new String(Base64.getUrlDecoder().decode(parts[1]));
+            Map<String, String> claims = objectMapper.readValue(payload, new TypeReference<>() {
+            });
+
+            String email = claims.get("email");
+            if (email == null) {
+                throw new InvalidTokenException("No email claim in token");
+            }
+
+            String groups = claims.get("cognito:groups");
+            if (groups == null) {
+                throw new InvalidTokenException("No groups claim in token");
+            }
+
+            List<String> groupList = objectMapper.readValue(groups, new TypeReference<>() {
+            });
+            if (groupList.isEmpty()) {
+                throw new InvalidTokenException("Groups list is empty");
+            }
+
+            UserRole role;
+            try {
+                role = UserRole.valueOf(groupList.get(0));
+            } catch (IllegalArgumentException e) {
+                throw new InvalidTokenException("Failed to parse group " + groupList.get(0));
+            }
+
+            return new JwtPayload(email, role);
         } catch (InvalidTokenException e) {
             throw e;
         } catch (Exception e) {
