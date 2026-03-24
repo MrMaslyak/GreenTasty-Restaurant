@@ -77,22 +77,46 @@ public class UserRepository {
     }
 
     /**
+     * Updates the waiter's total rating sum and count after a new feedback entry is created.
+     * <p>
+     * This method increments the {@code ratingCount} by 1 and adds the {@code newRating}
+     * to the {@code ratingSum}.
+     *
+     * @param waiterId The unique identifier for the waiter.
+     * @param newRating  The rating value from the newly created feedback.
+     */
+    public void updateWaiterRatingAfterCreate(String waiterId, int newRating) {
+        updateWaiterRating(waiterId, newRating, 1);
+    }
+
+    /**
+     * Adjusts the waiter's total rating sum after an existing feedback entry is modified.
+     * <p>
+     * This method calculates the difference between the new and old rating and updates
+     * the {@code ratingSum} accordingly. The {@code ratingCount} remains unchanged (delta is 0)
+     * because no new review was added to the total.
+     *
+     * @param waiterId The unique identifier for the waiter.
+     * @param oldRating  The rating value before the update.
+     * @param newRating  The new rating value after the update.
+     */
+    public void updateWaiterRatingAfterUpdate(String waiterId, int oldRating, int newRating) {
+        int deltaRating = newRating - oldRating;
+        if (deltaRating != 0) {
+            updateWaiterRating(waiterId, deltaRating, 0);
+        }
+    }
+
+    /**
      * Atomically updates the running rating total and review count for a specific waiter.
      * <p>
-     * This method uses DynamoDB's native {@code ADD} operation to safely increment or
-     * decrement the {@code ratingSum} and {@code ratingCount} attributes without the risk
-     * of race conditions during concurrent updates. If these attributes do not already
-     * exist on the item, DynamoDB will automatically initialize them at 0 before adding.
+     * Uses DynamoDB's {@code ADD} operation to ensure thread-safety and prevent race conditions.
      *
-     * @param waiterId   The unique identifier of the waiter (mapped to the {@code userId} partition key).
-     * @param scoreDelta The value to add to the total rating sum.
-     * Use a positive value for new reviews (e.g., +5),
-     * a negative value for deleted reviews (e.g., -4),
-     * or the difference (newScore - oldScore) for updated reviews.
-     * @param countDelta The value to add to the total rating count.
-     * Use 1 for a new review, -1 for a deleted review, and 0 for an updated review.
+     * @param waiterId   The unique identifier of the waiter.
+     * @param scoreDelta   The value to add to the total rating sum (can be negative).
+     * @param countDelta   The value to add to the total rating count (+1, -1, or 0).
      */
-    public void updateWaiterRating(String waiterId, int scoreDelta, int countDelta) {
+    private void updateWaiterRating(String waiterId, int scoreDelta, int countDelta) {
 
         String updateExpression = "ADD ratingSum :scoreDelta, ratingCount :countDelta";
 

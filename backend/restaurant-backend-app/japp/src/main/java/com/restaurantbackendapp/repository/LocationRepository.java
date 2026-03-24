@@ -178,22 +178,46 @@ public class LocationRepository {
     }
 
     /**
+     * Updates the location's total rating sum and count after a new feedback entry is created.
+     * <p>
+     * This method increments the {@code ratingCount} by 1 and adds the {@code newRating}
+     * to the {@code ratingSum}.
+     *
+     * @param locationId The unique identifier for the location.
+     * @param newRating  The rating value from the newly created feedback.
+     */
+    public void updateLocationRatingAfterCreate(String locationId, int newRating) {
+        updateLocationRating(locationId, newRating, 1);
+    }
+
+    /**
+     * Adjusts the location's total rating sum after an existing feedback entry is modified.
+     * <p>
+     * This method calculates the difference between the new and old rating and updates
+     * the {@code ratingSum} accordingly. The {@code ratingCount} remains unchanged (delta is 0)
+     * because no new review was added to the total.
+     *
+     * @param locationId The unique identifier for the location.
+     * @param oldRating  The rating value before the update.
+     * @param newRating  The new rating value after the update.
+     */
+    public void updateLocationRatingAfterUpdate(String locationId, int oldRating, int newRating) {
+        int deltaRating = newRating - oldRating;
+        if (deltaRating != 0) {
+            updateLocationRating(locationId, deltaRating, 0);
+        }
+    }
+
+    /**
      * Atomically updates the running rating total and review count for a specific location.
      * <p>
-     * This method uses DynamoDB's native {@code ADD} operation to safely increment or
-     * decrement the {@code ratingSum} and {@code ratingCount} attributes without the risk
-     * of race conditions during concurrent updates. If these attributes do not already
-     * exist on the item, DynamoDB will automatically initialize them at 0 before adding.
+     * Uses DynamoDB's {@code ADD} operation to ensure thread-safety and prevent race conditions.
      *
-     * @param locationId   The unique identifier of the location (mapped to the {@code locationId} partition key).
-     * @param scoreDelta The value to add to the total rating sum.
-     * Use a positive value for new reviews (e.g., +5),
-     * a negative value for deleted reviews (e.g., -4),
-     * or the difference (newScore - oldScore) for updated reviews.
-     * @param countDelta The value to add to the total rating count.
-     * Use 1 for a new review, -1 for a deleted review, and 0 for an updated review.
+     * @param locationId   The unique identifier of the location.
+     * @param scoreDelta   The value to add to the total rating sum (can be negative).
+     * @param countDelta   The value to add to the total rating count (+1, -1, or 0).
      */
-    public void updateLocationRating(String locationId, int scoreDelta, int countDelta) {
+    private void updateLocationRating(String locationId, int scoreDelta, int countDelta) {
 
         String updateExpression = "ADD ratingSum :scoreDelta, ratingCount :countDelta";
 

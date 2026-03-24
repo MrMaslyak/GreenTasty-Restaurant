@@ -11,6 +11,7 @@ import com.restaurantbackendapp.model.request.FeedbackUpdateRequest;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.repository.LocationRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
 import com.restaurantbackendapp.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,9 +43,17 @@ public class FeedbackServiceTest {
     private FeedbackService feedbackService;
 
 
+    @Mock
+    private LocationRepository locationRepository;
+
+    @Mock
+    private UserRepository userRepository;
+
+    private FeedbackService feedbackService;
+
     @BeforeEach
     void setUp() {
-        feedbackService = new FeedbackService(feedbackRepository, userRepository, reservationRepository);
+        feedbackService = new FeedbackService(feedbackRepository, reservationRepository, locationRepository, userRepository);
     }
 
     @Test
