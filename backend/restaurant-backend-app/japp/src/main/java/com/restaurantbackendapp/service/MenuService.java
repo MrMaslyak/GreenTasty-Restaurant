@@ -42,6 +42,11 @@ public class MenuService {
         return dishes;
     }
 
+    public String getStaticMenu() {
+
+        return null;
+    }
+
     /**
      * Helper method to sort dishes based on a sort rule (e.g., "price,desc" or "popularity,asc").
      */
