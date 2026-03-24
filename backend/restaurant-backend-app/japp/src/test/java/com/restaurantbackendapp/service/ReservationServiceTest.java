@@ -471,7 +471,7 @@ public class ReservationServiceTest {
         List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, nullQuery);
 
         assertEquals(1, result.size());
-        assertEquals(ClientType.ANONYMOUS, result.get(0).clientType());
+        assertEquals(ClientType.WAITER, result.get(0).clientType());
         assertEquals("John Doe", result.get(0).clientName());
     }
 

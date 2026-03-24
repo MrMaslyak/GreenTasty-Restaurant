@@ -2,7 +2,7 @@ package com.restaurantbackendapp.model.enums;
 
 public enum ClientType {
     CUSTOMER,
-    ANONYMOUS;
+    WAITER;
 
     @Override
     public String toString() {
