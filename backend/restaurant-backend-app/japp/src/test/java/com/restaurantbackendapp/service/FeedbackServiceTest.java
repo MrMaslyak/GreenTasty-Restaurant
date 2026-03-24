@@ -4,6 +4,7 @@ import com.restaurantbackendapp.model.enums.FeedbackType;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.repository.ReservationRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,11 +27,14 @@ public class FeedbackServiceTest {
     @Mock
     private FeedbackRepository feedbackRepository;
 
+    @Mock
+    private ReservationRepository reservationRepository;
+
     private FeedbackService feedbackService;
 
     @BeforeEach
     void setUp() {
-        feedbackService = new FeedbackService(feedbackRepository);
+        feedbackService = new FeedbackService(feedbackRepository, reservationRepository);
     }
 
     @Test

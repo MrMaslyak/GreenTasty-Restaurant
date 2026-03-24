@@ -5,17 +5,21 @@ import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.handler.locations.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
+import com.restaurantbackendapp.handler.locations.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.repository.ReservationRepository;
 import com.restaurantbackendapp.service.FeedbackService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
 import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.*;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.DeleteItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 
 import java.util.HashMap;
 import java.util.List;
@@ -75,9 +79,9 @@ class GetLocationFeedbacksIntegrationTest {
 
             objectMapper = new ObjectMapper();
 
-            // Ініціалізація правильного ланцюжка залежностей після рефакторингу
             FeedbackRepository feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
-            FeedbackService feedbackService = new FeedbackService(feedbackRepository);
+            ReservationRepository reservationRepository = new ReservationRepository(tablePrefix, dynamoDB);
+            FeedbackService feedbackService = new FeedbackService(feedbackRepository, reservationRepository);
             handler = new GetLocationFeedbacksHandler(objectMapper, feedbackService);
 
             // Mock Lambda Context and Logger
