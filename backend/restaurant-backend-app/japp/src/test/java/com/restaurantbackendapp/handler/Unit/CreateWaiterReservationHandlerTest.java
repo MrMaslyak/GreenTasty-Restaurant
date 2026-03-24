@@ -6,6 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.reservations.CreateWaiterReservationHandler;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
@@ -18,33 +19,30 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.nio.file.AccessDeniedException;
 import java.util.Base64;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class CreateWaiterReservationHandlerTest {
 
     @Mock
     private ReservationService reservationService;
-    @Mock private Context context;
-    @Mock private LambdaLogger logger;
+    @Mock
+    private Context context;
+    @Mock
+    private LambdaLogger logger;
 
     private CreateWaiterReservationHandler handler;
     private ObjectMapper objectMapper;
 
-    private static final String WAITER_EMAIL   = "waiter@example.com";
+    private static final String WAITER_EMAIL = "waiter@example.com";
     private static final String CUSTOMER_EMAIL = "customer@example.com";
-    private static final String LOCATION_ID    = "loc-1";
-    private static final String TABLE_ID       = "table-1";
+    private static final String LOCATION_ID = "loc-1";
+    private static final String TABLE_ID = "table-1";
     private static final String RESERVATION_ID = "res-111";
 
     @BeforeEach
@@ -171,7 +169,7 @@ class CreateWaiterReservationHandlerTest {
     @Test
     void shouldReturn401WhenEmailClaimIsMissingFromToken() {
         // JWT has role but no email claim
-        String header  = Base64.getUrlEncoder().withoutPadding()
+        String header = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString("{\"alg\":\"RS256\"}".getBytes());
         String payload = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString("{\"cognito:groups\":[\"WAITER\"]}".getBytes());
@@ -191,7 +189,7 @@ class CreateWaiterReservationHandlerTest {
     @Test
     void shouldReturn401WhenGroupsClaimIsMissingFromToken() {
         // JWT has email but no cognito:groups
-        String header  = Base64.getUrlEncoder().withoutPadding()
+        String header = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString("{\"alg\":\"RS256\"}".getBytes());
         String payload = Base64.getUrlEncoder().withoutPadding()
                 .encodeToString(("{\"email\":\"" + WAITER_EMAIL + "\"}").getBytes());
