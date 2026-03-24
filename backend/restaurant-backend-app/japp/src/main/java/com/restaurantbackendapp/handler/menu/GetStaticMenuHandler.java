@@ -39,7 +39,7 @@ public class GetStaticMenuHandler implements RouteHandler {
     }
 
     @Override
-    public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) throws AccessDeniedException, ItemNotFoundException {
+    public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
         try {
 
             String staticMenu =  menuService.getStaticMenu();
