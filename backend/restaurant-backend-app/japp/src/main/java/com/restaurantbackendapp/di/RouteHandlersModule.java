@@ -103,4 +103,8 @@ public interface RouteHandlersModule {
     @Binds
     @IntoSet
     RouteHandler bindGetStaticMenuHandler(GetStaticMenuHandler handler);
+
+    @Binds
+    @IntoSet
+    RouteHandler bindGetFeedbacksByReservationHandler(GetFeedbacksByReservationHandler handler);
 }
