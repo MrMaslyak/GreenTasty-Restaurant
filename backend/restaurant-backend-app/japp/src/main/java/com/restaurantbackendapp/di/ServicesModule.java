@@ -31,8 +31,9 @@ public class ServicesModule {
     }
 
     @Provides
-    FeedbackService provideFeedbackService(FeedbackRepository feedbackRepository) {
-        return new FeedbackService(feedbackRepository);
+    FeedbackService provideFeedbackService(FeedbackRepository feedbackRepository, UserRepository userRepository,
+                                           ReservationRepository reservationRepository) {
+        return new FeedbackService(feedbackRepository, userRepository, reservationRepository);
     }
 
     @Provides
