@@ -2,9 +2,14 @@ package com.restaurantbackendapp.repository;
 
 import com.restaurantbackendapp.di.annotation.TablePrefix;
 import javax.inject.Inject;
+
+import com.restaurantbackendapp.mapper.DishDetailedResponseMapper;
 import com.restaurantbackendapp.mapper.DishResponseMapper;
+import com.restaurantbackendapp.mapper.MenuItemsResponseMapper;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
+import com.restaurantbackendapp.model.response.dish.DishDetailedResponse;
 import com.restaurantbackendapp.model.response.DishResponse;
+import com.restaurantbackendapp.model.response.dish.MenuItemsResponse;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
@@ -113,25 +118,25 @@ public class DishRepository {
     /**
      * Retrieves all dishes from the menu, optionally filtered by dish type.
      *
-     * @param dishType Optional filter by dish type (APPETIZER, MAIN_COURSE, DESSERT).
+     * @param category Optional filter by dish type (APPETIZER, MAIN_COURSE, DESSERT).
      *                 If null — returns all dishes.
      * @return A list of all matching dishes.
      */
-    public List<DishResponse> findAll(String dishType) {
+    public List<MenuItemsResponse> findAllSummary(String category) {
         ScanRequest.Builder builder = ScanRequest.builder()
                 .tableName(TABLE_PREFIX + "-MenuItems");
 
-        if (dishType != null && !dishType.isEmpty()) {
-            builder.filterExpression("dishType = :dishType")
+        if (category != null && !category.isEmpty()) {
+            builder.filterExpression("category = :category")  //dishType
                     .expressionAttributeValues(Map.of(
-                            ":dishType", AttributeValue.builder().s(dishType).build()
+                            ":category", AttributeValue.builder().s(category).build()
                     ));
         }
 
         ScanResponse response = dynamoDB.scan(builder.build());
 
         return response.items().stream()
-                .map(DishResponseMapper::fromAttributeValue)
+                .map(MenuItemsResponseMapper::fromAttributeValue)
                 .toList();
     }
 
@@ -141,7 +146,7 @@ public class DishRepository {
      * @param dishId The unique identifier of the dish.
      * @return An Optional containing the dish if found, or empty if not.
      */
-    public Optional<DishResponse> findById(String dishId) {
+    public Optional<DishDetailedResponse> findById(String dishId) {
         GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
                 .tableName(TABLE_PREFIX + "-MenuItems")
                 .key(Map.of("dishId", AttributeValue.builder().s(dishId).build()))
@@ -151,6 +156,6 @@ public class DishRepository {
             return Optional.empty();
         }
 
-        return Optional.of(DishResponseMapper.fromAttributeValue(response.item()));
+        return Optional.of(DishDetailedResponseMapper.fromAttributeValue(response.item()));
     }
 }

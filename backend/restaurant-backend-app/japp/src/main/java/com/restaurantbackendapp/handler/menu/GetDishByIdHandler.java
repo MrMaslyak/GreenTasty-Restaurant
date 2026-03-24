@@ -6,13 +6,12 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
-import com.restaurantbackendapp.model.response.DishResponse;
+import com.restaurantbackendapp.model.response.dish.DishDetailedResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.MenuService;
 
 import javax.inject.Inject;
 import java.nio.file.AccessDeniedException;
-import java.util.List;
 import java.util.Map;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
@@ -39,9 +38,15 @@ public class GetDishByIdHandler implements RouteHandler {
 
     @Override
     public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) throws AccessDeniedException, ItemNotFoundException {
-        String id = pathParams.get("id");
-        DishResponse dish = menuService.getDishById(id);
-        return createSimpleResponse(200, dish, objectMapper, HttpHeaders.DEFAULT_CORS);
+        try {
+            String id = pathParams != null ? pathParams.get("id") : null;
 
+            DishDetailedResponse dish = menuService.getDishById(id);
+            return createSimpleResponse(200, dish, objectMapper, HttpHeaders.DEFAULT_CORS);
+        } catch (IllegalArgumentException e) {
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+        } catch (ItemNotFoundException e) {
+            return createSimpleResponse(404, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+        }
     }
 }
