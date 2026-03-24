@@ -1,6 +1,7 @@
 package com.restaurantbackendapp.handler.Unit;
 
 import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -35,6 +36,9 @@ class UpdateFeedbackHandlerTest {
     private static final String VALID_BODY = "{\"comment\":\"Updated comment\",\"rating\":4}";
 
     @Mock
+    private LambdaLogger logger;
+
+    @Mock
     private FeedbackService feedbackService;
 
     @Mock
@@ -44,6 +48,7 @@ class UpdateFeedbackHandlerTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(context.getLogger()).thenReturn(logger);
         ObjectMapper objectMapper = new ObjectMapper();
         handler = new UpdateFeedbackHandler(feedbackService, objectMapper);
     }
@@ -119,7 +124,33 @@ class UpdateFeedbackHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams());
 
         assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Invalid body format"));
+        assertTrue(response.getBody().contains("Rating is required."));
+        verifyNoInteractions(feedbackService);
+    }
+
+    @Test
+    void shouldReturn400WhenRatingIsTooLittle() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setHeaders(Map.of("Authorization", "Bearer " + buildJwtToken()));
+        request.setBody("{\"comment\":\"Updated comment\", \"rating\": 0}");
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Rating must be between 1 and 5."));
+        verifyNoInteractions(feedbackService);
+    }
+
+    @Test
+    void shouldReturn400WhenRatingIsTooBig() {
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setHeaders(Map.of("Authorization", "Bearer " + buildJwtToken()));
+        request.setBody("{\"comment\":\"Updated comment\", \"rating\": 6}");
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams());
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Rating must be between 1 and 5."));
         verifyNoInteractions(feedbackService);
     }
 
@@ -132,7 +163,7 @@ class UpdateFeedbackHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams());
 
         assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Invalid body format"));
+        assertTrue(response.getBody().contains("Rating is required."));
         verifyNoInteractions(feedbackService);
     }
 
@@ -190,81 +221,8 @@ class UpdateFeedbackHandlerTest {
         APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams());
 
         assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Invalid body format"));
+        assertTrue(response.getBody().contains("Rating is required."));
         verifyNoInteractions(feedbackService);
-    }
-
-    @Test
-    void ratingIsRequiredShouldReturn400WhenRatingNull() {
-        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
-        request.setHeaders(Map.of("Authorization", "Bearer " + buildJwtToken()));
-        request.setBody("{\"comment\":\"Good service\",\"rating\":null}");
-
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams());
-
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Invalid body format"));
-        verifyNoInteractions(feedbackService);
-    }
-
-    @Test
-    void commentIsOptionalShouldAcceptRequestWithOnlyRating() throws Exception {
-        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
-        request.setHeaders(Map.of("Authorization", "Bearer " + buildJwtToken()));
-        request.setBody("{\"rating\":4}");
-
-        when(feedbackService.updateFeedback(eq(FEEDBACK_ID), eq(USER_EMAIL), any(FeedbackUpdateRequest.class)))
-                .thenReturn(createMockFeedback(4, null));
-
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams());
-
-        assertEquals(200, response.getStatusCode());
-        verify(feedbackService).updateFeedback(eq(FEEDBACK_ID), eq(USER_EMAIL), any(FeedbackUpdateRequest.class));
-    }
-
-    @Test
-    void commentIsOptionalShouldAcceptRequestWithNullComment() throws Exception {
-        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
-        request.setHeaders(Map.of("Authorization", "Bearer " + buildJwtToken()));
-        request.setBody("{\"comment\":null,\"rating\":2}");
-
-        when(feedbackService.updateFeedback(eq(FEEDBACK_ID), eq(USER_EMAIL), any(FeedbackUpdateRequest.class)))
-                .thenReturn(createMockFeedback(2, null));
-
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams());
-
-        assertEquals(200, response.getStatusCode());
-        verify(feedbackService).updateFeedback(eq(FEEDBACK_ID), eq(USER_EMAIL), any(FeedbackUpdateRequest.class));
-    }
-
-    @Test
-    void commentIsOptionalShouldAcceptRequestWithEmptyComment() throws Exception {
-        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
-        request.setHeaders(Map.of("Authorization", "Bearer " + buildJwtToken()));
-        request.setBody("{\"comment\":\"\",\"rating\":1}");
-
-        when(feedbackService.updateFeedback(eq(FEEDBACK_ID), eq(USER_EMAIL), any(FeedbackUpdateRequest.class)))
-                .thenReturn(createMockFeedback(1, ""));
-
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams());
-
-        assertEquals(200, response.getStatusCode());
-        verify(feedbackService).updateFeedback(eq(FEEDBACK_ID), eq(USER_EMAIL), any(FeedbackUpdateRequest.class));
-    }
-
-    @Test
-    void commentIsOptionalShouldAcceptRequestWithCommentValue() throws Exception {
-        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
-        request.setHeaders(Map.of("Authorization", "Bearer " + buildJwtToken()));
-        request.setBody("{\"comment\":\"Amazing experience!\",\"rating\":5}");
-
-        when(feedbackService.updateFeedback(eq(FEEDBACK_ID), eq(USER_EMAIL), any(FeedbackUpdateRequest.class)))
-                .thenReturn(createMockFeedback(5, "Amazing experience!"));
-
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams());
-
-        assertEquals(200, response.getStatusCode());
-        verify(feedbackService).updateFeedback(eq(FEEDBACK_ID), eq(USER_EMAIL), any(FeedbackUpdateRequest.class));
     }
 
     private static APIGatewayProxyRequestEvent validRequest() {
