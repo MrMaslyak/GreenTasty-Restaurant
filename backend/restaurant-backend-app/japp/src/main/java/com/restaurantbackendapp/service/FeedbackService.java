@@ -1,10 +1,15 @@
 package com.restaurantbackendapp.service;
 
+import com.restaurantbackendapp.exception.AccessDeniedException;
+import com.restaurantbackendapp.exception.ItemNotFoundException;
+import com.restaurantbackendapp.model.Feedback;
 import com.restaurantbackendapp.model.enums.FeedbackType;
+import com.restaurantbackendapp.model.request.FeedbackUpdateRequest;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.SortObject;
 import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.repository.ReservationRepository;
 import com.restaurantbackendapp.util.PaginationSortUtils;
 
 import javax.inject.Inject;
@@ -13,10 +18,12 @@ import java.util.Map;
 
 public class FeedbackService {
     private final FeedbackRepository feedbackRepository;
+    private final ReservationRepository reservationRepository;
 
     @Inject
-    public FeedbackService(FeedbackRepository feedbackRepository) {
+    public FeedbackService(FeedbackRepository feedbackRepository, ReservationRepository reservationRepository) {
         this.feedbackRepository = feedbackRepository;
+        this.reservationRepository = reservationRepository;
     }
 
     public PageFeedbackListResponse getFeedbacks(String locationId, Map<String, String> queryParams, List<String> sortParams) {
@@ -48,6 +55,53 @@ public class FeedbackService {
                 isLast,
                 sortObjects,
                 pagedFeedbacks.size()
+        );
+    }
+
+    /**
+     * Updates an existing feedback in the database.
+     *
+     * @param feedbackId ID of the feedback to update
+     * @param userId     ID of the user who requests the update
+     * @param request    Request for update
+     * @return The updated Feedback object
+     * @throws ItemNotFoundException If the feedback with requested ID is not found or if the reservation referenced by the feedback is not found
+     * @throws AccessDeniedException If the feedback is anonymous or if it belongs to another user
+     */
+    public Feedback updateFeedback(String feedbackId, String userId, FeedbackUpdateRequest request) throws ItemNotFoundException, AccessDeniedException {
+        var feedback = feedbackRepository.findById(feedbackId)
+                .orElseThrow(() -> new ItemNotFoundException(String.format("Feedback with ID %s not found.", feedbackId)));
+
+        if (feedback.isAnonymous()) {
+            throw new AccessDeniedException("Cannot modify anonymous feedback.");
+        }
+
+        var reservation = reservationRepository.findById(feedback.reservationId())
+                .orElseThrow(
+                        () -> {
+                            var msg = String.format("Reservation %s, referenced by feedback %s not found.", feedback.reservationId(), feedbackId);
+                            return new ItemNotFoundException(msg);
+                        });
+
+        if (!reservation.customerId.equals(userId)) {
+            throw new AccessDeniedException("Cannot modify another user's feedback.");
+        }
+
+        var updatedAt = feedbackRepository.update(feedbackId, request.comment(), request.rating());
+        return new Feedback(
+                feedback.feedbackId(),
+                feedback.reservationId(),
+                feedback.locationId(),
+                feedback.avatarUrl(),
+                feedback.type(),
+                request.rating(),
+                request.comment(),
+                feedback.firstName(),
+                feedback.lastName(),
+                feedback.isAnonymous(),
+                feedback.isModerated(),
+                feedback.createdAt(),
+                updatedAt.toString()
         );
     }
 
