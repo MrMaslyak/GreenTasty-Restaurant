@@ -8,10 +8,7 @@ import com.restaurantbackendapp.model.response.LocationBriefResponse;
 import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
-import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.ScanRequest;
-import software.amazon.awssdk.services.dynamodb.model.ScanResponse;
+import software.amazon.awssdk.services.dynamodb.model.*;
 
 import javax.inject.Inject;
 import java.util.List;
@@ -178,5 +175,40 @@ public class LocationRepository {
         }
 
         return "";
+    }
+
+    /**
+     * Atomically updates the running rating total and review count for a specific location.
+     * <p>
+     * This method uses DynamoDB's native {@code ADD} operation to safely increment or
+     * decrement the {@code ratingSum} and {@code ratingCount} attributes without the risk
+     * of race conditions during concurrent updates. If these attributes do not already
+     * exist on the item, DynamoDB will automatically initialize them at 0 before adding.
+     *
+     * @param locationId   The unique identifier of the location (mapped to the {@code locationId} partition key).
+     * @param scoreDelta The value to add to the total rating sum.
+     * Use a positive value for new reviews (e.g., +5),
+     * a negative value for deleted reviews (e.g., -4),
+     * or the difference (newScore - oldScore) for updated reviews.
+     * @param countDelta The value to add to the total rating count.
+     * Use 1 for a new review, -1 for a deleted review, and 0 for an updated review.
+     */
+    public void updateLocationRating(String locationId, int scoreDelta, int countDelta) {
+
+        String updateExpression = "ADD ratingSum :scoreDelta, ratingCount :countDelta";
+
+        Map<String, AttributeValue> expressionAttributeValues = Map.of(
+                ":scoreDelta", DynamoDbMapper.num(String.valueOf(scoreDelta)),
+                ":countDelta", DynamoDbMapper.num(String.valueOf(countDelta))
+        );
+
+        UpdateItemRequest updateRequest = UpdateItemRequest.builder()
+                .tableName(LOCATIONS_TABLE_NAME)
+                .key(Map.of("locationId", DynamoDbMapper.str(locationId)))
+                .updateExpression(updateExpression)
+                .expressionAttributeValues(expressionAttributeValues)
+                .build();
+
+        dynamoDB.updateItem(updateRequest);
     }
 }
