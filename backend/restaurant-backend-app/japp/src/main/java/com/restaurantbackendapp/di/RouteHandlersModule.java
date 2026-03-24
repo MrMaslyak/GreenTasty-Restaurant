@@ -112,4 +112,8 @@ public interface RouteHandlersModule {
     @Binds
     @IntoSet
     RouteHandler bindGetFeedbacksByReservationHandler(GetFeedbacksByReservationHandler handler);
+
+    @Binds
+    @IntoSet
+    RouteHandler bingCustomerHandler(CustomerHandler handler);
 }
