@@ -6,7 +6,9 @@ import com.restaurantbackendapp.model.User;
 import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.model.Feedback;
+import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.FeedbackType;
+import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.request.FeedbackUpdateRequest;
 import com.restaurantbackendapp.model.request.FeedbackClientRequest;
 import com.restaurantbackendapp.model.response.CreateFeedbackResponse;
@@ -118,6 +120,17 @@ public class FeedbackService {
                 feedback.createdAt(),
                 updatedAt.toString()
         );
+    }
+
+    public List<FeedbackInformation> getFeedbacksByReservationId(String reservationId, String userEmail) throws ItemNotFoundException, AccessDeniedException {
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(() -> new ItemNotFoundException("Reservation not found"));
+
+        if (!reservation.customerId.equals(userEmail)) {
+            throw new AccessDeniedException("You do not have permission to view feedbacks for this reservation.");
+        }
+
+        return feedbackRepository.getFeedbacksByReservationId(reservationId);
     }
 
     /**

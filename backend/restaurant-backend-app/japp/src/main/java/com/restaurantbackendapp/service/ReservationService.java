@@ -1,5 +1,6 @@
 package com.restaurantbackendapp.service;
 
+import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
@@ -24,7 +25,6 @@ import com.restaurantbackendapp.util.DateUtils;
 import com.restaurantbackendapp.util.RestaurantConstants;
 
 import javax.inject.Inject;
-import java.nio.file.AccessDeniedException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -103,7 +103,7 @@ public class ReservationService {
             String endTime = extractTime(reservation.endTime);
             String timeSlot = startTime + " - " + endTime;
 
-            ClientType clientType = reservation.createdBy == UserRole.CUSTOMER ? ClientType.CUSTOMER : ClientType.ANONYMOUS;
+            ClientType clientType = reservation.createdBy == UserRole.CUSTOMER ? ClientType.CUSTOMER : ClientType.WAITER;
 
             String clientName = null;
             if (clientCache.containsKey(reservation.customerId)) {
@@ -165,10 +165,12 @@ public class ReservationService {
                 req.locationId, req.tableNumber, req.guestsNumber, req.date, req.timeFrom, req.timeTo
         );
 
-        boolean isAnonymous = req.clientType.toString().equalsIgnoreCase("ANONYMOUS");
-        String customerIdToSave = isAnonymous ? "ANONYMOUS" : req.customerId;
+        boolean isWaiter = req.clientType == ClientType.WAITER;
+        String customerIdToSave = isWaiter
+                ? UserRole.WAITER.name()
+                : req.customerId;
 
-        Reservation reservation = createReservation(customerIdToSave, UserRole.WAITER, table, isAnonymous, req);
+        Reservation reservation = createReservation(customerIdToSave, UserRole.WAITER, table, isWaiter, req);
 
         reservationRepository.save(reservation);
 

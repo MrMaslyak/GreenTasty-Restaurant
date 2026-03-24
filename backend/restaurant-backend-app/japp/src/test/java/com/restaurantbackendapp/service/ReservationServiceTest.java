@@ -20,7 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.nio.file.AccessDeniedException;
+import com.restaurantbackendapp.exception.AccessDeniedException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -471,7 +471,7 @@ public class ReservationServiceTest {
         List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, nullQuery);
 
         assertEquals(1, result.size());
-        assertEquals(ClientType.ANONYMOUS, result.get(0).clientType());
+        assertEquals(ClientType.WAITER, result.get(0).clientType());
         assertEquals("John Doe", result.get(0).clientName());
     }
 
