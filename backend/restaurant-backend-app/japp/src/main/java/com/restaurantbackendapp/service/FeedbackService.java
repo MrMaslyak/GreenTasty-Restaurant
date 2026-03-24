@@ -17,7 +17,9 @@ import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLo
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.SortObject;
 import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.repository.LocationRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
+import com.restaurantbackendapp.repository.UserRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
 import com.restaurantbackendapp.repository.UserRepository;
 import com.restaurantbackendapp.util.PaginationSortUtils;
@@ -31,16 +33,19 @@ import java.util.UUID;
 
 public class FeedbackService {
     private final FeedbackRepository feedbackRepository;
-    private final UserRepository userRepository;
     private final ReservationRepository reservationRepository;
-
+    private final LocationRepository locationRepository;
+    private final UserRepository userRepository;
 
     @Inject
-   public FeedbackService(FeedbackRepository feedbackRepository, UserRepository userRepository,
-                           ReservationRepository reservationRepository) {
+    public FeedbackService(FeedbackRepository feedbackRepository,
+                           ReservationRepository reservationRepository,
+                           LocationRepository locationRepository,
+                           UserRepository userRepository) {
         this.feedbackRepository = feedbackRepository;
-        this.userRepository = userRepository;
         this.reservationRepository = reservationRepository;
+        this.locationRepository = locationRepository;
+        this.userRepository = userRepository;
     }
 
     public PageFeedbackListResponse getFeedbacks(String locationId, Map<String, String> queryParams, List<String> sortParams) {
@@ -104,6 +109,7 @@ public class FeedbackService {
             throw new AccessDeniedException("Cannot modify another user's feedback.");
         }
 
+        updateRating(feedback, reservation, request.rating());
         var updatedAt = feedbackRepository.update(feedbackId, request.comment(), request.rating());
         return new Feedback(
                 feedback.feedbackId(),
@@ -131,6 +137,14 @@ public class FeedbackService {
         }
 
         return feedbackRepository.getFeedbacksByReservationId(reservationId);
+    }
+
+    private void updateRating(Feedback feedback, Reservation reservation, Integer rating) {
+        if (feedback.type() == FeedbackType.CUISINE_EXPERIENCE) {
+            locationRepository.updateLocationRatingAfterUpdate(feedback.locationId(), feedback.rating(), rating);
+        } else if (feedback.type() == FeedbackType.SERVICE_QUALITY) {
+            userRepository.updateWaiterRatingAfterUpdate(reservation.waiterId, feedback.rating(), rating);
+        }
     }
 
     /**
