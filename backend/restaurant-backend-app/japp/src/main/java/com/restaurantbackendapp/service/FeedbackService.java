@@ -5,21 +5,16 @@ import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.User;
 import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
-import com.restaurantbackendapp.model.Feedback;
-import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.FeedbackType;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.request.FeedbackUpdateRequest;
 import com.restaurantbackendapp.model.request.FeedbackClientRequest;
 import com.restaurantbackendapp.model.response.CreateFeedbackResponse;
-import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.SortObject;
 import com.restaurantbackendapp.repository.FeedbackRepository;
 import com.restaurantbackendapp.repository.LocationRepository;
-import com.restaurantbackendapp.repository.ReservationRepository;
-import com.restaurantbackendapp.repository.UserRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
 import com.restaurantbackendapp.repository.UserRepository;
 import com.restaurantbackendapp.util.PaginationSortUtils;
@@ -109,7 +104,7 @@ public class FeedbackService {
             throw new AccessDeniedException("Cannot modify another user's feedback.");
         }
 
-        updateRating(feedback, reservation, request.rating());
+        updateRatingAfterUpdate(feedback, reservation, request.rating());
         var updatedAt = feedbackRepository.update(feedbackId, request.comment(), request.rating());
         return new Feedback(
                 feedback.feedbackId(),
@@ -137,14 +132,6 @@ public class FeedbackService {
         }
 
         return feedbackRepository.getFeedbacksByReservationId(reservationId);
-    }
-
-    private void updateRating(Feedback feedback, Reservation reservation, Integer rating) {
-        if (feedback.type() == FeedbackType.CUISINE_EXPERIENCE) {
-            locationRepository.updateLocationRatingAfterUpdate(feedback.locationId(), feedback.rating(), rating);
-        } else if (feedback.type() == FeedbackType.SERVICE_QUALITY) {
-            userRepository.updateWaiterRatingAfterUpdate(reservation.waiterId, feedback.rating(), rating);
-        }
     }
 
     /**
@@ -245,11 +232,28 @@ public class FeedbackService {
         Feedback feedback = createFeedback(req.reservationId, locationId, avatarUrl, req.feedbackType, req.rate, req.comment,
                 firstName, lastName, createdAt);
 
+        updateRatingAfterCreate(req.feedbackType, locationId, req.rate);
         feedbackRepository.save(feedback);
 
         return new CreateFeedbackResponse(feedback.feedbackId(), feedback.reservationId(), feedback.locationId(),
                 feedback.type(), feedback.rating(), feedback.comment(), feedback.isAnonymous(),
                 feedback.isModerated(), feedback.createdAt());
+    }
+
+    private void updateRatingAfterUpdate(Feedback feedback, Reservation reservation, Integer rating) {
+        if (feedback.type() == FeedbackType.CUISINE_EXPERIENCE) {
+            locationRepository.updateLocationRatingAfterUpdate(feedback.locationId(), feedback.rating(), rating);
+        } else if (feedback.type() == FeedbackType.SERVICE_QUALITY) {
+            userRepository.updateWaiterRatingAfterUpdate(reservation.waiterId, feedback.rating(), rating);
+        }
+    }
+
+    private void updateRatingAfterCreate(FeedbackType type, String locationId, Integer rating) {
+        if (type == FeedbackType.CUISINE_EXPERIENCE) {
+            locationRepository.updateLocationRatingAfterCreate(locationId, rating);
+        } else if (type == FeedbackType.SERVICE_QUALITY) {
+            userRepository.updateWaiterRatingAfterCreate(locationId, rating);
+        }
     }
 
     private Feedback createFeedback(String reservationId,
