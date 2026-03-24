@@ -4,15 +4,11 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
-import com.restaurantbackendapp.model.response.dish.MenuItemsResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.MenuService;
 
 import javax.inject.Inject;
-import java.nio.file.AccessDeniedException;
-import java.util.List;
 import java.util.Map;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
@@ -42,7 +38,7 @@ public class GetStaticMenuHandler implements RouteHandler {
     public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
         try {
 
-            String staticMenu =  menuService.getStaticMenu();
+            String staticMenu = menuService.getStaticMenu();
             return createSimpleResponse(200, staticMenu, objectMapper, HttpHeaders.DEFAULT_CORS);
 
         } catch (IllegalArgumentException e) {
