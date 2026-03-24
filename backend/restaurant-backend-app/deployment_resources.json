@@ -495,7 +495,7 @@
       },
       "/feedbacks/{id}": {
         "enable_cors": true,
-        "GET": {
+        "PATCH": {
           "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
           "integration_type": "lambda",
@@ -507,8 +507,11 @@
           "integration_responses": [],
           "default_error_pattern": true,
           "enable_proxy": true
-        },
-        "PATCH": {
+        }
+      },
+      "/feedbacks/reservations/{id}": {
+        "enable_cors": true,
+        "GET": {
           "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
           "integration_type": "lambda",
