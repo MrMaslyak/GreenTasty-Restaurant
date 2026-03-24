@@ -7,6 +7,7 @@ import com.restaurantbackendapp.handler.auth.SignUpHandler;
 import com.restaurantbackendapp.handler.dishes.GetPopularDishesHandler;
 import com.restaurantbackendapp.handler.dishes.GetSpecialityDishesHandler;
 import com.restaurantbackendapp.handler.feedback.UpdateFeedbackHandler;
+import com.restaurantbackendapp.handler.feedbacks.CreateFeedbackHandler;
 import com.restaurantbackendapp.handler.locations.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.handler.locations.GetLocationOptionsHandler;
 import com.restaurantbackendapp.handler.locations.GetLocationsHandler;
@@ -96,4 +97,8 @@ public interface RouteHandlersModule {
     @Binds
     @IntoSet
     RouteHandler bindUpdateFeedbackHandler(UpdateFeedbackHandler handler);
+
+    @Binds
+    @IntoSet
+    RouteHandler bindCreateFeedbackHandler(CreateFeedbackHandler handler);
 }

@@ -153,7 +153,7 @@ public class FeedbackService {
      * Safely extracts the 'size' parameter from the query string.
      * Defaults to 20 if the parameter is missing or invalid, ensuring it remains a positive number.
      */
-    public static int parseSize(Map<String, String> queryParams) {
+   public static int parseSize(Map<String, String> queryParams) {
         int size = 20;
         if (queryParams != null && queryParams.containsKey("size")) {
             try {
@@ -162,9 +162,8 @@ public class FeedbackService {
             }
         }
         return size > 0 ? size : 20;
-    }
-
-    public CreateFeedbackResponse createFeedbackByCustomer(String customerId, FeedbackClientRequest req) {
+   }
+   public CreateFeedbackResponse createFeedbackByCustomer(String customerId, FeedbackClientRequest req) {
         if(req == null)
             throw new IllegalArgumentException("Request is null");
 
@@ -183,36 +182,35 @@ public class FeedbackService {
         if(req.feedbackType == null)
             throw new IllegalArgumentException("FeedbackType is required");
 
-        if(!req.getFeedbackType().equals(FeedbackType.SERVICE_QUALITY) &&
-                !req.getFeedbackType().equals(FeedbackType.CUISINE_EXPERIENCE))
-            throw new IllegalArgumentException("FeedbackType must be CUISINE_EXPERIENCE or SERVICE_QUALITY");
-
         List<FeedbackInformation> listFeedbacks = feedbackRepository.getFeedbacksByReservationId(req.reservationId);
+
         if(!listFeedbacks.isEmpty())
         {
             for(FeedbackInformation feedback : listFeedbacks){
                 if(feedback.type().equals(req.feedbackType))
-                    throw  new IllegalArgumentException("Feedback already exists");
+                    throw  new IllegalStateException("Feedback already exists");
             }
         }
 
         Optional<User> customer = userRepository.findById(customerId);
 
-        String firstName = "", lastName = "", avatarUrl = "";
-        if (customer.isPresent()) {
-            var user = customer.get();
-            firstName = user.firstName();
-            lastName = user.lastName();
-            avatarUrl = user.avatarUrl();
-        }
+        if(customer.isEmpty())
+            throw  new IllegalArgumentException("Customer not found");
+
+        var user = customer.get();
+        String firstName = user.firstName();
+        String lastName = user.lastName();
+        String avatarUrl = user.avatarUrl();
+
 
         Optional<Reservation> reservation = reservationRepository.findById(req.reservationId);
 
-        String locationId = "";
-        if (reservation.isPresent()) {
-            var res = reservation.get();
-            locationId = res.locationId;
-        }
+        if(reservation.isEmpty())
+            throw  new IllegalArgumentException("Reservation not found");
+
+        var res = reservation.get();
+        String locationId = res.locationId;
+
 
         String createdAt = DateTime.now().toString();
 
