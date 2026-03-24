@@ -61,15 +61,16 @@ public class FeedbackService {
     /**
      * Updates an existing feedback in the database.
      *
-     * @param request Request for update
-     * @param userId  ID of the user who requests the update
+     * @param feedbackId ID of the feedback to update
+     * @param userId     ID of the user who requests the update
+     * @param request    Request for update
      * @return The updated Feedback object
      * @throws ItemNotFoundException If the feedback with requested ID is not found or if the reservation referenced by the feedback is not found
      * @throws AccessDeniedException If the feedback is anonymous or if it belongs to another user
      */
-    public Feedback updateFeedback(FeedbackUpdateRequest request, String userId) throws ItemNotFoundException, AccessDeniedException {
-        var feedback = feedbackRepository.findById(request.feedbackId())
-                .orElseThrow(() -> new ItemNotFoundException(String.format("Feedback with ID %s not found.", request.feedbackId())));
+    public Feedback updateFeedback(String feedbackId, String userId, FeedbackUpdateRequest request) throws ItemNotFoundException, AccessDeniedException {
+        var feedback = feedbackRepository.findById(feedbackId)
+                .orElseThrow(() -> new ItemNotFoundException(String.format("Feedback with ID %s not found.", feedbackId)));
 
         if (feedback.isAnonymous()) {
             throw new AccessDeniedException("Cannot modify anonymous feedback.");
@@ -78,7 +79,7 @@ public class FeedbackService {
         var reservation = reservationRepository.findById(feedback.reservationId())
                 .orElseThrow(
                         () -> {
-                            var msg = String.format("Reservation %s, referenced by feedback %s not found.", feedback.reservationId(), request.feedbackId());
+                            var msg = String.format("Reservation %s, referenced by feedback %s not found.", feedback.reservationId(), feedbackId);
                             return new ItemNotFoundException(msg);
                         });
 
@@ -86,7 +87,7 @@ public class FeedbackService {
             throw new AccessDeniedException("Cannot modify another user's feedback.");
         }
 
-        var updatedAt = feedbackRepository.update(request.feedbackId(), request.comment(), request.rating());
+        var updatedAt = feedbackRepository.update(feedbackId, request.comment(), request.rating());
         return new Feedback(
                 feedback.feedbackId(),
                 feedback.reservationId(),
