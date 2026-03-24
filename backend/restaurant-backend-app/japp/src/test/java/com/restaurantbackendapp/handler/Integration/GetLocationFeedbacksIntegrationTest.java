@@ -10,6 +10,8 @@ import com.restaurantbackendapp.handler.locations.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.repository.FeedbackRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
+import com.restaurantbackendapp.repository.UserRepository;
+import com.restaurantbackendapp.repository.ReservationRepository;
 import com.restaurantbackendapp.service.FeedbackService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
@@ -79,9 +81,11 @@ class GetLocationFeedbacksIntegrationTest {
 
             objectMapper = new ObjectMapper();
 
+            // Ініціалізація правильного ланцюжка залежностей після рефакторингу
             FeedbackRepository feedbackRepository = new FeedbackRepository(dynamoDB, tablePrefix);
+            UserRepository userRepository = new UserRepository(dynamoDB, tablePrefix);
             ReservationRepository reservationRepository = new ReservationRepository(tablePrefix, dynamoDB);
-            FeedbackService feedbackService = new FeedbackService(feedbackRepository, reservationRepository);
+            FeedbackService feedbackService = new FeedbackService(feedbackRepository, userRepository, reservationRepository);
             handler = new GetLocationFeedbacksHandler(objectMapper, feedbackService);
 
             // Mock Lambda Context and Logger

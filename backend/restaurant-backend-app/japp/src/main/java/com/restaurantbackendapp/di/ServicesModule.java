@@ -1,5 +1,6 @@
 package com.restaurantbackendapp.di;
 
+import com.restaurantbackendapp.handler.users.CustomerHandler;
 import com.restaurantbackendapp.repository.*;
 import com.restaurantbackendapp.service.*;
 import dagger.Module;
@@ -30,8 +31,9 @@ public class ServicesModule {
     }
 
     @Provides
-    FeedbackService provideFeedbackService(FeedbackRepository feedbackRepository, ReservationRepository reservationRepository) {
-        return new FeedbackService(feedbackRepository, reservationRepository);
+    FeedbackService provideFeedbackService(FeedbackRepository feedbackRepository, UserRepository userRepository,
+                                           ReservationRepository reservationRepository) {
+        return new FeedbackService(feedbackRepository, userRepository, reservationRepository);
     }
 
     @Provides

@@ -1,5 +1,8 @@
 package com.restaurantbackendapp.service;
 
+import com.restaurantbackendapp.model.Feedback;
+import com.restaurantbackendapp.model.Reservation;
+import com.restaurantbackendapp.model.User;
 import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.model.Feedback;
@@ -7,24 +10,36 @@ import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.FeedbackType;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.request.FeedbackUpdateRequest;
+import com.restaurantbackendapp.model.request.FeedbackClientRequest;
+import com.restaurantbackendapp.model.response.CreateFeedbackResponse;
+import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.SortObject;
 import com.restaurantbackendapp.repository.FeedbackRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
+import com.restaurantbackendapp.repository.ReservationRepository;
+import com.restaurantbackendapp.repository.UserRepository;
 import com.restaurantbackendapp.util.PaginationSortUtils;
+import org.joda.time.DateTime;
 
 import javax.inject.Inject;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 public class FeedbackService {
     private final FeedbackRepository feedbackRepository;
+    private final UserRepository userRepository;
     private final ReservationRepository reservationRepository;
 
+
     @Inject
-    public FeedbackService(FeedbackRepository feedbackRepository, ReservationRepository reservationRepository) {
+   public FeedbackService(FeedbackRepository feedbackRepository, UserRepository userRepository,
+                           ReservationRepository reservationRepository) {
         this.feedbackRepository = feedbackRepository;
+        this.userRepository = userRepository;
         this.reservationRepository = reservationRepository;
     }
 
@@ -151,7 +166,7 @@ public class FeedbackService {
      * Safely extracts the 'size' parameter from the query string.
      * Defaults to 20 if the parameter is missing or invalid, ensuring it remains a positive number.
      */
-    public static int parseSize(Map<String, String> queryParams) {
+   public static int parseSize(Map<String, String> queryParams) {
         int size = 20;
         if (queryParams != null && queryParams.containsKey("size")) {
             try {
@@ -160,5 +175,93 @@ public class FeedbackService {
             }
         }
         return size > 0 ? size : 20;
+   }
+   public CreateFeedbackResponse createFeedbackByCustomer(String customerId, FeedbackClientRequest req) {
+        if(req == null)
+            throw new IllegalArgumentException("Request is null");
+
+        if(req.getReservationId() == null || req.getReservationId().isEmpty())
+            throw new IllegalArgumentException("ReservationId is required");
+
+        if (req.getRate() == null)
+            throw new IllegalArgumentException("Rate is required");
+
+        if(req.getRate() < 1 || req.getRate() > 5)
+            throw new IllegalArgumentException("Rate must be between 1 and 5");
+
+        if(req.getComment() == null)
+            throw new IllegalArgumentException("Comment is required");
+
+        if(req.feedbackType == null)
+            throw new IllegalArgumentException("FeedbackType is required");
+
+        List<FeedbackInformation> listFeedbacks = feedbackRepository.getFeedbacksByReservationId(req.reservationId);
+
+        if(!listFeedbacks.isEmpty())
+        {
+            for(FeedbackInformation feedback : listFeedbacks){
+                if(feedback.type().equals(req.feedbackType))
+                    throw  new IllegalStateException("Feedback already exists");
+            }
+        }
+
+        Optional<User> customer = userRepository.findById(customerId);
+
+        if(customer.isEmpty())
+            throw  new IllegalArgumentException("Customer not found");
+
+        var user = customer.get();
+        String firstName = user.firstName();
+        String lastName = user.lastName();
+        String avatarUrl = user.avatarUrl();
+
+
+        Optional<Reservation> reservation = reservationRepository.findById(req.reservationId);
+
+        if(reservation.isEmpty())
+            throw  new IllegalArgumentException("Reservation not found");
+
+        var res = reservation.get();
+        String locationId = res.locationId;
+
+
+        String createdAt = DateTime.now().toString();
+
+
+        Feedback feedback = createFeedback(req.reservationId, locationId, avatarUrl, req.feedbackType, req.rate, req.comment,
+                firstName, lastName, createdAt);
+
+        feedbackRepository.save(feedback);
+
+        return new CreateFeedbackResponse(feedback.feedbackId(), feedback.reservationId(), feedback.locationId(),
+                feedback.type(), feedback.rating(), feedback.comment(), feedback.isAnonymous(),
+                feedback.isModerated(), feedback.createdAt());
+    }
+
+    private Feedback createFeedback(String reservationId,
+                                    String locationId,
+                                    String avatarUrl,
+                                    FeedbackType type,
+                                    Integer rating,
+                                    String comment,
+                                    String firstName,
+                                    String lastName,
+                                    String createdAt
+                                    ){
+        return new Feedback(
+                UUID.randomUUID().toString(),
+                reservationId,
+                locationId,
+                avatarUrl,
+                type,
+                rating,
+                comment,
+                firstName,
+                lastName,
+                false,
+                true,
+                createdAt,
+                ""
+                );
     }
 }
