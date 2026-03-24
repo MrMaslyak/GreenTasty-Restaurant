@@ -6,7 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
-import com.restaurantbackendapp.model.response.DishResponse;
+import com.restaurantbackendapp.model.response.dish.MenuItemsResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.MenuService;
 
@@ -45,7 +45,7 @@ public class GetMenuHandler implements RouteHandler {
             String dishType = queryParams != null ? queryParams.get("dishType") : null;
             String sort = queryParams != null ? queryParams.get("sort") : null;
 
-            List<DishResponse> dishes = menuService.getMenu(dishType, sort);
+            List<MenuItemsResponse> dishes = menuService.getMenu(dishType, sort);
             return createSimpleResponse(200, Map.of("dishes", dishes), objectMapper, HttpHeaders.DEFAULT_CORS);
 
         } catch (IllegalArgumentException e) {
