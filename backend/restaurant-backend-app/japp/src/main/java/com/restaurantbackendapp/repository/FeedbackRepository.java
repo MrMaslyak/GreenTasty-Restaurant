@@ -16,6 +16,7 @@ import javax.inject.Inject;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -44,6 +45,18 @@ public class FeedbackRepository {
         this.tableName = TABLE_PREFIX + "-Feedback";
     }
 
+    public Optional<Feedback> findById(String feedbackId) {
+        var request = GetItemRequest.builder()
+                .tableName(tableName)
+                .key(Map.of("feedbackId", DynamoDbMapper.str(feedbackId)))
+                .build();
+        var response = dynamoDB.getItem(request);
+        if (response.hasItem()) {
+            return Optional.of(FeedbackMapper.fromAttributeValue(response.item()));
+        }
+        return Optional.empty();
+    }
+
     /**
      * Save a feedback to DynamoDb table. The feedback is assumed to have all the required fields.
      *
@@ -61,6 +74,36 @@ public class FeedbackRepository {
     /**
      * Updates the details of an existing feedback.
      *
+     * @param feedbackId ID of the feedback to update. It must exist in the database
+     * @param comment    The new comment to insert
+     * @param rating     The new rating to insert
+     * @return updatedAt timestamp
+     */
+    public LocalDateTime update(String feedbackId, String comment, Integer rating) {
+        var updatedAt = LocalDateTime.now();
+        var request = UpdateItemRequest.builder()
+                .tableName(tableName)
+                .key(Map.of("feedbackId", DynamoDbMapper.str(feedbackId)))
+                .updateExpression("SET #comment = :c, #rate = :r, updatedAt = :ua")
+                .expressionAttributeNames(Map.of(
+                        "#comment", "comment",
+                        "#rate", "rating"
+                ))
+                .expressionAttributeValues(Map.of(
+                        ":c", DynamoDbMapper.str(comment),
+                        ":r", DynamoDbMapper.num(rating.toString()),
+                        ":ua", DynamoDbMapper.str(updatedAt.toString())
+                ))
+                .conditionExpression("attribute_exists(feedbackId)")
+                .build();
+
+        dynamoDB.updateItem(request);
+        return updatedAt;
+    }
+
+    /**
+     * Updates the details of an existing feedback.
+     *
      * @param feedbackId  ID of the feedback to update. It must exist in the database
      * @param comment     The new comment to insert
      * @param rating      The new rating to insert
@@ -69,9 +112,11 @@ public class FeedbackRepository {
      * @param lastName    The new last name
      * @param isModerated Whether the feedback is moderated
      * @param type        The new type
+     * @return updatedAt timestamp
      */
-    public void update(String feedbackId, String comment, Integer rating, String avatarUrl, String firstName,
-                       String lastName, boolean isModerated, FeedbackType type) {
+    public LocalDateTime update(String feedbackId, String comment, Integer rating, String avatarUrl, String firstName,
+                                String lastName, boolean isModerated, FeedbackType type) {
+        var updatedAt = LocalDateTime.now();
         var request = UpdateItemRequest.builder()
                 .tableName(tableName)
                 .key(Map.of("feedbackId", DynamoDbMapper.str(feedbackId)))
@@ -89,12 +134,13 @@ public class FeedbackRepository {
                         ":ln", DynamoDbMapper.str(lastName),
                         ":im", DynamoDbMapper.bool(isModerated),
                         ":type", DynamoDbMapper.str(type.toString()),
-                        ":ua", DynamoDbMapper.str(LocalDateTime.now().toString())
+                        ":ua", DynamoDbMapper.str(updatedAt.toString())
                 ))
                 .conditionExpression("attribute_exists(feedbackId)")
                 .build();
 
         dynamoDB.updateItem(request);
+        return updatedAt;
     }
 
     /**
