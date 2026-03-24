@@ -11,7 +11,6 @@ import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.MenuService;
 
 import javax.inject.Inject;
-import java.nio.file.AccessDeniedException;
 import java.util.Map;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
@@ -26,6 +25,7 @@ public class GetDishByIdHandler implements RouteHandler {
         this.objectMapper = objectMapper;
         this.menuService = menuService;
     }
+
     @Override
     public String method() {
         return "GET";
@@ -37,7 +37,7 @@ public class GetDishByIdHandler implements RouteHandler {
     }
 
     @Override
-    public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) throws AccessDeniedException, ItemNotFoundException {
+    public APIGatewayProxyResponseEvent handle(APIGatewayProxyRequestEvent request, Context context, Map<String, String> pathParams) {
         try {
             String id = pathParams != null ? pathParams.get("id") : null;
 
