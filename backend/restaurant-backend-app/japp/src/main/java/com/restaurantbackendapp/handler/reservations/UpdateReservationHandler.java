@@ -6,6 +6,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
+import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.model.enums.UserRole;
@@ -14,7 +15,6 @@ import com.restaurantbackendapp.service.ReservationService;
 import com.restaurantbackendapp.util.JWTUtil;
 
 import javax.inject.Inject;
-import java.nio.file.AccessDeniedException;
 import java.util.Map;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
@@ -62,7 +62,7 @@ public class UpdateReservationHandler implements RouteHandler {
             String role = JWTUtil.extractRole(JWTUtil.extractToken(request), objectMapper);
             if (role == null || role.isEmpty()) {
                 return createSimpleResponse(401,
-                        Map.of("message", "Unauthorized"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+                        Map.of("message", "Unauthorized"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
             Class<? extends UpdateFields> fieldsClass = UserRole.WAITER.toString().equalsIgnoreCase(role)
@@ -113,16 +113,20 @@ public class UpdateReservationHandler implements RouteHandler {
 
     public interface UpdateFields {
         String date();
+
         String guestsNumber();
+
         String timeFrom();
+
         String timeTo();
     }
+
     public record UpdateFieldsCustomer(String date, String guestsNumber,
-                               String timeFrom, String timeTo) implements UpdateFields {
+                                       String timeFrom, String timeTo) implements UpdateFields {
     }
 
     public record UpdateFieldsWaiter(String date, String guestsNumber,
                                      String timeFrom, String timeTo,
-                                     Integer tableNumber, String locationId)  implements UpdateFields {
+                                     Integer tableNumber, String locationId) implements UpdateFields {
     }
 }

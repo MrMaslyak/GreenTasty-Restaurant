@@ -1,5 +1,6 @@
 package com.restaurantbackendapp.service;
 
+import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
@@ -24,7 +25,6 @@ import com.restaurantbackendapp.util.DateUtils;
 import com.restaurantbackendapp.util.RestaurantConstants;
 
 import javax.inject.Inject;
-import java.nio.file.AccessDeniedException;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
