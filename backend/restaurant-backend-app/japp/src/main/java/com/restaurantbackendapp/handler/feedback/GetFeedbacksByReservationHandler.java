@@ -39,7 +39,7 @@ public class GetFeedbacksByReservationHandler implements RouteHandler {
 
     @Override
     public String path() {
-        return "/feedbacks/{id}";
+        return "/feedbacks/reservations/{id}";
     }
 
     @Override
