@@ -56,6 +56,8 @@ public class MenuService {
             comparator = Comparator.comparing(MenuItemsResponse::price, Comparator.nullsLast(Double::compareTo));
         } else if ("popularity".equalsIgnoreCase(field)) {
             comparator = Comparator.comparing(MenuItemsResponse::orderCount, Comparator.nullsLast(Integer::compareTo));
+        } else if ("calories".equalsIgnoreCase(field)) {
+            comparator = Comparator.comparing(MenuItemsResponse::calories, Comparator.nullsLast(Integer::compareTo));
         }
 
         if (comparator == null) {

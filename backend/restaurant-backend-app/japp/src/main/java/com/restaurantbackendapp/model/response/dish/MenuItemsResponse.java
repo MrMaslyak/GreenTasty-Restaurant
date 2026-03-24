@@ -9,7 +9,8 @@ public record MenuItemsResponse(
         Integer weight,
         String imageUrl,
         Boolean onStop,
-
+        @JsonIgnore
+        Integer calories,
         @JsonIgnore
         Integer orderCount
 ) {}

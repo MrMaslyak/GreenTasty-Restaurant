@@ -23,6 +23,7 @@ public class MenuItemsResponseMapper {
                 DynamoDbAttributeHelper.getIntegerOrNull(item, "weight"),
                 DynamoDbAttributeHelper.getStringOrEmpty(item, "dishUrl"),
                 onStop,
+                DynamoDbAttributeHelper.getIntegerOrNull(item, "calories"),
                 orderCount
         );
     }
