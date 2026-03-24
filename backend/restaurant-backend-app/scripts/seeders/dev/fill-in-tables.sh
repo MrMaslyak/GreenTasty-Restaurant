@@ -8,8 +8,9 @@ if [ $? -ne 0 ]; then
 fi
 
 TABLE_NAME="dev-Tables"
+LOCATION_TABLE="dev-Locations"
 
-echo "Adding restaurant tables to $TABLE_NAME..."
+echo "Adding restaurant tables to $TABLE_NAME and updating capacity in $LOCATION_TABLE..."
 
 add_table() {
     local TABLE_ID=$1
@@ -18,8 +19,9 @@ add_table() {
     local CAPACITY=$4
     local WAITER_ID=$5
 
-    echo "  -> Adding Table #$TABLE_NUMBER to location $LOCATION_ID..."
+    echo "  -> Adding Table #$TABLE_NUMBER to location $LOCATION_ID (Capacity: $CAPACITY)..."
 
+    # 1. Insert the table
     aws dynamodb put-item \
         --table-name "$TABLE_NAME" \
         --item "{
@@ -31,7 +33,24 @@ add_table() {
             \"waiterId\": {\"S\": \"$WAITER_ID\"}
         }" > /dev/null 2>&1
 
-    [ $? -eq 0 ] && echo "     ✓ Success" || echo "     ! Failed to add $TABLE_ID"
+    local PUT_STATUS=$?
+
+    # 2. Update the Location's total capacity
+    if [ $PUT_STATUS -eq 0 ]; then
+        aws dynamodb update-item \
+            --table-name "$LOCATION_TABLE" \
+            --key "{\"locationId\": {\"S\": \"$LOCATION_ID\"}}" \
+            --update-expression "ADD totalCapacity :cap" \
+            --expression-attribute-values "{\":cap\": {\"N\": \"$CAPACITY\"}}" > /dev/null 2>&1
+
+        if [ $? -eq 0 ]; then
+            echo "     ✓ Success (Table added & Location capacity updated)"
+        else
+            echo "     ! Table added, but failed to update Location capacity"
+        fi
+    else
+        echo "     ! Failed to add $TABLE_ID"
+    fi
 }
 
 # ==========================================

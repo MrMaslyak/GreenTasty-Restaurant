@@ -20,7 +20,15 @@ public class LocationResponseMapper {
 
         String imageUrl = DynamoDbAttributeHelper.getStringOrEmpty(item, "imageUrl");
 
-        Double rating = DynamoDbAttributeHelper.getDoubleOrNull(item, "rating");
+        Double ratingSum = DynamoDbAttributeHelper.getDoubleOrNull(item, "ratingSum");
+        Integer ratingCount = DynamoDbAttributeHelper.getIntegerOrNull(item, "ratingCount");
+
+        Double rating = 0.0;
+
+        if (ratingSum != null && ratingCount != null && ratingCount > 0) {
+            rating = ratingSum / ratingCount;
+            rating = Math.round(rating * 10.0) / 10.0;
+        }
 
         return new LocationResponse(id, address, description, totalCapacity, averageOccupancy, imageUrl, rating);
     }
