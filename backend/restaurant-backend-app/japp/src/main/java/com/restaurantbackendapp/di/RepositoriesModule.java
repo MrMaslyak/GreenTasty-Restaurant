@@ -42,4 +42,9 @@ public class RepositoriesModule {
     UserRepository provideUserRepository(@TablePrefix String tablePrefix, DynamoDbClient dynamoDb) {
         return new UserRepository(dynamoDb, tablePrefix);
     }
+
+    @Provides
+    OrderRepository provideOrderRepository(@TablePrefix String tablePrefix, DynamoDbClient dynamoDb) {
+        return new OrderRepository(dynamoDb, tablePrefix);
+    }
 }

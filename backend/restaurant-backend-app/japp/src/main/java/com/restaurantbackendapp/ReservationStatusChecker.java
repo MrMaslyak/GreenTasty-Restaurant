@@ -8,6 +8,7 @@ import com.restaurantbackendapp.model.dto.ReservationAnalyticsPayload;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.repository.FeedbackRepository;
+import com.restaurantbackendapp.repository.OrderRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
@@ -39,6 +40,7 @@ public class ReservationStatusChecker implements RequestHandler<Map<String, Obje
 
     private final ReservationRepository reservationRepository;
     private final FeedbackRepository feedbackRepository;
+    private final OrderRepository orderRepository;
     private final SqsClient sqsClient;
     private final ObjectMapper objectMapper;
     private final String queueName;
@@ -49,6 +51,7 @@ public class ReservationStatusChecker implements RequestHandler<Map<String, Obje
 
         this.reservationRepository = component.reservationRepository();
         this.feedbackRepository = component.feedbackRepository();
+        this.orderRepository = component.orderRepository();
         this.sqsClient = component.sqsClient();
         this.objectMapper = component.objectMapper();
 
@@ -79,11 +82,14 @@ public class ReservationStatusChecker implements RequestHandler<Map<String, Obje
                 if (ReservationStatus.CANCELED != reservation.status) {
 
                     List<FeedbackInformation> feedbacks = feedbackRepository.getFeedbacksByReservationId(reservationId);
+                    List<Double> orderPrices = orderRepository.getOrderTotalsByReservationId(reservationId);
+                    Double totalAmount = orderPrices.stream().mapToDouble(Double::doubleValue).sum();
 
                     ReservationAnalyticsPayload aggregationPayload = new ReservationAnalyticsPayload(
                             reservation,
                             feedbacks,
-                            null
+                            totalAmount,
+                            orderPrices.size()
                     );
 
                     String payload = objectMapper.writeValueAsString(aggregationPayload);

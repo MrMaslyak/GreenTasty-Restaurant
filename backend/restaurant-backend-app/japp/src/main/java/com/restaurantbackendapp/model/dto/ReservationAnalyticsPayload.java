@@ -9,5 +9,6 @@ import java.util.List;
 public record ReservationAnalyticsPayload(
         Reservation reservation,
         List<FeedbackInformation> feedbacks,
-        List<Order> orders
+        Double totalOrdersAmount,  // The sum of all orders
+        int ordersCount
 ) {}
