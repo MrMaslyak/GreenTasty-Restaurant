@@ -10,6 +10,7 @@ import com.restaurantbackendapp.handler.reservations.CancelReservationHandler;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.service.ReservationSchedulerService;
 import com.restaurantbackendapp.service.ReservationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,13 +43,16 @@ class CancelReservationHandlerTest {
     @Mock
     private ReservationService reservationService;
 
+    @Mock
+    private ReservationSchedulerService reservationSchedulerService;
+
     private ObjectMapper objectMapper;
     private CancelReservationHandler handler;
 
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        handler = new CancelReservationHandler(objectMapper, reservationService);
+        handler = new CancelReservationHandler(objectMapper, reservationService, reservationSchedulerService);
     }
 
     @Test

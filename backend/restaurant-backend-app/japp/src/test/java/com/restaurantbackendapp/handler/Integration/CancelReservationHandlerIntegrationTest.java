@@ -12,6 +12,7 @@ import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.repository.*;
+import com.restaurantbackendapp.service.ReservationSchedulerService;
 import com.restaurantbackendapp.service.ReservationService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.*;
@@ -105,7 +106,8 @@ class CancelReservationHandlerIntegrationTest {
 
         var reservationService = new ReservationService(reservationRepository,
                 tableRepository, feedbackRepository, locationRepository, userRepository, staffRepository);
-        return new CancelReservationHandler(objectMapper, reservationService);
+        ReservationSchedulerService reservationSchedulerService = new ReservationSchedulerService(null);
+        return new CancelReservationHandler(objectMapper, reservationService, reservationSchedulerService);
     }
 
     @AfterAll

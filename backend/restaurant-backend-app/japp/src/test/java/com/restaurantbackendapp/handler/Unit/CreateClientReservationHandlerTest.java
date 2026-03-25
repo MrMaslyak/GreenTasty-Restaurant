@@ -13,6 +13,7 @@ import com.restaurantbackendapp.handler.reservations.CreateClientReservationHand
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.request.ReservationClientRequest;
 import com.restaurantbackendapp.model.response.CreateReservationResponse;
+import com.restaurantbackendapp.service.ReservationSchedulerService;
 import com.restaurantbackendapp.service.ReservationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,6 +49,9 @@ class CreateClientReservationHandlerTest {
     @Mock
     private ReservationService reservationService;
 
+    @Mock
+    private ReservationSchedulerService reservationSchedulerService;
+
     private CreateClientReservationHandler handler;
     private ObjectMapper objectMapper;
 
@@ -56,7 +60,7 @@ class CreateClientReservationHandlerTest {
         lenient().when(context.getLogger()).thenReturn(lambdaLogger);
         objectMapper = new ObjectMapper()
                 .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true);
-        handler = new CreateClientReservationHandler(objectMapper, reservationService);
+        handler = new CreateClientReservationHandler(objectMapper, reservationService, reservationSchedulerService);
     }
 
     @Test

@@ -10,6 +10,7 @@ import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.response.UpdateReservationResponse;
+import com.restaurantbackendapp.service.ReservationSchedulerService;
 import com.restaurantbackendapp.service.ReservationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,6 +45,9 @@ class UpdateReservationHandlerTest {
     @Mock
     private ReservationService reservationService;
 
+    @Mock
+    private ReservationSchedulerService reservationSchedulerService;
+
     private ObjectMapper objectMapper;
 
     private UpdateReservationHandler handler;
@@ -51,7 +55,7 @@ class UpdateReservationHandlerTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        handler = new UpdateReservationHandler(objectMapper, reservationService);
+        handler = new UpdateReservationHandler(objectMapper, reservationService, reservationSchedulerService);
     }
 
     // ── HAPPY PATH ─────────────────────────────────────────────────────────────

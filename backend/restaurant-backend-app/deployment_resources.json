@@ -39,7 +39,11 @@
             "ses:SendEmail",
             "ses:SendRawEmail",
             "events:PutRule",
-            "events:PutTargets"
+            "events:PutTargets",
+            "scheduler:CreateSchedule",
+            "scheduler:UpdateSchedule",
+            "scheduler:DeleteSchedule",
+            "iam:PassRole"
           ],
           "Effect": "Allow",
           "Resource": "*"
@@ -59,7 +63,27 @@
     "resource_type": "iam_role",
     "tags": {}
   },
-
+  "scheduler-trigger-role": {
+    "resource_type": "iam_role",
+    "allowed_accounts": [
+      "${account_id}"
+    ],
+    "principal_service": "scheduler",
+    "custom_policies": [],
+    "inline_policies": {
+      "InvokeLambdaPolicy": {
+        "Statement": [
+          {
+            "Effect": "Allow",
+            "Action": [
+              "lambda:InvokeFunction"
+            ],
+            "Resource": "*"
+          }
+        ]
+      }
+    }
+  },
   "weekly-reports-rule": {
     "resource_type": "cloudwatch_rule",
     "rule_type": "schedule",
@@ -582,7 +606,6 @@
           "enable_proxy": true
         }
       },
-
       "/bookings/client": {
         "enable_cors": true,
         "POST": {

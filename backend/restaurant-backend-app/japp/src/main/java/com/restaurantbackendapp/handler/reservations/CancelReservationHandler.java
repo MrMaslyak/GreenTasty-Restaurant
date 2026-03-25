@@ -10,6 +10,7 @@ import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.router.RouteHandler;
+import com.restaurantbackendapp.service.ReservationSchedulerService;
 import com.restaurantbackendapp.service.ReservationService;
 import com.restaurantbackendapp.util.JWTUtil;
 import jakarta.inject.Inject;
@@ -22,12 +23,17 @@ public class CancelReservationHandler implements RouteHandler {
 
     private final ObjectMapper objectMapper;
     private final ReservationService reservationService;
+    private final ReservationSchedulerService reservationSchedulerService;
 
 
     @Inject
-    public CancelReservationHandler(ObjectMapper objectMapper, ReservationService reservationService) {
+    public CancelReservationHandler(
+            ObjectMapper objectMapper,
+            ReservationService reservationService,
+            ReservationSchedulerService reservationSchedulerService) {
         this.objectMapper = objectMapper;
         this.reservationService = reservationService;
+        this.reservationSchedulerService = reservationSchedulerService;
     }
 
     @Override
@@ -55,6 +61,7 @@ public class CancelReservationHandler implements RouteHandler {
             String reservationId = pathParams.get("id");
 
             Reservation updated = reservationService.cancelReservation(reservationId, callerEmail);
+            reservationSchedulerService.deleteSchedule(reservationId);
 
             return createSimpleResponse(200, updated, objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (ItemNotFoundException e) {

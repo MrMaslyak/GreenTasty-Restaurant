@@ -10,7 +10,9 @@ import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.model.response.UpdateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
+import com.restaurantbackendapp.service.ReservationSchedulerService;
 import com.restaurantbackendapp.service.ReservationService;
 import com.restaurantbackendapp.util.JWTUtil;
 
@@ -23,13 +25,16 @@ public class UpdateReservationHandler implements RouteHandler {
 
     private final ObjectMapper objectMapper;
     private final ReservationService reservationService;
+    private final ReservationSchedulerService reservationSchedulerService;
 
     @Inject
     public UpdateReservationHandler(
             ObjectMapper objectMapper,
-            ReservationService reservationService) {
+            ReservationService reservationService,
+            ReservationSchedulerService reservationSchedulerService) {
         this.objectMapper = objectMapper;
         this.reservationService = reservationService;
+        this.reservationSchedulerService = reservationSchedulerService;
     }
 
     @Override
@@ -70,8 +75,10 @@ public class UpdateReservationHandler implements RouteHandler {
                     : UpdateFieldsCustomer.class;
 
             UpdateFields fields = objectMapper.readValue(request.getBody(), fieldsClass);
+            UpdateReservationResponse response = reservationService.updateReservation(pathParams.get("id"), callerId, fields);
+            reservationSchedulerService.scheduleAnalyticsTrigger(response.reservationId(), fields.date(), fields.timeTo());
             return createSimpleResponse(200,
-                    reservationService.updateReservation(pathParams.get("id"), callerId, fields),
+                    response,
                     objectMapper, HttpHeaders.DEFAULT_CORS);
 
         } catch (IllegalArgumentException e) {
