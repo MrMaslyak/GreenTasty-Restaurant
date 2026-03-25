@@ -17,6 +17,9 @@ public class Reservation {
     public UserRole createdBy;
     public String createdAt;
 
+    public Reservation() {
+    }
+
     public Reservation(String reservationId, String customerId, String waiterId,
                        String tableId, String locationId, Integer guestsCount,
                        String startTime, String endTime, ReservationStatus status,
