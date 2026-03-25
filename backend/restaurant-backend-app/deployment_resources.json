@@ -63,26 +63,29 @@
     "resource_type": "iam_role",
     "tags": {}
   },
+  "invoke-lambda-policy": {
+    "resource_type": "iam_policy",
+    "policy_content": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Effect": "Allow",
+          "Action": [
+            "lambda:InvokeFunction"
+          ],
+          "Resource": [
+            "arn:aws:lambda:${region}:${account_id}:function:reservation-status-checker"
+          ]
+        }
+      ]
+    }
+  },
   "scheduler-trigger-role": {
     "resource_type": "iam_role",
-    "allowed_accounts": [
-      "${account_id}"
-    ],
     "principal_service": "scheduler",
-    "custom_policies": [],
-    "inline_policies": {
-      "InvokeLambdaPolicy": {
-        "Statement": [
-          {
-            "Effect": "Allow",
-            "Action": [
-              "lambda:InvokeFunction"
-            ],
-            "Resource": "*"
-          }
-        ]
-      }
-    }
+    "custom_policies": [
+      "invoke-lambda-policy"
+    ]
   },
   "weekly-reports-rule": {
     "resource_type": "cloudwatch_rule",
