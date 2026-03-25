@@ -15,6 +15,10 @@ import java.util.Map;
 public class ReportRepository {
 
     private static final String TABLE_NAME = "Reports";
+    /**
+     * AWS-imposed limitations.
+     * <a href="https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BatchWriteItem.html">Details</a>
+     */
     private static final int MAX_BATCH_WRITE_SIZE = 25;
     private static final int MAX_BATCH_RETRY_ATTEMPTS = 3;
 
