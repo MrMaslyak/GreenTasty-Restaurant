@@ -33,7 +33,7 @@
             <dependency>
                 <groupId>software.amazon.awssdk</groupId>
                 <artifactId>bom</artifactId>
-                <version>2.25.11</version>
+                <version>2.31.7</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -63,18 +63,21 @@
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>dynamodb</artifactId>
+            <version>2.31.7</version>
         </dependency>
 
         <!--Cognito-->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>cognitoidentityprovider</artifactId>
+            <version>2.31.7</version>
         </dependency>
 
         <!--S3-->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>s3</artifactId>
+            <version>2.31.7</version>
         </dependency>
 
         <!--STS-->
@@ -147,6 +150,12 @@
             <groupId>com.itextpdf</groupId>
             <artifactId>itextpdf</artifactId>
             <version>5.5.13.3</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.4.0</version>
         </dependency>
 
     </dependencies>

@@ -9,6 +9,7 @@ import dagger.Provides;
 import software.amazon.awssdk.services.scheduler.SchedulerClient;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.S3Client;
 
 @Module
 public class ServicesModule {
@@ -67,5 +68,10 @@ public class ServicesModule {
     @Provides
     ReservationSchedulerService provideReservationSchedulerService(SchedulerClient schedulerClient) {
         return new ReservationSchedulerService(schedulerClient);
+    }
+
+    @Provides
+    ReportService provideReportService(S3Client s3Client, ReportRepository reportRepository, LocationRepository locationRepository) {
+        return new ReportService(s3Client, reportRepository, locationRepository);
     }
 }

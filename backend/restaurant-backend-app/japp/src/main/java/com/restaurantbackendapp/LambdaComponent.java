@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.*;
 import com.restaurantbackendapp.repository.*;
 import com.restaurantbackendapp.router.Router;
+import com.restaurantbackendapp.service.ReportService;
 import dagger.Component;
 import software.amazon.awssdk.services.sqs.SqsClient;
 
@@ -31,4 +32,5 @@ public interface LambdaComponent {
     UserRepository userRepository();
 
     ReportRepository reportRepository();
+    ReportService getReportService();
 }

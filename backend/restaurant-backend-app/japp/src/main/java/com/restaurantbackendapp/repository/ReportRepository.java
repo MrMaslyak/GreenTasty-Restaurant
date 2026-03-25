@@ -5,10 +5,15 @@ import com.restaurantbackendapp.mapper.ReportMapper;
 import com.restaurantbackendapp.model.Report;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
+import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
+import software.amazon.awssdk.services.dynamodb.paginators.QueryIterable;
 
 import javax.inject.Inject;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 
@@ -89,5 +94,32 @@ public class ReportRepository {
             }
         });
         return pendingItems;
+    }
+
+    /**
+     * Gets all events for a location for a specified time period.
+     */
+    public List<Report> getReportsByLocationAndDateRange(String locationId, LocalDateTime startDate, LocalDateTime endDate) {
+        // Перестраховка від NullPointerException
+        if (locationId == null || startDate == null || endDate == null) {
+            return List.of();
+        }
+
+        QueryRequest queryRequest = QueryRequest.builder()
+                .tableName(TABLE_NAME)
+                .keyConditionExpression("locationId = :locId AND #ts BETWEEN :start AND :end")
+                .expressionAttributeNames(Map.of("#ts", "timestamp"))
+                .expressionAttributeValues(Map.of(
+                        ":locId", AttributeValue.builder().s(locationId).build(),
+                        ":start", AttributeValue.builder().s(startDate.format(DateTimeFormatter.ISO_DATE_TIME)).build(),
+                        ":end", AttributeValue.builder().s(endDate.format(DateTimeFormatter.ISO_DATE_TIME)).build()
+                ))
+                .build();
+
+        QueryIterable paginatedResponse = dynamoDb.queryPaginator(queryRequest);
+
+        return paginatedResponse.items().stream()
+                .map(ReportMapper::fromAttributeValue)
+                .toList();
     }
 }
