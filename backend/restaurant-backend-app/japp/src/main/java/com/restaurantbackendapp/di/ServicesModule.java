@@ -3,8 +3,11 @@ package com.restaurantbackendapp.di;
 import com.restaurantbackendapp.handler.users.CustomerHandler;
 import com.restaurantbackendapp.repository.*;
 import com.restaurantbackendapp.service.*;
+
 import dagger.Module;
 import dagger.Provides;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 @Module
 public class ServicesModule {
@@ -44,12 +47,19 @@ public class ServicesModule {
     }
 
     @Provides
-    MenuService provideDMenuService(DishRepository dishRepository) {
-        return new MenuService(dishRepository);
+    MenuService provideDMenuService(DishRepository dishRepository, S3Service s3Service) {
+        return new MenuService(dishRepository, s3Service);
     }
 
     @Provides
     UserService provideUserService(UserRepository userRepository) {
         return new UserService(userRepository);
     }
+
+    @Provides
+    S3Service provideS3Service(S3Client s3Client) {
+        return new S3Service(s3Client);
+    }
+
+
 }

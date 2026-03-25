@@ -2,9 +2,11 @@ package com.restaurantbackendapp.service;
 
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.model.enums.DishType;
+import com.restaurantbackendapp.model.response.DishResponse;
 import com.restaurantbackendapp.model.response.dish.DishDetailedResponse;
 import com.restaurantbackendapp.model.response.dish.MenuItemsResponse;
 import com.restaurantbackendapp.repository.DishRepository;
+import com.restaurantbackendapp.util.PDFGenerator;
 
 import javax.inject.Inject;
 import java.util.ArrayList;
@@ -13,10 +15,12 @@ import java.util.List;
 
 public class MenuService {
     private final DishRepository dishRepository;
+    private final S3Service s3Service;
 
     @Inject
-    public MenuService(DishRepository dishRepository) {
+    public MenuService(DishRepository dishRepository, S3Service s3Service) {
         this.dishRepository = dishRepository;
+        this.s3Service = s3Service;
     }
 
 
@@ -43,8 +47,9 @@ public class MenuService {
     }
 
     public String getStaticMenu() {
-
-        return null;
+        List<MenuItemsResponse> menu = dishRepository.findAllSummary(null);
+        byte[] pdfBytes = PDFGenerator.generateMenuPdf(menu);
+        return s3Service.uploadPdf("static/menu.pdf", pdfBytes);
     }
 
     /**
