@@ -301,6 +301,63 @@ public class FeedbackServiceTest {
         verify(feedbackRepository, never()).update(anyString(), anyString(), anyInt());
     }
 
+    @Test
+    @DisplayName("Should update feedback with new comment when comment is provided")
+    void shouldUpdateFeedbackWithNewComment() throws ItemNotFoundException, AccessDeniedException {
+        Feedback existingFeedback = feedback("fb-1", "res-1", false);
+        Reservation reservation = reservation("res-1", "user-1");
+        FeedbackUpdateRequest request = new FeedbackUpdateRequest("New comment", 4);
+        LocalDateTime updatedAt = LocalDateTime.of(2026, 3, 24, 10, 15, 30);
+
+        when(feedbackRepository.findById("fb-1")).thenReturn(Optional.of(existingFeedback));
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation));
+        when(feedbackRepository.update("fb-1", "New comment", 4)).thenReturn(updatedAt);
+
+        Feedback result = feedbackService.updateFeedback("fb-1", "user-1", request);
+
+        assertEquals("New comment", result.comment());
+        assertEquals(4, result.rating());
+        verify(feedbackRepository).update("fb-1", "New comment", 4);
+    }
+
+    @Test
+    @DisplayName("Should update feedback with null comment when comment is not provided")
+    void shouldUpdateFeedbackWithNullComment() throws ItemNotFoundException, AccessDeniedException {
+        Feedback existingFeedback = feedback("fb-1", "res-1", false);
+        Reservation reservation = reservation("res-1", "user-1");
+        FeedbackUpdateRequest request = new FeedbackUpdateRequest(null, 4);
+        LocalDateTime updatedAt = LocalDateTime.of(2026, 3, 24, 10, 15, 30);
+
+        when(feedbackRepository.findById("fb-1")).thenReturn(Optional.of(existingFeedback));
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation));
+        when(feedbackRepository.update("fb-1", null, 4)).thenReturn(updatedAt);
+
+        Feedback result = feedbackService.updateFeedback("fb-1", "user-1", request);
+
+        assertNull(result.comment());
+        assertEquals(4, result.rating());
+        verify(feedbackRepository).update("fb-1", null, 4);
+    }
+
+    @Test
+    @DisplayName("Should update feedback with empty comment when comment is empty string")
+    void shouldUpdateFeedbackWithEmptyComment() throws ItemNotFoundException, AccessDeniedException {
+        Feedback existingFeedback = feedback("fb-1", "res-1", false);
+        Reservation reservation = reservation("res-1", "user-1");
+        FeedbackUpdateRequest request = new FeedbackUpdateRequest("", 5);
+        LocalDateTime updatedAt = LocalDateTime.of(2026, 3, 24, 10, 15, 30);
+
+        when(feedbackRepository.findById("fb-1")).thenReturn(Optional.of(existingFeedback));
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation));
+        when(feedbackRepository.update("fb-1", "", 5)).thenReturn(updatedAt);
+
+        Feedback result = feedbackService.updateFeedback("fb-1", "user-1", request);
+
+        assertEquals("", result.comment());
+        assertEquals(5, result.rating());
+        verify(feedbackRepository).update("fb-1", "", 5);
+    }
+
     /**
      * Creates a feedback with feedbackId, reservationId, isAnonymous.
      * All other fields are generic.
