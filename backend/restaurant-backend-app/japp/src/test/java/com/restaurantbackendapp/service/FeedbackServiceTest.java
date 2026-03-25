@@ -46,10 +46,7 @@ public class FeedbackServiceTest {
     @Mock
     private LocationRepository locationRepository;
 
-    @Mock
-    private UserRepository userRepository;
 
-    private FeedbackService feedbackService;
 
     @BeforeEach
     void setUp() {
