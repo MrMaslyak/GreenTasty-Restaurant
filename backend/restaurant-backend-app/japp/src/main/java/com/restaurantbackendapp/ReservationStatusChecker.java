@@ -4,7 +4,10 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.model.Reservation;
+import com.restaurantbackendapp.model.dto.ReservationAnalyticsPayload;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.model.response.FeedbackInformation;
+import com.restaurantbackendapp.repository.FeedbackRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
@@ -16,6 +19,7 @@ import software.amazon.awssdk.services.sqs.model.GetQueueUrlRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -34,6 +38,7 @@ import java.util.Optional;
 public class ReservationStatusChecker implements RequestHandler<Map<String, Object>, Void> {
 
     private final ReservationRepository reservationRepository;
+    private final FeedbackRepository feedbackRepository;
     private final SqsClient sqsClient;
     private final ObjectMapper objectMapper;
     private final String queueName;
@@ -43,6 +48,7 @@ public class ReservationStatusChecker implements RequestHandler<Map<String, Obje
         LambdaComponent component = DaggerLambdaComponent.create();
 
         this.reservationRepository = component.reservationRepository();
+        this.feedbackRepository = component.feedbackRepository();
         this.sqsClient = component.sqsClient();
         this.objectMapper = component.objectMapper();
 
@@ -72,14 +78,21 @@ public class ReservationStatusChecker implements RequestHandler<Map<String, Obje
                 // 3. Check if it was canceled
                 if (ReservationStatus.CANCELED != reservation.status) {
 
+                    List<FeedbackInformation> feedbacks = feedbackRepository.getFeedbacksByReservationId(reservationId);
+
+                    ReservationAnalyticsPayload aggregationPayload = new ReservationAnalyticsPayload(
+                            reservation,
+                            feedbacks,
+                            null
+                    );
+
+                    String payload = objectMapper.writeValueAsString(aggregationPayload);
+
                     // 4. Get the dynamic Queue URL from AWS using the Queue Name
                     String queueUrl = sqsClient.getQueueUrl(GetQueueUrlRequest.builder()
                                     .queueName(queueName)
                                     .build())
                             .queueUrl();
-
-                    // 5. Convert the entire Reservation object to JSON
-                    String payload = objectMapper.writeValueAsString(reservation);
 
                     // 6. Send to SQS
                     sqsClient.sendMessage(SendMessageRequest.builder()

@@ -2,6 +2,7 @@ package com.restaurantbackendapp;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.di.*;
+import com.restaurantbackendapp.repository.FeedbackRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
 import com.restaurantbackendapp.router.Router;
 import dagger.Component;
@@ -23,4 +24,6 @@ public interface LambdaComponent {
     ReservationRepository reservationRepository();
 
     SqsClient sqsClient();
+
+    FeedbackRepository feedbackRepository();
 }
