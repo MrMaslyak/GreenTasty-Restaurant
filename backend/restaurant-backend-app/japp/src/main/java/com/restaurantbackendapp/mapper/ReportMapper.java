@@ -40,6 +40,7 @@ public class ReportMapper {
     public static Report fromAttributeValue(Map<String, AttributeValue> item) {
         String locationId = DynamoDbAttributeHelper.getStringOrEmpty(item, "locationId");
         String timestampStr = DynamoDbAttributeHelper.getStringOrEmpty(item, "timestamp");
+        timestampStr = timestampStr.replace("Z", "");
         LocalDateTime timestamp = LocalDateTime.parse(timestampStr, DateTimeFormatter.ISO_DATE_TIME);
         String waiterId = DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId");
         String waiterName = DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterName");

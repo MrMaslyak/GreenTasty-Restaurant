@@ -2,6 +2,7 @@ package com.restaurantbackendapp.di;
 
 import dagger.Module;
 import dagger.Provides;
+import jakarta.inject.Singleton;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;

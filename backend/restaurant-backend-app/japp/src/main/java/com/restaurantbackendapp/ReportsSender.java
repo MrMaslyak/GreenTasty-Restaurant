@@ -2,6 +2,7 @@ package com.restaurantbackendapp;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
+import com.restaurantbackendapp.service.ReportService;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
 import com.syndicate.deployment.annotations.events.RuleEventSource;
@@ -26,10 +27,25 @@ import com.syndicate.deployment.model.RetentionSetting;
 })
 public class ReportsSender implements RequestHandler<Object, Void> {
 
+    private final ReportService reportService;
+
+    public ReportsSender() {
+        LambdaComponent component = DaggerLambdaComponent.create();
+
+        this.reportService = component.getReportService();
+    }
+
     @Override
     public Void handleRequest(Object event, Context context) {
         context.getLogger().log("ReportsSender triggered by EventBridge");
-        // TODO: implement weekly report sending logic
+
+        try {
+            reportService.generateWeeklyReport();
+            context.getLogger().log("Report generation finished successfully.");
+        } catch (Exception e) {
+            context.getLogger().log("Error during report generation: " + e.getMessage());
+            throw new RuntimeException(e);
+        }
         return null;
     }
 }
