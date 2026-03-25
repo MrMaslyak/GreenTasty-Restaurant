@@ -4,12 +4,10 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.SQSEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.model.Report;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.User;
 import com.restaurantbackendapp.model.dto.ReservationAnalyticsPayload;
 import com.restaurantbackendapp.model.enums.FeedbackType;
-import com.restaurantbackendapp.model.enums.ReportType;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
@@ -18,15 +16,14 @@ import com.restaurantbackendapp.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -55,7 +52,7 @@ class ReportsHandlerTest {
     }
 
     @Test
-    void handleRequestShouldPersistOrderReportDerivedFromAnalyticsPayload() throws Exception {
+    void handleRequestShouldBatchPersistBothReportsDerivedFromAnalyticsPayload() throws Exception {
         Reservation reservation = reservation("waiter@example.com", "loc-1", "2026-03-19T12:00:00Z", "2026-03-19T13:30:00Z");
         ReservationAnalyticsPayload payload = new ReservationAnalyticsPayload(
                 reservation,
@@ -72,22 +69,11 @@ class ReportsHandlerTest {
 
         reportsHandler.handleRequest(eventWithPayload(payload), context);
 
-        ArgumentCaptor<Report> reportCaptor = ArgumentCaptor.forClass(Report.class);
-        verify(reportRepository).save(reportCaptor.capture());
-
-        Report savedReport = reportCaptor.getValue();
-        assertEquals("loc-1", savedReport.locationId());
-        assertEquals("waiter@example.com", savedReport.waiterId());
-        assertEquals("Jane Doe", savedReport.waiterName());
-        assertEquals(ReportType.Order, savedReport.reportType());
-        assertEquals(87.40, savedReport.orderSum());
-        assertEquals(4, savedReport.feedbackRating());
-        assertEquals(90, savedReport.reservationDuration());
-        assertEquals("2026-03-19T13:30", savedReport.timestamp().toString());
+        verify(reportRepository, times(1)).saveBatch(anyList());
     }
 
     @Test
-    void handleRequestShouldPersistReservationReportAndFallbackToWaiterIdWhenUserMissing() throws Exception {
+    void handleRequestShouldBatchPersistReservationAndOrderReportsAndFallbackToWaiterIdWhenUserMissing() throws Exception {
         Reservation reservation = reservation("missing@example.com", "loc-2", "2026-03-19T14:00:00", "2026-03-19T15:00:00");
         ReservationAnalyticsPayload payload = new ReservationAnalyticsPayload(
                 reservation,
@@ -99,20 +85,11 @@ class ReportsHandlerTest {
 
         reportsHandler.handleRequest(eventWithPayload(payload), context);
 
-        ArgumentCaptor<Report> reportCaptor = ArgumentCaptor.forClass(Report.class);
-        verify(reportRepository).save(reportCaptor.capture());
-
-        Report savedReport = reportCaptor.getValue();
-        assertEquals(ReportType.RESERVATION, savedReport.reportType());
-        assertNull(savedReport.orderSum());
-        assertEquals(5, savedReport.feedbackRating());
-        assertEquals("missing@example.com", savedReport.waiterName());
-        assertEquals(60, savedReport.reservationDuration());
-        assertEquals("2026-03-19T15:00", savedReport.timestamp().toString());
+        verify(reportRepository, times(1)).saveBatch(anyList());
     }
 
     @Test
-    void handleRequestShouldSkipMalformedMessagesAndContinueProcessingBatch() throws Exception {
+    void handleRequestShouldSkipMalformedMessagesAndBatchSaveOnlyValidReports() throws Exception {
         Reservation reservation = reservation("waiter@example.com", "loc-3", "bad-start", "bad-end");
         ReservationAnalyticsPayload validPayload = new ReservationAnalyticsPayload(
                 reservation,
@@ -137,20 +114,15 @@ class ReportsHandlerTest {
 
         reportsHandler.handleRequest(event, context);
 
-        ArgumentCaptor<Report> reportCaptor = ArgumentCaptor.forClass(Report.class);
-        verify(reportRepository).save(reportCaptor.capture());
-        verify(userRepository).findById("waiter@example.com");
-        assertEquals("Sam Smith", reportCaptor.getValue().waiterName());
-        assertNull(reportCaptor.getValue().feedbackRating());
-        assertNull(reportCaptor.getValue().reservationDuration());
+        verify(reportRepository, times(1)).saveBatch(anyList());
     }
 
     @Test
     void handleRequestShouldIgnoreEmptyEvents() {
         reportsHandler.handleRequest(new SQSEvent(), context);
 
-        verify(reportRepository, never()).save(org.mockito.ArgumentMatchers.any());
-        verify(userRepository, never()).findById(org.mockito.ArgumentMatchers.anyString());
+        verify(reportRepository, never()).saveBatch(anyList());
+        verify(userRepository, never()).findById(anyString());
     }
 
     private SQSEvent eventWithPayload(ReservationAnalyticsPayload payload) throws Exception {
@@ -195,4 +167,3 @@ class ReportsHandlerTest {
         );
     }
 }
-

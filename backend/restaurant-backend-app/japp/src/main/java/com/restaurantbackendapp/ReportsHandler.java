@@ -25,6 +25,7 @@ import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -74,6 +75,9 @@ public class ReportsHandler implements RequestHandler<SQSEvent, Void> {
             return null;
         }
 
+        List<Report> reportsToPersist = new ArrayList<>();
+        int processedMessages = 0;
+
         for (var message : event.getRecords()) {
             try {
                 ReservationAnalyticsPayload payload = objectMapper.readValue(message.getBody(), ReservationAnalyticsPayload.class);
@@ -83,14 +87,23 @@ public class ReportsHandler implements RequestHandler<SQSEvent, Void> {
                 }
 
                 ReportPair reports = toReports(payload);
-                //TODO: batch save requests
-                reportRepository.save(reports.reservationReport);
-                context.getLogger().log("SUCCESS: Saved reservation report for reservation " + payload.reservation().reservationId);
-                reportRepository.save(reports.orderReport);
-                context.getLogger().log("SUCCESS: Saved order report for reservation " + payload.reservation().reservationId);
+                reportsToPersist.add(reports.reservationReport());
+                reportsToPersist.add(reports.orderReport());
+                processedMessages++;
             } catch (Exception e) {
                 context.getLogger().log("ERROR: Failed to process analytics message " + message.getMessageId() + ". Reason: " + e.getClass().getName() + " " + e.getMessage());
             }
+        }
+
+        if (reportsToPersist.isEmpty()) {
+            return null;
+        }
+
+        try {
+            reportRepository.saveBatch(reportsToPersist);
+            context.getLogger().log("SUCCESS: Saved " + reportsToPersist.size() + " reports from " + processedMessages + " messages");
+        } catch (Exception e) {
+            context.getLogger().log("ERROR: Failed to batch save reports. Reason: " + e.getClass().getName() + " " + e.getMessage());
         }
         return null;
     }
@@ -205,3 +218,4 @@ public class ReportsHandler implements RequestHandler<SQSEvent, Void> {
         return (firstName + " " + lastName).trim();
     }
 }
+
