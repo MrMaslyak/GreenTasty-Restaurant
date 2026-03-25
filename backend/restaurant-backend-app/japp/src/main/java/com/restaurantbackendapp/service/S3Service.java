@@ -1,0 +1,32 @@
+package com.restaurantbackendapp.service;
+
+import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.*;
+
+import javax.inject.Inject;
+
+public class S3Service {
+
+    private final S3Client s3Client;
+    private final String bucketName;
+
+    @Inject
+    public S3Service(S3Client s3Client) {
+        this.s3Client = s3Client;
+        this.bucketName = System.getenv("S3_BUCKET_IMAGE_NAME");
+    }
+
+    public String uploadPdf(String key, byte[] content) {
+        s3Client.putObject(
+                PutObjectRequest.builder()
+                        .bucket(bucketName)
+                        .key(key)
+                        .contentType("application/pdf")
+                        .build(),
+                RequestBody.fromBytes(content)
+        );
+
+        return String.format("https://%s.s3.amazonaws.com/%s", bucketName, key);
+    }
+}
