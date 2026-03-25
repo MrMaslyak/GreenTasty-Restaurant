@@ -1,6 +1,5 @@
 package com.restaurantbackendapp.model.dto;
 
-import com.restaurantbackendapp.model.Order;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 
@@ -11,4 +10,5 @@ public record ReservationAnalyticsPayload(
         List<FeedbackInformation> feedbacks,
         Double totalOrdersAmount,  // The sum of all orders
         int ordersCount
-) {}
+) {
+}

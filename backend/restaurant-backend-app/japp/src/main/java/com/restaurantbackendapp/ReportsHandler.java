@@ -3,12 +3,31 @@ package com.restaurantbackendapp;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.amazonaws.services.lambda.runtime.events.SQSEvent;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.model.Report;
+import com.restaurantbackendapp.model.Reservation;
+import com.restaurantbackendapp.model.User;
+import com.restaurantbackendapp.model.dto.ReservationAnalyticsPayload;
+import com.restaurantbackendapp.model.enums.FeedbackType;
+import com.restaurantbackendapp.model.enums.ReportType;
+import com.restaurantbackendapp.model.response.FeedbackInformation;
+import com.restaurantbackendapp.repository.ReportRepository;
+import com.restaurantbackendapp.repository.UserRepository;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
 import com.syndicate.deployment.annotations.events.SqsTriggerEventSource;
 import com.syndicate.deployment.annotations.lambda.LambdaHandler;
 import com.syndicate.deployment.model.DeploymentRuntime;
 import com.syndicate.deployment.model.RetentionSetting;
+
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 @LambdaHandler(
         lambdaName = "reports-handler",
@@ -28,10 +47,161 @@ import com.syndicate.deployment.model.RetentionSetting;
 })
 public class ReportsHandler implements RequestHandler<SQSEvent, Void> {
 
+    private final ReportRepository reportRepository;
+    private final UserRepository userRepository;
+    private final ObjectMapper objectMapper;
+
+    public ReportsHandler() {
+        this(DaggerLambdaComponent.create());
+    }
+
+    private ReportsHandler(LambdaComponent component) {
+        this(component.reportRepository(), component.userRepository(), component.objectMapper());
+    }
+
+    ReportsHandler(ReportRepository reportRepository, UserRepository userRepository, ObjectMapper objectMapper) {
+        this.reportRepository = reportRepository;
+        this.userRepository = userRepository;
+        this.objectMapper = objectMapper;
+    }
+
     @Override
     public Void handleRequest(SQSEvent event, Context context) {
-        context.getLogger().log("ReportsHandler triggered with " + event.getRecords().size() + " records");
-        // TODO: implement report aggregation logic
+        int recordsCount = event != null && event.getRecords() != null ? event.getRecords().size() : 0;
+        context.getLogger().log("ReportsHandler triggered with " + recordsCount + " records");
+
+        if (event == null || event.getRecords() == null || event.getRecords().isEmpty()) {
+            return null;
+        }
+
+        for (var message : event.getRecords()) {
+            try {
+                ReservationAnalyticsPayload payload = objectMapper.readValue(message.getBody(), ReservationAnalyticsPayload.class);
+                if (payload == null || payload.reservation() == null) {
+                    context.getLogger().log("SKIP: Missing reservation analytics payload in message " + message.getMessageId());
+                    continue;
+                }
+
+                ReportPair reports = toReports(payload);
+                //TODO: batch save requests
+                reportRepository.save(reports.reservationReport);
+                context.getLogger().log("SUCCESS: Saved reservation report for reservation " + payload.reservation().reservationId);
+                reportRepository.save(reports.orderReport);
+                context.getLogger().log("SUCCESS: Saved order report for reservation " + payload.reservation().reservationId);
+            } catch (Exception e) {
+                context.getLogger().log("ERROR: Failed to process analytics message " + message.getMessageId() + ". Reason: " + e.getClass().getName() + " " + e.getMessage());
+            }
+        }
         return null;
+    }
+
+    private ReportPair toReports(ReservationAnalyticsPayload payload) {
+        Reservation reservation = payload.reservation();
+        LocalDateTime timestamp = resolveTimestamp(reservation);
+        String waiterName = resolveWaiterName(reservation.waiterId);
+
+        var reservationReport = new Report(
+                reservation.locationId,
+                timestamp,
+                reservation.waiterId,
+                waiterName,
+                ReportType.RESERVATION,
+                null,
+                resolveFeedbackRating(payload.feedbacks(), ReportType.RESERVATION),
+                resolveReservationDuration(reservation)
+        );
+        var orderReport = new Report(
+                reservation.locationId,
+                timestamp,
+                reservation.waiterId,
+                waiterName,
+                ReportType.ORDER,
+                payload.totalOrdersAmount(),
+                resolveFeedbackRating(payload.feedbacks(), ReportType.ORDER),
+                null
+        );
+        return new ReportPair(reservationReport, orderReport);
+    }
+
+    private record ReportPair(Report reservationReport, Report orderReport) {
+    }
+
+    private Integer resolveFeedbackRating(List<FeedbackInformation> feedbacks, ReportType reportType) {
+        if (feedbacks == null) {
+            return null;
+        }
+
+        FeedbackType targetType = reportType == ReportType.ORDER
+                ? FeedbackType.CUISINE_EXPERIENCE
+                : FeedbackType.SERVICE_QUALITY;
+
+        return feedbacks.stream()
+                .filter(Objects::nonNull)
+                .filter(feedback -> targetType == feedback.type())
+                .map(FeedbackInformation::rating)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private Integer resolveReservationDuration(Reservation reservation) {
+        Optional<LocalDateTime> startTime = parseDateTime(reservation.startTime);
+        Optional<LocalDateTime> endTime = parseDateTime(reservation.endTime);
+        if (startTime.isEmpty() || endTime.isEmpty()) {
+            return null;
+        }
+
+        long minutes = Duration.between(startTime.get(), endTime.get()).toMinutes();
+        if (minutes < 0 || minutes > Integer.MAX_VALUE) {
+            return null;
+        }
+        return (int) minutes;
+    }
+
+    private LocalDateTime resolveTimestamp(Reservation reservation) {
+        return parseDateTime(reservation.endTime)
+                .or(() -> parseDateTime(reservation.startTime))
+                .orElseGet(LocalDateTime::now);
+    }
+
+    private Optional<LocalDateTime> parseDateTime(String value) {
+        if (value == null || value.isBlank()) {
+            return Optional.empty();
+        }
+
+        try {
+            return Optional.of(OffsetDateTime.parse(value).toLocalDateTime());
+        } catch (DateTimeParseException ignored) {
+            // fall through to local date-time parsing
+        }
+
+        try {
+            return Optional.of(LocalDateTime.parse(value, DateTimeFormatter.ISO_DATE_TIME));
+        } catch (DateTimeParseException ignored) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Queries the user repository and returns waiter's real name.
+     *
+     * @param waiterId waiterId to look up
+     * @return Waiters first name and last name if they are present, waiterId otherwise
+     */
+    private String resolveWaiterName(String waiterId) {
+        if (waiterId == null || waiterId.isBlank()) {
+            return "";
+        }
+
+        return userRepository.findById(waiterId)
+                .map(this::formatWaiterName)
+                .filter(name -> !name.isBlank())
+                .orElse(waiterId);
+    }
+
+    private String formatWaiterName(User user) {
+        String firstName = user.firstName() == null ? "" : user.firstName().trim();
+        String lastName = user.lastName() == null ? "" : user.lastName().trim();
+        return (firstName + " " + lastName).trim();
     }
 }

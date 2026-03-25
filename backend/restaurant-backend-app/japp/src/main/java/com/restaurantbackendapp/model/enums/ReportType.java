@@ -2,7 +2,7 @@ package com.restaurantbackendapp.model.enums;
 
 public enum ReportType {
     RESERVATION,
-    Order;
+    ORDER;
 
     @Override
     public String toString() {
