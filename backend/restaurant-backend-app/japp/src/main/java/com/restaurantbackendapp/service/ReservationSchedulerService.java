@@ -1,26 +1,29 @@
 package com.restaurantbackendapp.service;
 
+import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
+import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
 import jakarta.inject.Inject;
 import software.amazon.awssdk.services.scheduler.SchedulerClient;
 import software.amazon.awssdk.services.scheduler.model.*;
 
+@EnvironmentVariables(value = {
+        @EnvironmentVariable(key = "REGION", value = "${region}"),
+        @EnvironmentVariable(key = "ACCOUNT_ID", value = "${account_id}"),
+})
 public class ReservationSchedulerService {
 
     private final SchedulerClient schedulerClient;
-
-    // Hardcoding your Account ID based on your previous logs.
-    // You can also move these to Environment Variables later!
-    private static final String ACCOUNT_ID = "864899830479";
-    private static final String REGION = System.getenv("REGION") != null ? System.getenv("REGION") : "eu-north-1";
-
-    // The ARN of the Target Lambda we are creating
-    private static final String TARGET_LAMBDA_ARN = "arn:aws:lambda:" + REGION + ":" + ACCOUNT_ID + ":function:reservation-status-checker";
-    // The ARN of the IAM Role that gives Scheduler permission to invoke the Lambda
-    private static final String ROLE_ARN = "arn:aws:iam::" + ACCOUNT_ID + ":role/scheduler-trigger-role";
+    private final String targetLambdaArn;
+    private final String roleArn;
 
     @Inject
     public ReservationSchedulerService(SchedulerClient schedulerClient) {
         this.schedulerClient = schedulerClient;
+        String region = System.getenv("REGION") != null ? System.getenv("REGION") : "eu-north-1";
+        String accountId = System.getenv("ACCOUNT_ID") != null ? System.getenv("ACCOUNT_ID") : "864899830479";
+        String lambdaName = "restaurant-backend-app-reservation-status-checker";
+        this.targetLambdaArn = "arn:aws:lambda:" + region + ":" + accountId + ":function:" + lambdaName;
+        this.roleArn = "arn:aws:iam::" + accountId + ":role/scheduler-trigger-role";
     }
 
     public void scheduleAnalyticsTrigger(String reservationId, String endTime) {
@@ -47,8 +50,8 @@ public class ReservationSchedulerService {
         }
 
         Target target = Target.builder()
-                .arn(TARGET_LAMBDA_ARN)
-                .roleArn(ROLE_ARN)
+                .arn(targetLambdaArn)
+                .roleArn(roleArn)
                 .input("{\"reservationId\": \"" + reservationId + "\"}")
                 .build();
 

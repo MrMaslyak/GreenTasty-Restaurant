@@ -34,7 +34,8 @@ import java.util.Optional;
 )
 @EnvironmentVariables(value = {
         @EnvironmentVariable(key = "QUEUE_NAME", value = "reservation-finished-queue"),
-        @EnvironmentVariable(key = "TABLE_NAME", value = "dev-Reservations")
+        @EnvironmentVariable(key = "TABLE_NAME", value = "dev-Reservations"),
+        @EnvironmentVariable(key = "REGION", value = "${region}")
 })
 public class ReservationStatusChecker implements RequestHandler<Map<String, Object>, Void> {
 

@@ -14,38 +14,74 @@ import software.amazon.awssdk.services.sqs.SqsClient;
 public class AwsClientsModule {
     @Provides
     CognitoIdentityProviderClient provideCognitoIdentityProviderClient() {
-        return CognitoIdentityProviderClient.builder().region(Region.of(System.getenv("REGION"))).build();
+        String regionStr = System.getenv("REGION");
+
+        if (regionStr == null || regionStr.isBlank()) {
+            System.out.println("WARNING: REGION env variable missing. Defaulting to eu-north-1");
+            regionStr = "eu-north-1";
+        }
+        return CognitoIdentityProviderClient.builder().region(Region.of(regionStr)).build();
     }
 
     @Provides
     DynamoDbClient provideDynamoDbClient() {
-        return DynamoDbClient.builder().region(Region.of(System.getenv("REGION"))).build();
+        String regionStr = System.getenv("REGION");
+
+        if (regionStr == null || regionStr.isBlank()) {
+            System.out.println("WARNING: REGION env variable missing. Defaulting to eu-north-1");
+            regionStr = "eu-north-1";
+        }
+        return DynamoDbClient.builder().region(Region.of(regionStr)).build();
     }
 
     @Provides
     S3Presigner provideS3Presigner() {
+        String regionStr = System.getenv("REGION");
+
+        if (regionStr == null || regionStr.isBlank()) {
+            System.out.println("WARNING: REGION env variable missing. Defaulting to eu-north-1");
+            regionStr = "eu-north-1";
+        }
         return S3Presigner.builder()
-                .region(Region.of(System.getenv("REGION")))
+                .region(Region.of(regionStr))
                 .build();
     }
     @Provides
     S3Client provideS3Client() {
+        String regionStr = System.getenv("REGION");
+
+        if (regionStr == null || regionStr.isBlank()) {
+            System.out.println("WARNING: REGION env variable missing. Defaulting to eu-north-1");
+            regionStr = "eu-north-1";
+        }
         return S3Client.builder()
-                .region(Region.of(System.getenv("REGION")))
+                .region(Region.of(regionStr))
                 .build();
     }
 
     @Provides
     public SchedulerClient provideSchedulerClient() {
+        String regionStr = System.getenv("REGION");
+
+        if (regionStr == null || regionStr.isBlank()) {
+            System.out.println("WARNING: REGION env variable missing. Defaulting to eu-north-1");
+            regionStr = "eu-north-1";
+        }
         return SchedulerClient.builder()
-                .region(Region.of(System.getenv("REGION")))
+                .region(Region.of(regionStr))
                 .build();
     }
 
     @Provides
     public SqsClient provideSqsClient() {
+        String regionStr = System.getenv("REGION");
+
+        if (regionStr == null || regionStr.isBlank()) {
+            System.out.println("WARNING: REGION env variable missing. Defaulting to eu-north-1");
+            regionStr = "eu-north-1";
+        }
         return SqsClient.builder()
-                .region(Region.of(System.getenv("REGION")))
+                .region(Region.of(regionStr))
                 .build();
     }
 }
