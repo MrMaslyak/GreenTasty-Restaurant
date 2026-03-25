@@ -18,8 +18,7 @@ public record ReservationDetailResponse(
         Integer preOrder,
         String waiterId,
         ClientType clientType,
-        String clientName,
-        List<FeedbackInformation> feedbacks
+        String clientName
 ) {
     public String getReservationId() {
         return reservationId;

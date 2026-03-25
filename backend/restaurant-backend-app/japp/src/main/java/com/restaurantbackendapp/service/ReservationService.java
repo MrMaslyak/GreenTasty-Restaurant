@@ -68,6 +68,7 @@ public class ReservationService {
         }
 
         List<Reservation> reservations = strategy.fetch(reservationRepository, email, query);
+
         reservations.sort(Comparator.comparing((Reservation r) -> r.startTime).reversed());
 
         var reservationDetails = getReservationDetails(reservations);
@@ -94,7 +95,6 @@ public class ReservationService {
             locationAddressCache.computeIfAbsent(reservation.locationId, locationRepository::getLocationAddressById);
 
             Integer tableNumber = table.tableNumber;
-            List<FeedbackInformation> feedbacks = feedbackRepository.getFeedbacksByReservationId(reservation.reservationId);
             Integer tableCapacity = table.capacity;
             //TODO: actually fetch orders
             int preOrder = 0;
@@ -132,8 +132,7 @@ public class ReservationService {
                     preOrder,
                     reservation.waiterId,
                     clientType,
-                    clientName,
-                    feedbacks
+                    clientName
             );
 
             result.add(response);
@@ -190,7 +189,10 @@ public class ReservationService {
             throw new IllegalArgumentException("Only reservations with status RESERVED can be modified");
         }
 
-        //FIXME: NullPointerException if a field is missing
+        if (fields == null || fields.timeFrom() == null || fields.timeTo() == null ||
+                fields.date() == null || fields.guestsNumber() == null)
+            throw new IllegalArgumentException("Reservation fields can't be null or empty");
+
         LocalTime timeFrom = parseTime(fields.timeFrom());
         LocalTime timeTo = timeFrom.plusMinutes(RestaurantConstants.TIME_TO_EAT_MIN);
 

@@ -226,8 +226,7 @@ class GetReservationHandlerTest {
                 1,
                 "waiter-1",
                 ClientType.CUSTOMER,
-                "John Doe",
-                List.of()
+                "John Doe"
         );
     }
 

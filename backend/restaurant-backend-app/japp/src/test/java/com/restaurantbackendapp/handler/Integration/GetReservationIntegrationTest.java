@@ -237,30 +237,6 @@ class GetReservationIntegrationTest {
     }
 
     @Test
-    @Order(4)
-    @DisplayName("Should correctly map feedbacks for reservation")
-    void shouldCorrectlyMapFeedbacks() {
-        APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
-
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
-
-        assertEquals(200, response.getStatusCode());
-        ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
-
-        Optional<ReservationDetailResponse> res1 = Arrays.stream(reservations)
-                .filter(r -> reservationId1.equals(r.reservationId()))
-                .findFirst();
-        assertTrue(res1.isPresent());
-        assertEquals(1, res1.get().feedbacks().size());
-        assertEquals("Wonderful experience", res1.get().feedbacks().get(0).comment());
-        assertEquals(5, res1.get().feedbacks().get(0).rating());
-        assertEquals("Anna", res1.get().feedbacks().get(0).firstName());
-        assertEquals("Smith", res1.get().feedbacks().get(0).lastName());
-
-        System.out.println("Test passed: feedbacks mapped correctly");
-    }
-
-    @Test
     @Order(5)
     @DisplayName("Should correctly parse and format date and timeSlot")
     void shouldCorrectlyFormatDateAndTimeSlot() {
@@ -324,28 +300,6 @@ class GetReservationIntegrationTest {
             deleteReservation(otherResId);
         }
     }
-
-    @Test
-    @Order(8)
-    @DisplayName("Should return empty feedbacks list when reservation has no feedbacks")
-    void shouldReturnEmptyFeedbacksListWhenNone() {
-        APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
-
-        APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
-
-        assertEquals(200, response.getStatusCode());
-        ReservationDetailResponse[] reservations = parseReservationsResponse(response.getBody());
-
-        Optional<ReservationDetailResponse> res2 = Arrays.stream(reservations)
-                .filter(r -> reservationId2.equals(r.reservationId()))
-                .findFirst();
-        assertTrue(res2.isPresent());
-        assertNotNull(res2.get().feedbacks());
-        assertEquals(0, res2.get().feedbacks().size());
-
-        System.out.println("Test passed: empty feedbacks list returned when no feedbacks");
-    }
-
     // ===== TOKEN ERROR CASES =====
 
     @Test

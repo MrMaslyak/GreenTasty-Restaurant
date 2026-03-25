@@ -19,8 +19,7 @@ public class ReservationDetailResponseMapper {
             Integer tableCapacity,
             Integer preOrder,
             String clientName,
-            ClientType clientType,
-            List<FeedbackInformation> feedbacks
+            ClientType clientType
     ) {
         var reservation = ReservationMapper.fromAttributeValue(reservationItem);
 
@@ -42,8 +41,7 @@ public class ReservationDetailResponseMapper {
                 tableCapacity,
                 reservation.waiterId,
                 clientType,
-                clientName,
-                feedbacks
+                clientName
         );
     }
 
