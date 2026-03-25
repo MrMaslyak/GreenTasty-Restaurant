@@ -14,6 +14,7 @@ import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.request.ReservationWaiterRequest;
 import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
+import com.restaurantbackendapp.service.ReservationSchedulerService;
 import com.restaurantbackendapp.service.ReservationService;
 import com.restaurantbackendapp.util.JWTUtil;
 
@@ -26,14 +27,17 @@ public class CreateWaiterReservationHandler implements RouteHandler {
 
     private final ObjectMapper objectMapper;
     private final ReservationService reservationService;
+    private final ReservationSchedulerService reservationSchedulerService;
 
 
     @Inject
     public CreateWaiterReservationHandler(
             ObjectMapper objectMapper,
-            ReservationService reservationService) {
+            ReservationService reservationService,
+            ReservationSchedulerService reservationSchedulerService) {
         this.objectMapper = objectMapper;
         this.reservationService = reservationService;
+        this.reservationSchedulerService = reservationSchedulerService;
     }
 
     @Override
@@ -65,6 +69,11 @@ public class CreateWaiterReservationHandler implements RouteHandler {
 
             ReservationWaiterRequest req = objectMapper.readValue(request.getBody(), ReservationWaiterRequest.class);
             CreateReservationResponse response = reservationService.createReservationByWaiter(req);
+            reservationSchedulerService.scheduleAnalyticsTrigger(
+                    response.reservationId(),
+                    req.date,
+                    req.timeTo
+            );
 
             return createSimpleResponse(200, response, objectMapper, HttpHeaders.DEFAULT_CORS);
 

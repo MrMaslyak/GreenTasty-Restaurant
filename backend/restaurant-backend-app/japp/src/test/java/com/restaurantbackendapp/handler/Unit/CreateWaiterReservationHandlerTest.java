@@ -12,6 +12,7 @@ import com.restaurantbackendapp.handler.reservations.CreateWaiterReservationHand
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.response.CreateReservationResponse;
+import com.restaurantbackendapp.service.ReservationSchedulerService;
 import com.restaurantbackendapp.service.ReservationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,8 @@ class CreateWaiterReservationHandlerTest {
     private Context context;
     @Mock
     private LambdaLogger logger;
+    @Mock
+    private ReservationSchedulerService reservationSchedulerService;
 
     private CreateWaiterReservationHandler handler;
     private ObjectMapper objectMapper;
@@ -51,7 +54,7 @@ class CreateWaiterReservationHandlerTest {
         // FAIL_ON_UNKNOWN_PROPERTIES enables the UnrecognizedPropertyException path in the handler
         objectMapper = new ObjectMapper()
                 .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true);
-        handler = new CreateWaiterReservationHandler(objectMapper, reservationService);
+        handler = new CreateWaiterReservationHandler(objectMapper, reservationService, reservationSchedulerService);
     }
 
     // ── helpers ────────────────────────────────────────────────────────────────

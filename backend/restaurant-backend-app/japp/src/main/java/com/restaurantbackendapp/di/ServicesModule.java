@@ -6,6 +6,7 @@ import com.restaurantbackendapp.service.*;
 
 import dagger.Module;
 import dagger.Provides;
+import software.amazon.awssdk.services.scheduler.SchedulerClient;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
@@ -62,4 +63,9 @@ public class ServicesModule {
     }
 
 
+
+    @Provides
+    ReservationSchedulerService provideReservationSchedulerService(SchedulerClient schedulerClient) {
+        return new ReservationSchedulerService(schedulerClient);
+    }
 }
