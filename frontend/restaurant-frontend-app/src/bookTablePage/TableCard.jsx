@@ -1,7 +1,7 @@
 import locIcon from '../homepage/location.svg';
 import greenTime from './icons/greenTime.svg';
 import greenPlus from './icons/greenPlus.svg';
-import { formatTime } from "./formatTime";
+import { formatTimeSlot } from "./formatTimeSlot";
 
 const TableCard = ({ table, index, displayDate, onSlotClick, onShowAll }) => {
   return (
@@ -42,7 +42,7 @@ const TableCard = ({ table, index, displayDate, onSlotClick, onShowAll }) => {
               >
                 <div className='flex items-center gap-2'>
                   <img src={greenTime} alt="Time Icon" />
-                  <span className='text-body-bold'>{formatTime(slot)}</span>
+                  <span className='text-body-bold'>{formatTimeSlot(slot)}</span>
                 </div>
               </button>
             ))}

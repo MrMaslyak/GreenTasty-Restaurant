@@ -1,7 +1,36 @@
 import Modal from "../modal";
 import close from "../bookTablePage/icons/close.svg";
+import { useDishDetails } from "./api";
+import ListLoader from "./ListLoader";
 
-const DishDetailsModal = ({ dish, isOpen, onClose }) => {
+const DishDetailsModal = ({ dishId, isOpen, onClose }) => {
+  const { data: dish, isLoading, isError } = useDishDetails(dishId, isOpen);
+
+  if (isLoading || !dish) {
+    return (
+      <Modal isOpen={isOpen} onClose={onClose}>
+        <div className='w-[496px] h-[682px] p-6 flex flex-col gap-6 items-center justify-center'>
+          <ListLoader/>
+        </div>
+      </Modal>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Modal isOpen={isOpen} onClose={onClose}>
+        <div className='w-[496px] p-6 flex flex-col gap-6 items-center justify-center'>
+          <h3 className='text-red-500'>Failed to load dish details</h3>
+          <button
+            onClick={onClose}
+            className="bg-green-200 w-full h-[56px] text-neutral-0 py-2 px-4 rounded-lg hover:bg-green-300 flex items-center justify-center text-button">
+            Close
+          </button>
+        </div>
+      </Modal>
+    );
+  }
+
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
       <div className='w-[496px] p-6 flex flex-col gap-6 relative'>
@@ -16,26 +45,33 @@ const DishDetailsModal = ({ dish, isOpen, onClose }) => {
         <h3 className='text-h3 w-full'>{dish.name}</h3>
 
         <div className='flex flex-col gap-3 text-body'>
-          <span>Strawberries, spinach, mint leaves, feta or goat cheese, walnuts, balsamic glaze, poppy seeds.</span>
+          <span>{dish.description}.</span>
 
           <span>
-            <span className='text-body-bold'>Protein: </span>
-            <span>~18-20g</span>
+            <span className='text-body-bold'>Calories: </span>
+            <span>~{dish.calories} kcal</span>
           </span>
 
-          <span>
-            <span className='text-body-bold'>Fats: </span>
-            <span>33-35g (mostly healthy fats)</span>
-          </span>
+          <div className='flex flex-col'>
+            <span>
+              <span className='text-body-bold'>Protein: </span>
+              <span>~{dish.protein}g</span>
+            </span>
 
-          <span>
-            <span className='text-body-bold'>Carbohydrates: </span>
-            <span>30-35g</span>
-          </span>
+            <span>
+              <span className='text-body-bold'>Fats: </span>
+              <span>{dish.fats}g (mostly healthy fats)</span>
+            </span>
+
+            <span>
+              <span className='text-body-bold'>Carbohydrates: </span>
+              <span>{dish.carbohydrates}g</span>
+            </span>
+          </div>
 
           <span>
             <span className='text-body-bold'>Vitamins and minerals: </span>
-            <span>Vitamin C, Vitamin A, calcium, and iron.</span>
+            <span>{dish.vitamins}.</span>
           </span>
         </div>
 

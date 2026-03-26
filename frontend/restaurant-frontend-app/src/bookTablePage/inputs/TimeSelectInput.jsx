@@ -1,7 +1,7 @@
 import timeIcon from '../icons/time.svg';
 import openArrow from '../icons/openArrow.svg';
 import greenTime from "../icons/greenTime24.svg";
-import {formatTimeDisplay} from '../formatTime';
+import {formatTimeDisplay} from '../formatTimeSlot';
 
 const TimeSelectInput = ({value, onChange, isOpen, onToggle, availableTimeSlots, isForm, isWorkable, isTableFilter}) => {
   return (

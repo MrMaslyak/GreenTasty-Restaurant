@@ -1,5 +1,5 @@
 import { useAvailableTables } from "./api";
-import { formatDateDisplay } from "./formatTime";
+import { formatDateDisplay } from "./formatTimeSlot";
 import TableCard from "./TableCard";
 import AllSlotsModal from "./AllSlotsModal";
 import CustomerReservationModal from "./CustomerReservationModal";

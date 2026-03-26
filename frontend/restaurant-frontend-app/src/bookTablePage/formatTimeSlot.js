@@ -1,4 +1,4 @@
-export const formatTime = (timeRange) => {
+export const formatTimeSlot = (timeRange) => {
   if (!timeRange) return "";
 
   const formatSingleTime = (timeStr) => {

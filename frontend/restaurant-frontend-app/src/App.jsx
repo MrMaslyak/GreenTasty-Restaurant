@@ -14,6 +14,8 @@ import BookTablePage from "./bookTablePage";
 import ReservationsPage from "./reservationsPage";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import MenuPage from "./menuPage";
+import Alert from "./alert";
+import { AlertProvider } from "./alert/AlertContext";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -28,32 +30,35 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <BrowserRouter>
-          <ScrollToTop/>
+        <AlertProvider>
+          <BrowserRouter>
+            <ScrollToTop/>
+            <Alert />
 
-          <Routes>
-            <Route element={<MainLayout/>}>
-              <Route path='/' element={<Homepage/>}/>
-              <Route path='/locations/:id' element={<LocationPage/>}/>
-              <Route path='/book' element={<BookTablePage/>}/>
-              <Route path='/menu' element={<MenuPage/>}/>
+            <Routes>
+              <Route element={<MainLayout/>}>
+                <Route path='/' element={<Homepage/>}/>
+                <Route path='/locations/:id' element={<LocationPage/>}/>
+                <Route path='/book' element={<BookTablePage/>}/>
+                <Route path='/menu' element={<MenuPage/>}/>
 
-              <Route element={<ProtectedRoute/>}>
-                <Route path='/reservations' element={<ReservationsPage/>}/>
+                <Route element={<ProtectedRoute/>}>
+                  <Route path='/reservations' element={<ReservationsPage/>}/>
+                </Route>
               </Route>
-            </Route>
 
-            <Route element={<GuestRoute/>}>
-              <Route path='/auth' element={<AuthLayout/>}>
-                <Route path="/auth/sign-up" element={<SignUp/>}/>
-                <Route path="/auth/sign-in" element={<SignIn/>}/>
+              <Route element={<GuestRoute/>}>
+                <Route path='/auth' element={<AuthLayout/>}>
+                  <Route path="/auth/sign-up" element={<SignUp/>}/>
+                  <Route path="/auth/sign-in" element={<SignIn/>}/>
+                </Route>
               </Route>
-            </Route>
-          </Routes>
+            </Routes>
 
-        </BrowserRouter>
+          </BrowserRouter>
 
-        <ReactQueryDevtools initialIsOpen={false}/>
+          <ReactQueryDevtools initialIsOpen={false}/>
+        </AlertProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

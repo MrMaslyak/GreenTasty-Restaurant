@@ -3,7 +3,19 @@ import HelperText from './HelperText';
 import oneEye from './openEye.svg';
 import closedEye from './closedEye.svg';
 
-const InputTemplate = forwardRef(({ isWaiterForm = false, label, placeholder, error, strength, isValid, helperText, isPrimaryPassword, type, ...rest }, ref) => {
+const InputTemplate = forwardRef(({
+  isWaiterForm = false,
+  label,
+  placeholder,
+  error,
+  strength,
+  isValid,
+  helperText,
+  isPrimaryPassword,
+  type,
+  dropdownContent,
+  ...rest
+}, ref) => {
   const [showPassword, setShowPassword] = useState(false);
   const inputType = type === 'password' && showPassword ? 'text' : type;
 
@@ -16,7 +28,7 @@ const InputTemplate = forwardRef(({ isWaiterForm = false, label, placeholder, er
 
         {isPrimaryPassword && strength && (
           <div className={`flex items-center gap-1.5 text-caption ${strength.color}`}>
-            <span className={`w-2 h-2 rounded-full shrink-0 ${strength.dot}`} />
+            <span className={`w-2 h-2 rounded-full shrink-0 ${strength.dot}`}/>
             {strength.label}
           </div>
         )}
@@ -44,14 +56,20 @@ const InputTemplate = forwardRef(({ isWaiterForm = false, label, placeholder, er
             onClick={() => setShowPassword((prev) => !prev)}
             className="absolute right-4 top-1/2 -translate-y-1/2 cursor-pointer focus:outline-none flex items-center justify-center"
           >
-            <img src={showPassword ? oneEye : closedEye} alt={showPassword ? "Hide password" : "Show password"} />
+            <img src={showPassword ? oneEye : closedEye} alt={showPassword ? "Hide password" : "Show password"}/>
           </button>
+        )}
+
+        {dropdownContent && (
+          <div className="absolute top-[calc(100%+4px)] left-0 w-full z-50">
+            {dropdownContent}
+          </div>
         )}
       </div>
 
       {/* Helper Text / Validation List */}
       <div className={`text-caption ${!isWaiterForm ? 'min-h-[33px]' : ''}`}>
-        <HelperText error={error} isValid={isValid} helperText={helperText} />
+        <HelperText error={error} isValid={isValid} helperText={helperText}/>
       </div>
 
     </div>
