@@ -32,9 +32,9 @@ public class ReportService {
         this.locationRepository = locationRepository;
     }
 
-    public void generateWeeklyReport() {
+    public String generateWeeklyReport() {
         System.out.println("Triggered automatic weekly report generation...");
-        generateWeeklyReportForDate(LocalDateTime.now());
+        return generateWeeklyReportForDate(LocalDateTime.now());
     }
 
     /**
@@ -50,7 +50,7 @@ public class ReportService {
      *
      * @param endDate The exact date and time up to which the weekly report should be generated.
      */
-    public void generateWeeklyReportForDate(LocalDateTime endDate) {
+    public String generateWeeklyReportForDate(LocalDateTime endDate) {
         LocalDateTime startDate = endDate.minusDays(7);
         LocalDateTime previousPeriodStart = endDate.minusDays(14);
 
@@ -94,14 +94,11 @@ public class ReportService {
         }
 
         try {
-            // Get finished Excel file as bytes and upload
             byte[] excelBytes = excelGenerator.generateExcelBytes();
-
             String fileName = "weekly_report_" + endDate.format(DateTimeFormatter.ofPattern("yyyy_MM_dd")) + ".xlsx";
-
-            s3Service.uploadToS3(fileName, excelBytes);
+            String url = s3Service.uploadToS3(fileName, excelBytes);
             System.out.println("Weekly report successfully generated: " + fileName);
-
+            return url;
         } catch (IOException e) {
             System.err.println("Error generating Excel file: " + e.getMessage());
             throw new RuntimeException("Failed to generate Excel report", e);
