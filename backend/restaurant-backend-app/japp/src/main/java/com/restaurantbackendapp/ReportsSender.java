@@ -23,7 +23,8 @@ import com.syndicate.deployment.model.RetentionSetting;
 )
 @EnvironmentVariables(value = {
         @EnvironmentVariable(key = "REGION", value = "${region}"),
-        @EnvironmentVariable(key = "TABLE_PREFIX", value = "dev")
+        @EnvironmentVariable(key = "TABLE_PREFIX", value = "dev"),
+        @EnvironmentVariable(key = "S3_BUCKET_IMAGE_NAME", value = "${tm5-images-bucket}")
 })
 public class ReportsSender implements RequestHandler<Object, Void> {
 
@@ -31,7 +32,6 @@ public class ReportsSender implements RequestHandler<Object, Void> {
 
     public ReportsSender() {
         LambdaComponent component = DaggerLambdaComponent.create();
-
         this.reportService = component.getReportService();
     }
 

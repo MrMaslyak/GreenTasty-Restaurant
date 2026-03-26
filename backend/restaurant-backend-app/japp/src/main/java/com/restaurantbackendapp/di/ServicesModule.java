@@ -71,7 +71,7 @@ public class ServicesModule {
     }
 
     @Provides
-    ReportService provideReportService(S3Client s3Client, ReportRepository reportRepository, LocationRepository locationRepository) {
-        return new ReportService(s3Client, reportRepository, locationRepository);
+    ReportService provideReportService(S3Service s3Service, ReportRepository reportRepository, LocationRepository locationRepository) {
+        return new ReportService(s3Service, reportRepository, locationRepository);
     }
 }
