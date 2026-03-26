@@ -8,7 +8,7 @@ public record MenuItemsResponse(
         Double price,
         Integer weight,
         String imageUrl,
-        Boolean onStop,
+        Boolean isOnStop,
         @JsonIgnore
         Integer calories,
         @JsonIgnore

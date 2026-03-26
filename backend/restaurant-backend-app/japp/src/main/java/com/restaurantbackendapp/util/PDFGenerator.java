@@ -38,7 +38,7 @@ public class PDFGenerator {
             // Data rows
             Font cellFont = new Font(Font.FontFamily.HELVETICA, 11);
             for (MenuItemsResponse dish : dishes) {
-                if (dish.onStop() != null && dish.onStop()) continue; // skip unavailable
+                if (dish.isOnStop() != null && dish.isOnStop()) continue; // skip unavailable
 
                 addTableCell(table, cellFont, dish.name() != null ? dish.name() : "-");
                 addTableCell(table, cellFont, dish.price() != null ? "$" + dish.price() : "-");

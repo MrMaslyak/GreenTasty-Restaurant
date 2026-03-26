@@ -181,6 +181,9 @@ public class ReservationService {
                                                        UpdateReservationHandler.UpdateFields fields)
             throws ItemNotFoundException, AccessDeniedException {
 
+        if(fields == null)
+            throw new IllegalArgumentException("fields is required for reservations.");
+
         Reservation existing = reservationRepository.findById(reservationId)
                 .orElseThrow(() -> new ItemNotFoundException("Reservation not found"));
 
@@ -190,7 +193,9 @@ public class ReservationService {
             throw new IllegalArgumentException("Only reservations with status RESERVED can be modified");
         }
 
-        //FIXME: NullPointerException if a field is missing
+        if(fields.timeFrom() == null || fields.timeTo() == null || fields.timeFrom().isEmpty() || fields.timeTo().isEmpty())
+            throw new IllegalArgumentException("timeFrom or timeTo is required for reservations.");
+
         LocalTime timeFrom = parseTime(fields.timeFrom());
         LocalTime timeTo = timeFrom.plusMinutes(RestaurantConstants.TIME_TO_EAT_MIN);
 
@@ -219,16 +224,8 @@ public class ReservationService {
             throw new IllegalArgumentException("Modification is not allowed less than 30 minutes before reservation time");
         }
 
-        if (reservationRepository.hasConflictUpdate(reservationId, existing.tableId, date, fields.timeFrom(), timeToStr)) {
-            throw new IllegalStateException("This table is already booked for the selected time");
-        }
-
         RestaurantTable table = tableRepository.findById(existing.tableId)
                 .orElseThrow(() -> new ItemNotFoundException("Table not found"));
-
-        if (table.capacity != null && guests > table.capacity) {
-            throw new IllegalArgumentException("Table capacity is not enough");
-        }
 
         String locationAddress = locationRepository.getLocationAddressById(table.locationId);
 
@@ -238,9 +235,12 @@ public class ReservationService {
             }
             Integer newTableNumber = waiterFields.tableNumber();
             String newLocationId = waiterFields.locationId();
+
+            locationAddress = locationRepository.getLocationAddressById(waiterFields.locationId());
+
             if (!newTableNumber.equals(table.tableNumber) || !table.locationId.equals(newLocationId)) {
                 RestaurantTable newTable = tableRepository.findByLocationAndNumber(newLocationId, newTableNumber.toString())
-                        .orElseThrow(() -> new ItemNotFoundException("New table not found for locationId: " + table.locationId + " and tableNumber: " + newTableNumber));
+                        .orElseThrow(() -> new ItemNotFoundException("New table not found for locationId: " + newLocationId + " and tableNumber: " + newTableNumber));
 
                 if (newTable.capacity != null && guests > newTable.capacity) {
                     throw new IllegalArgumentException("New table capacity is not enough");
@@ -258,7 +258,7 @@ public class ReservationService {
                         locationAddress,
                         existing.customerId,
                         existing.waiterId,
-                        existing.tableId,
+                        newTable.tableId,
                         newTable.tableNumber,
                         newTable.locationId,
                         date,
@@ -266,6 +266,14 @@ public class ReservationService {
                         guests,
                         existing.status
                 );
+            }
+
+            if (table.capacity != null && guests > table.capacity) {
+                throw new IllegalArgumentException("Table capacity is not enough");
+            }
+
+            if (reservationRepository.hasConflictUpdate(reservationId, existing.tableId, date, fields.timeFrom(), timeToStr)) {
+                throw new IllegalStateException("This table is already booked for the selected time");
             }
 
             reservationRepository.update(reservationId, date, fields.timeFrom(), timeToStr, String.valueOf(guests),
@@ -285,6 +293,14 @@ public class ReservationService {
                     guests,
                     existing.status
             );
+        }
+
+        if (table.capacity != null && guests > table.capacity) {
+            throw new IllegalArgumentException("Table capacity is not enough");
+        }
+
+        if (reservationRepository.hasConflictUpdate(reservationId, existing.tableId, date, fields.timeFrom(), timeToStr)) {
+            throw new IllegalStateException("This table is already booked for the selected time");
         }
 
         reservationRepository.update(reservationId, date, fields.timeFrom(), timeToStr, String.valueOf(guests));
