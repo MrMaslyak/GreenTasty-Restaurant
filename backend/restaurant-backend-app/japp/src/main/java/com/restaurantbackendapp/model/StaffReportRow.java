@@ -8,6 +8,8 @@ public record StaffReportRow(
         String reportPeriodEnd,
         int workingHours,
         int ordersProcessed,
+        int ordersWithFeedback,
+        String feedbackPercentage,
         String ordersProcessedDelta,
         String avgServiceFeedback,
         int minServiceFeedback,
