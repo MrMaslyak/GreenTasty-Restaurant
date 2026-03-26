@@ -719,7 +719,22 @@
       "/main/menu/static": {
         "enable_cors": true,
         "POST": {
-          "authorization_type": "NONE",
+          "authorization_type": "tm5-user-pool-authorizer",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/reporting": {
+        "enable_cors": true,
+        "POST": {
+          "authorization_type": "tm5-user-pool-authorizer",
           "integration_type": "lambda",
           "lambda_name": "api-handler",
           "api_key_required": false,
