@@ -446,7 +446,9 @@
     },
     "resources": {
       "/auth/sign-up": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "POST": {
           "authorization_type": "NONE",
           "integration_type": "lambda",
@@ -461,7 +463,9 @@
         }
       },
       "/auth/sign-in": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "POST": {
           "authorization_type": "NONE",
           "integration_type": "lambda",
@@ -476,7 +480,9 @@
         }
       },
       "/auth/refresh": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "POST": {
           "authorization_type": "NONE",
           "integration_type": "lambda",
@@ -491,7 +497,9 @@
         }
       },
       "/auth/sign-out": {
-        "enable_cors": true,
+        "enable_cors": {
+        "state": true
+        },
         "POST": {
           "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
@@ -507,7 +515,9 @@
         }
       },
       "/dishes/popular": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "GET": {
           "authorization_type": "NONE",
           "integration_type": "lambda",
@@ -522,7 +532,9 @@
         }
       },
       "/locations/select-options": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "GET": {
           "authorization_type": "NONE",
           "integration_type": "lambda",
@@ -537,7 +549,9 @@
         }
       },
       "/locations": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "GET": {
           "authorization_type": "NONE",
           "integration_type": "lambda",
@@ -552,7 +566,9 @@
         }
       },
       "/locations/{id}/speciality-dishes": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "GET": {
           "authorization_type": "NONE",
           "integration_type": "lambda",
@@ -567,7 +583,9 @@
         }
       },
       "/locations/{id}/feedbacks": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "GET": {
           "authorization_type": "NONE",
           "integration_type": "lambda",
@@ -582,7 +600,9 @@
         }
       },
       "/feedback": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "POST": {
           "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
@@ -598,7 +618,9 @@
         }
       },
       "/feedbacks/{id}": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "PATCH": {
           "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
@@ -614,7 +636,9 @@
         }
       },
       "/feedbacks/reservations/{id}": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "GET": {
           "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
@@ -630,7 +654,9 @@
         }
       },
       "/bookings/tables": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "GET": {
           "authorization_type": "NONE",
           "integration_type": "lambda",
@@ -645,7 +671,9 @@
         }
       },
       "/bookings/client": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "POST": {
           "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
@@ -661,7 +689,9 @@
         }
       },
       "/reservations": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "GET": {
           "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
@@ -677,7 +707,9 @@
         }
       },
       "/reservations/{id}": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "DELETE": {
           "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
@@ -706,7 +738,9 @@
         }
       },
       "/bookings/waiter": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "POST": {
           "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
@@ -722,7 +756,9 @@
         }
       },
       "/main/menu": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "GET": {
           "authorization_type": "NONE",
           "integration_type": "lambda",
@@ -737,7 +773,9 @@
         }
       },
       "/main/menu/{id}": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "GET": {
           "authorization_type": "NONE",
           "integration_type": "lambda",
@@ -752,7 +790,9 @@
         }
       },
       "/main/menu/static": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "POST": {
           "authorization_type": "tm5-user-pool-authorizer",
           "integration_type": "lambda",
@@ -767,7 +807,9 @@
         }
       },
       "/reporting": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
         "POST": {
           "authorization_type": "tm5-user-pool-authorizer",
           "integration_type": "lambda",
@@ -782,7 +824,27 @@
         }
       },
       "/customers/options": {
-        "enable_cors": true,
+        "enable_cors": {
+          "state": true
+        },
+        "GET": {
+          "authorization_type": "tm5-user-pool-authorizer",
+          "authorization_scopes": [],
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        }
+      },
+      "/details/waiter/{id}": {
+        "enable_cors": {
+          "state": true
+        },
         "GET": {
           "authorization_type": "tm5-user-pool-authorizer",
           "authorization_scopes": [],
