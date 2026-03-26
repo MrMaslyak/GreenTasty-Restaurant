@@ -9,6 +9,6 @@ public record ReservationAnalyticsPayload(
         Reservation reservation,
         List<FeedbackInformation> feedbacks,
         Double totalOrdersAmount,  // The sum of all orders
-        int ordersCount
+        Integer ordersCount
 ) {
 }

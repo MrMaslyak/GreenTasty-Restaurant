@@ -40,7 +40,6 @@ import java.util.Optional;
 public class ReservationStatusChecker implements RequestHandler<Map<String, Object>, Void> {
 
     private final ReservationRepository reservationRepository;
-    private final FeedbackRepository feedbackRepository;
     private final OrderRepository orderRepository;
     private final SqsClient sqsClient;
     private final ObjectMapper objectMapper;
@@ -51,7 +50,6 @@ public class ReservationStatusChecker implements RequestHandler<Map<String, Obje
         LambdaComponent component = DaggerLambdaComponent.create();
 
         this.reservationRepository = component.reservationRepository();
-        this.feedbackRepository = component.feedbackRepository();
         this.orderRepository = component.orderRepository();
         this.sqsClient = component.sqsClient();
         this.objectMapper = component.objectMapper();
@@ -81,14 +79,12 @@ public class ReservationStatusChecker implements RequestHandler<Map<String, Obje
 
                 // 3. Check if it was canceled
                 if (ReservationStatus.CANCELED != reservation.status) {
-
-                    List<FeedbackInformation> feedbacks = feedbackRepository.getFeedbacksByReservationId(reservationId);
                     List<Double> orderPrices = orderRepository.getOrderTotalsByReservationId(reservationId);
                     Double totalAmount = orderPrices.stream().mapToDouble(Double::doubleValue).sum();
 
                     ReservationAnalyticsPayload aggregationPayload = new ReservationAnalyticsPayload(
                             reservation,
-                            feedbacks,
+                            List.of(),
                             totalAmount,
                             orderPrices.size()
                     );
