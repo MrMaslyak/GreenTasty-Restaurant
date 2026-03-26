@@ -59,7 +59,7 @@ public class WaiterFetchStrategy implements ReservationFetchStrategy {
         }
 
         return new ArrayList<>(reservations.stream()
-                .filter(r -> r.status != ReservationStatus.FINISHED) // CANCELED reservations are filtered out at DB level
+                .filter(r -> r.status == ReservationStatus.IN_PROGRESS || r.status == ReservationStatus.RESERVED) // CANCELED reservations are filtered out at DB level
                 .toList());
     }
 
