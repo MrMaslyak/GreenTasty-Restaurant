@@ -3,8 +3,22 @@ import arrow from "../locationPage/arrow.svg";
 import bgImage from "../homepage/background.jpg";
 import MenuFilters from "./MenuFilters";
 import MenuList from "./MenuList";
+import { useState } from "react";
 
 const MenuPage = () => {
+  const [queryParams, setQueryParams] = useState({
+    dishType: "APPETIZER",
+    sort: 'calories'
+  });
+
+  const updateParams = (newParams) => {
+    setQueryParams((prev) => ({ ...prev, ...newParams }));
+  };
+
+  const cleanParams = Object.fromEntries(
+    Object.entries(queryParams).filter(([_, value]) => value !== null && value !== "")
+  );
+
   return (
     <>
       <div className='mt-[10px] w-full max-w-[1360px] mx-auto flex items-center gap-2'>
@@ -26,8 +40,8 @@ const MenuPage = () => {
       </div>
 
       <div className='mt-[64px] w-full max-w-[1360px] mx-auto flex flex-col gap-10'>
-        <MenuFilters/>
-        <MenuList />
+        <MenuFilters queryParams={queryParams} updateParams={updateParams}/>
+        <MenuList queryParams={queryParams} />
       </div>
     </>
   );

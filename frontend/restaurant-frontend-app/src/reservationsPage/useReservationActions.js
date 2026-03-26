@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getAvailableTables, useDeleteBooking } from "../bookTablePage/api";
-import { parseUtcTimeRange, isToday, getNextAvailableSlot } from "../bookTablePage/formatTime";
+import { parseUtcTimeRange, isToday, getNextAvailableSlot } from "../bookTablePage/formatTimeSlot";
+import { useAlert } from "../alert/AlertContext";
 
 const useReservationActions = () => {
   const queryClient = useQueryClient();
@@ -9,10 +10,13 @@ const useReservationActions = () => {
 
   const [editingReservation, setEditingReservation] = useState(null);
 
+  const { showAlert } = useAlert();
+
   const handleCancel = (id) => {
     deleteBooking(id, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['reservations'] });
+        showAlert('Reservation has been cancelled successfully.', 'success');
       },
     });
   };
@@ -71,9 +75,13 @@ const useReservationActions = () => {
     }
   };
 
+  const formatUserType = (raw) => {
+    return raw.charAt(0) + raw.toLowerCase().slice(1, raw.length);
+  }
+
   const closeEdit = () => setEditingReservation(null);
 
-  return { editingReservation, handleCancel, handleEdit, closeEdit };
+  return { editingReservation, handleCancel, handleEdit, closeEdit, formatUserType };
 };
 
 export default useReservationActions;

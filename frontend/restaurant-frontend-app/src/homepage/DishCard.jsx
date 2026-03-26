@@ -2,7 +2,7 @@ import { useState } from "react";
 import DishDetailsModal from "../menuPage/DishDetailsModal";
 
 const DishCard = ({ dish, clickable, index }) => {
-  const isUnavailable = dish.available === false;
+  const isUnavailable = !dish.isOnStop === false;
   const Component = clickable ? 'button' : 'div';
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
 
@@ -43,7 +43,7 @@ const DishCard = ({ dish, clickable, index }) => {
         </div>
       </Component>
 
-      {clickable && !isUnavailable && <DishDetailsModal dish={dish} isOpen={detailsModalOpen} onClose={() => setDetailsModalOpen(false)}/>}
+      {clickable && !isUnavailable && <DishDetailsModal dishId={dish.id} isOpen={detailsModalOpen} onClose={() => setDetailsModalOpen(false)}/>}
     </>
   );
 };
