@@ -1,4 +1,9 @@
 package com.restaurantbackendapp.model.response;
 
-public class WaiterWithRateResponse {
+public record WaiterWithRateResponse(
+        String id,
+        String fullName,
+        Double rating,
+        String imageUrl
+) {
 }
