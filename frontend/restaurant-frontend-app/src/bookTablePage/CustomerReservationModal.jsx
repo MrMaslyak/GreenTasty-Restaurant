@@ -3,7 +3,7 @@ import Modal from "../modal";
 import close from "./icons/close.svg";
 import GuestsInput from "./inputs/GuestsInput";
 import TimeSelectInput from "./inputs/TimeSelectInput";
-import {formatDateDisplay} from "./formatTime";
+import {formatDateDisplay} from "./formatTimeSlot";
 import useReservationSubmit from "./useReservationSubmit";
 
 const CustomerReservationModal = ({isOpen, onClose, onSuccessCallback, data}) => {

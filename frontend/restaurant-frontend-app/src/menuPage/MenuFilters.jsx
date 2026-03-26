@@ -2,20 +2,20 @@ import { useState } from "react";
 import SortDropdown from "../locationPage/SortDropdown";
 
 const FILTER_BUTTONS = [
-  {id: 'appetizers', label: 'Appetizers'},
-  {id: 'courses', label: 'Main Courses'},
-  {id: 'desserts', label: 'Desserts'},
+  { id: 'APPETIZER', label: 'Appetizers' },
+  { id: 'MAIN_COURSE', label: 'Main Courses' },
+  { id: 'DESSERT', label: 'Desserts' },
 ];
 
-const MenuFilters = () => {
+const MenuFilters = ({ queryParams, updateParams }) => {
   const [activeFilter, setActiveFilter] = useState(FILTER_BUTTONS[0].id);
 
   const sortOptions = [
-    { label: 'Dietary Preferences', value: '' },
-    { label: 'Highest Price', value: '' },
-    { label: 'Lowest Price', value: '' },
-    { label: 'Popularity Descending', value: '' },
-    { label: 'Popularity Ascending', value: '' }
+    { label: 'Dietary Preferences', value: 'calories' },
+    { label: 'Highest Price', value: 'price,desc' },
+    { label: 'Lowest Price', value: 'price,asc' },
+    { label: 'Popularity Descending', value: 'popularity,desc' },
+    { label: 'Popularity Ascending', value: 'popularity,asc' },
   ];
 
   return (
@@ -24,9 +24,12 @@ const MenuFilters = () => {
         {FILTER_BUTTONS.map((button) => (
           <button
             key={button.label}
-            onClick={() => {setActiveFilter(button.id)}}
+            onClick={() => {
+              setActiveFilter(button.id);
+              updateParams({ dishType: button.id || null });
+            }}
             className={`w-[137px] text-button px-2 py-1 rounded-[8px]
-          ${activeFilter === button.id ?
+              ${activeFilter === button.id ?
               'bg-green-200 text-neutral-0' :
               'bg-neutral-0 text-green-200 border border-green-200 hover:bg-green-100'}`}>
             {button.label}
@@ -34,7 +37,12 @@ const MenuFilters = () => {
         ))}
       </div>
 
-      <SortDropdown options={sortOptions} width='w-[212px]'/>
+      <SortDropdown
+        value={queryParams.sort}
+        options={sortOptions}
+        width='w-[212px]'
+        onChange={(val) => updateParams({ sort: val || null })}
+      />
     </div>
   );
 };

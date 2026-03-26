@@ -1,6 +1,6 @@
 import Modal from "../modal";
 import close from "./icons/close.svg";
-import {formatDateDisplay, formatTimeDisplay} from "./formatTime";
+import {formatDateDisplay, formatTimeDisplay} from "./formatTimeSlot";
 import {useDeleteBooking} from "./api";
 
 const ReservationSuccessModal = ({isOpen, onClose, onEdit, data}) => {

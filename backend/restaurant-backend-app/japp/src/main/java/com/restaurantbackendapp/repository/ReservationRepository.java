@@ -168,6 +168,37 @@ public class ReservationRepository {
     }
 
     /**
+     * Retrieves a list of reservations for a particular waiter that start after a particular date and time
+     *
+     * @param waiterId waiterId (email) to look for
+     * @param datetime Reservation date and time to look for
+     * @return A list of reservations
+     */
+    public List<Reservation> findByWaiterIdAndAfterDateTime(String waiterId, LocalDateTime datetime) {
+        String filter = "#s <> :canceled";
+
+        var dateTimeStr = datetime.toString();
+        QueryRequest queryRequest = QueryRequest.builder()
+                .tableName(tableFullName)
+                .indexName("waiterId-startTime-index")
+                .keyConditionExpression("waiterId = :waiterId AND startTime >= :dateTime")
+                .filterExpression(filter)
+                .expressionAttributeNames(Map.of("#s", "status"))
+                .expressionAttributeValues(Map.of(
+                        ":waiterId", DynamoDbMapper.str(waiterId),
+                        ":dateTime", DynamoDbMapper.str(dateTimeStr),
+                        ":canceled", DynamoDbMapper.str(ReservationStatus.CANCELED.toString())
+                ))
+                .build();
+
+        var response = dynamoDB.query(queryRequest);
+        return new ArrayList<>(response.items()
+                .stream()
+                .map(ReservationMapper::fromAttributeValue)
+                .toList());
+    }
+
+    /**
      * Retrieves a list of reservations for a particular waiter that start on particular date at particular time
      *
      * @param waiterId waiterId (email) to look for

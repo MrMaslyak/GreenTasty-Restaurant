@@ -1,7 +1,7 @@
 import Modal from "../modal";
 import close from "./icons/close.svg";
 import greenTime from "./icons/greenTime.svg";
-import { formatTime } from "./formatTime";
+import { formatTimeSlot } from "./formatTimeSlot";
 
 const AllSlotsModal = ({ table, displayDate, onClose, onSlotClick }) => {
   return (
@@ -37,7 +37,7 @@ const AllSlotsModal = ({ table, displayDate, onClose, onSlotClick }) => {
               >
                 <div className='flex items-center gap-2'>
                   <img src={greenTime} alt="Time Icon" />
-                  <span className='text-body-bold'>{formatTime(slot)}</span>
+                  <span className='text-body-bold'>{formatTimeSlot(slot)}</span>
                 </div>
               </button>
             ))}

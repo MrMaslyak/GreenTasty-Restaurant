@@ -153,4 +153,15 @@ register_user "Sam"      "Lee"       "sam.lee@example.com"          "Test123!" "
 register_user "Tina"     "Clark"     "tina.clark@example.com"       "Test123!" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/customers/customer_2.png" "CUSTOMER"
 register_user "Uma"      "Lewis"     "uma.lewis@example.com"        "Test123!" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/customers/customer_3.png" "CUSTOMER"
 
-echo "Done! Total: 30 users registered."
+
+# ==========================================
+# Admins (9 total)
+# ==========================================
+register_user "Admin1"  "Test" "admin1@restaurant.com"  "Test123!" "" "ADMIN"
+register_user "Admin2"  "Test" "admin2@restaurant.com"  "Test123!" "" "ADMIN"
+register_user "Admin3"  "Test" "admin3@restaurant.com"  "Test123!" "" "ADMIN"
+register_user "Admin4"  "Test" "admin4@restaurant.com"  "Test123!" "" "ADMIN"
+register_user "Admin5"  "Test" "admin5@restaurant.com"  "Test123!" "" "ADMIN"
+register_user "Admin6"  "Test" "admin6@restaurant.com"  "Test123!" "" "ADMIN"
+
+echo "Done! Total: 36 users registered."
