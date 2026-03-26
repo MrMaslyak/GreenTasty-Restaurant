@@ -29,22 +29,17 @@ public class StaffService {
 
         WaiterResponse waiter = response.get();
 
-        if (waiter.firstName() ==  null || waiter.firstName().isEmpty())
-            throw new IllegalArgumentException("waiter's firstName is null or empty");
+        String firstName = waiter.firstName() == null ? "" : waiter.firstName();
+        String lastName = waiter.lastName() == null ? "" : waiter.lastName();
 
-        if (waiter.lastName() ==  null || waiter.lastName().isEmpty())
-            throw new IllegalArgumentException("waiter's lastName is null or empty");
+        String fullName = firstName + " " + lastName;
 
-        String fullName = waiter.firstName() + " " + waiter.lastName();
+        String imageUrl  = (!(waiter.imageUrl() == null) && !waiter.imageUrl().isEmpty()) ? waiter.imageUrl() : "";
 
-        String imageUrl  = "";
-        if (!(waiter.imageUrl() == null) && !waiter.imageUrl().isEmpty())
-            imageUrl = waiter.imageUrl();
+        Integer ratingCount = waiter.ratingCount() == null ? 0 : waiter.ratingCount();
+        Integer ratingSum = waiter.ratingSum() == null ? 0 : waiter.ratingSum();
 
-        if(waiter.ratingCount() == null || waiter.ratingSum() == null)
-            throw new IllegalArgumentException("waiter's ratingCount is null or empty");
-
-        Double rating = waiter.ratingCount() != 0 ? waiter.ratingSum() / waiter.ratingCount() : -1.0;
+        Double rating = ratingCount != 0 ? ratingSum / waiter.ratingCount() : -1.0;
         DecimalFormat df = new DecimalFormat("0.00");
         System.out.println(df.format(rating));
 
