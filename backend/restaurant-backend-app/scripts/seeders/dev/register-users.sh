@@ -114,18 +114,12 @@ register_user() {
 }
 
 # ==========================================
-# Waiters (9 total)
+# Waiters (3 total)
 # ==========================================
 echo "--- Registering Waiters ---"
 register_user "Waiter1"  "Test" "waiter1@restaurant.com"  "Test123!" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/staff/waiter_1.jpg" "WAITER"
 register_user "Waiter2"  "Test" "waiter2@restaurant.com"  "Test123!" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/staff/waiter_2.jpg" "WAITER"
 register_user "Waiter3"  "Test" "waiter3@restaurant.com"  "Test123!" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/staff/waiter_3.jpg" "WAITER"
-register_user "Waiter4"  "Test" "waiter4@restaurant.com"  "Test123!" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/staff/waiter_1.jpg" "WAITER"
-register_user "Waiter5"  "Test" "waiter5@restaurant.com"  "Test123!" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/staff/waiter_2.jpg" "WAITER"
-register_user "Waiter6"  "Test" "waiter6@restaurant.com"  "Test123!" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/staff/waiter_3.jpg" "WAITER"
-register_user "Waiter7"  "Test" "waiter7@restaurant.com"  "Test123!" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/staff/waiter_1.jpg" "WAITER"
-register_user "Waiter8"  "Test" "waiter8@restaurant.com"  "Test123!" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/staff/waiter_2.jpg" "WAITER"
-register_user "Waiter9"  "Test" "waiter9@restaurant.com"  "Test123!" "https://tm5-team-5-images-bucket-dev.s3.eu-north-1.amazonaws.com/staff/waiter_3.jpg" "WAITER"
 
 # ==========================================
 # Customers (21 total)
@@ -155,13 +149,11 @@ register_user "Uma"      "Lewis"     "uma.lewis@example.com"        "Test123!" "
 
 
 # ==========================================
-# Admins (9 total)
+# Admins (3 total)
 # ==========================================
 register_user "Admin1"  "Test" "admin1@restaurant.com"  "Test123!" "" "ADMIN"
 register_user "Admin2"  "Test" "admin2@restaurant.com"  "Test123!" "" "ADMIN"
 register_user "Admin3"  "Test" "admin3@restaurant.com"  "Test123!" "" "ADMIN"
-register_user "Admin4"  "Test" "admin4@restaurant.com"  "Test123!" "" "ADMIN"
-register_user "Admin5"  "Test" "admin5@restaurant.com"  "Test123!" "" "ADMIN"
-register_user "Admin6"  "Test" "admin6@restaurant.com"  "Test123!" "" "ADMIN"
+
 
 echo "Done! Total: 36 users registered."
