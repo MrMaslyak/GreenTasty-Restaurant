@@ -30,12 +30,15 @@ public class S3Service {
         return String.format("https://%s.s3.amazonaws.com/%s", bucketName, key);
     }
 
-    public void uploadToS3(String fileName, byte[] fileBytes) {
-        PutObjectRequest putObjectRequest = PutObjectRequest.builder()
-                .bucket(bucketName)
-                .key("reports/" + fileName)
-                .contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-                .build();
-        s3Client.putObject(putObjectRequest, RequestBody.fromBytes(fileBytes));
+    public String uploadToS3(String fileName, byte[] content) {
+        s3Client.putObject(
+                PutObjectRequest.builder()
+                        .bucket(bucketName)
+                        .key(fileName)
+                        .contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                        .build(),
+                RequestBody.fromBytes(content)
+        );
+        return String.format("https://%s.s3.amazonaws.com/%s", bucketName, fileName);
     }
 }
