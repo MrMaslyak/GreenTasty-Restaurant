@@ -23,8 +23,8 @@ public class ReservationMapper {
         item.put("tableId", DynamoDbMapper.str(reservation.tableId));
         item.put("startTime", DynamoDbMapper.str(reservation.startTime));
         item.put("endTime", DynamoDbMapper.str(reservation.endTime));
-        //WARNING: we persist only CANCELED/RESERVED in the database, other statuses will be ignored
-        ReservationStatus status = reservation.status == ReservationStatus.CANCELED ? ReservationStatus.CANCELED : ReservationStatus.RESERVED;
+        //WARNING: we persist only CANCELED/RESERVED/FINISHED in the database, other statuses will be ignored
+        ReservationStatus status = statusToDBFormat(reservation.status);
         item.put("status", DynamoDbMapper.str(status.toString()));
         item.put("createdAt", DynamoDbMapper.str(reservation.createdAt));
         item.put("createdBy", DynamoDbMapper.str(reservation.createdBy.toString()));
@@ -54,11 +54,10 @@ public class ReservationMapper {
         UserRole createdBy = UserRole.valueOf(createdByStr.toUpperCase());
         Boolean isAnonymous = DynamoDbAttributeHelper.getBooleanOrNull(item, "isAnonymous");
 
-        String waiterId = item.containsKey("waiterId") ? DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId") : null;
-        Integer guestsCount = item.containsKey("guestsCount") ? DynamoDbAttributeHelper.getIntegerOrNull(item, "guestsCount") : null;
+        String waiterId = DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId");
+        Integer guestsCount = DynamoDbAttributeHelper.getIntegerOrNull(item, "guestsCount");
 
 
-        Integer tableCapacity = item.containsKey("capacity") ? DynamoDbAttributeHelper.getIntegerOrNull(item, "capacity") : null;
         if (status != ReservationStatus.CANCELED) {
             var start = LocalDateTime.parse(startTime, DateTimeFormatter.ISO_DATE_TIME);
             var end = LocalDateTime.parse(endTime, DateTimeFormatter.ISO_DATE_TIME);
@@ -76,8 +75,22 @@ public class ReservationMapper {
             return ReservationStatus.IN_PROGRESS;
         }
         if (endTime.isBefore(now)) {
-            return ReservationStatus.FINISHED;
+            return ReservationStatus.SERVICE_PROVIDED;
         }
         return ReservationStatus.RESERVED;
+    }
+
+    /**
+     * Translate status to a value that can be stored in the database
+     * WARNING: we persist only CANCELED/RESERVED/FINISHED in the database, other statuses will be converted to RESERVED
+     *
+     * @param initial the status to process
+     * @return RESERVED if status is IN_PROGRESS or SERVICE_PROVIDED, initial value otherwise
+     */
+    private static ReservationStatus statusToDBFormat(ReservationStatus initial) {
+        if (initial == ReservationStatus.IN_PROGRESS || initial == ReservationStatus.SERVICE_PROVIDED) {
+            return ReservationStatus.RESERVED;
+        }
+        return initial;
     }
 }
