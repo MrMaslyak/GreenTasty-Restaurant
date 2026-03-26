@@ -8,6 +8,7 @@ import com.restaurantbackendapp.model.response.LocationBriefResponse;
 import com.restaurantbackendapp.repository.LocationRepository;
 import com.restaurantbackendapp.repository.ReportRepository;
 import com.restaurantbackendapp.util.ExcelReportGenerator;
+import com.restaurantbackendapp.util.ReportUtils;
 
 import javax.inject.Inject;
 import java.io.IOException;
@@ -24,6 +25,7 @@ public class ReportService {
     private final S3Service s3Service;
     private final ReportRepository reportRepository;
     private final LocationRepository locationRepository;
+    private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
     @Inject
     public ReportService(S3Service s3Service, ReportRepository reportRepository, LocationRepository locationRepository) {
@@ -56,9 +58,8 @@ public class ReportService {
 
         System.out.println("Starting weekly report generation for period: " + startDate + " to " + endDate);
 
-        DateTimeFormatter excelDateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-        String currentPeriodStartStr = startDate.format(excelDateFormatter);
-        String currentPeriodEndStr = endDate.format(excelDateFormatter);
+        String currentPeriodStartStr = startDate.format(DATE_FORMATTER);
+        String currentPeriodEndStr = endDate.format(DATE_FORMATTER);
 
         ExcelReportGenerator excelGenerator = new ExcelReportGenerator(currentPeriodStartStr, currentPeriodEndStr);
 
@@ -152,12 +153,12 @@ public class ReportService {
                     startDateStr,
                     endDateStr,
                     curr.ordersProcessed,
-                    formatDelta(calculateDelta(curr.ordersProcessed, prev.ordersProcessed)),
+                    ReportUtils.getFormattedDelta(curr.ordersProcessed, prev.ordersProcessed),
                     String.format(Locale.US, "%.1f", curr.avgCuisineFeedback),
                     curr.minCuisineFeedback,
-                    formatDelta(calculateDelta(curr.avgCuisineFeedback, prev.avgCuisineFeedback)),
+                    ReportUtils.getFormattedDelta(curr.avgCuisineFeedback, prev.avgCuisineFeedback),
                     curr.revenue,
-                    formatDelta(calculateDelta(curr.revenue, prev.revenue))
+                    ReportUtils.getFormattedDelta(curr.revenue, prev.revenue)
             );
 
             return List.of(row);
@@ -180,10 +181,12 @@ public class ReportService {
                         endDateStr,
                         curr.workedHours,
                         curr.ordersProcessed,
-                        formatDelta(calculateDelta(curr.ordersProcessed, prev.ordersProcessed)),
+                        curr.ordersWithFeedback,
+                        String.format(Locale.US, "%.0f%%", curr.feedbackPercentage),
+                        ReportUtils.getFormattedDelta(curr.ordersProcessed, prev.ordersProcessed),
                         String.format(Locale.US, "%.1f", curr.avgServiceFeedback),
                         curr.minServiceFeedback,
-                        formatDelta(calculateDelta(curr.avgServiceFeedback, prev.avgServiceFeedback))
+                        ReportUtils.getFormattedDelta(curr.avgServiceFeedback, prev.avgServiceFeedback)
                 );
             }).toList();
 
@@ -240,12 +243,15 @@ public class ReportService {
                     String waiterName = waiterEvents.get(0).waiterName();
 
                     StaffMetrics metrics = new StaffMetrics(waiterId, waiterName);
-
-                    int totalMinutes = waiterEvents.stream().filter(e -> e.reservationDuration() != null).mapToInt(Report::reservationDuration).sum();
-                    metrics.workedHours = totalMinutes / 60;
+                    metrics.workedHours = 40;
 
                     List<Report> reservations = waiterEvents.stream().filter(e -> e.reportType() == ReportType.RESERVATION).toList();
                     metrics.ordersProcessed = reservations.size();
+                    metrics.ordersWithFeedback = (int) reservations.stream().filter(e -> e.feedbackRating() != null).count();
+
+                    metrics.feedbackPercentage = metrics.ordersProcessed == 0 ? 0.0 :
+                            ((double) metrics.ordersWithFeedback / metrics.ordersProcessed) * 100.0;
+
                     metrics.avgServiceFeedback = reservations.stream().filter(e -> e.feedbackRating() != null).mapToInt(Report::feedbackRating).average().orElse(0.0);
                     metrics.minServiceFeedback = reservations.stream().filter(e -> e.feedbackRating() != null).mapToInt(Report::feedbackRating).min().orElse(0);
 
@@ -253,44 +259,16 @@ public class ReportService {
                 }
         ));
     }
-    /**
-     * Calculates the percentage growth or decline (delta) between the current and previous periods.
-     * <p>
-     * If the previous value is 0, it returns 100% growth if the current value is greater than 0,
-     * to avoid division by zero errors.
-     *
-     * @param current  The metric value from the current period.
-     * @param previous The metric value from the previous period.
-     * @return The calculated delta percentage.
-     */
-    private double calculateDelta(double current, double previous) {
-        if (previous == 0) return current > 0 ? 100.0 : 0.0;
-        return ((current - previous) / previous) * 100.0;
-    }
-
-    /**
-     * Formats the raw delta double value into a user-friendly string representation.
-     * <p>
-     * It rounds the value to the nearest integer and appends a '+' sign for positive values
-     * along with a '%' symbol (e.g., "+15%", "-5%", "0%").
-     *
-     * @param delta The calculated raw delta percentage.
-     * @return A formatted string ready for display.
-     */
-    private String formatDelta(double delta) {
-        long rounded = Math.round(delta);
-        if (rounded > 0) return "+" + rounded + "%";
-        if (rounded < 0) return rounded + "%";
-        return "0%";
-    }
 
     // PUBLIC METRICS CLASSES
 
     public static class StaffMetrics {
         public String waiterId;
         public String waiterName;
-        public int workedHours = 0;
+        public int workedHours = 40;
         public int ordersProcessed = 0;
+        public int ordersWithFeedback = 0;
+        public double feedbackPercentage = 0.0;
         public double avgServiceFeedback = 0.0;
         public int minServiceFeedback = 0;
 

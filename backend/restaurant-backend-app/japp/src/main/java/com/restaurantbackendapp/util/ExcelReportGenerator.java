@@ -14,6 +14,7 @@ public class ExcelReportGenerator {
     private final Sheet locationSheet;
     private final String startDate;
     private final String endDate;
+    private final CellStyle dataStyle;
 
     private int staffRowIdx = 1;
     private int locRowIdx = 1;
@@ -22,15 +23,29 @@ public class ExcelReportGenerator {
         this.startDate = startDate;
         this.endDate = endDate;
         this.workbook = new XSSFWorkbook();
+        this.dataStyle = createDataStyle(workbook);
 
         CellStyle headerStyle = createHeaderStyle(workbook);
 
-        // Initialize sheets and headers
         this.staffSheet = workbook.createSheet("Staff Performance");
-        createStaffHeaderRow(this.staffSheet, headerStyle);
+        String[] staffHeaders = {
+                "Location", "Waiter", "Waiter's e-mail", "Report period start", "Report period end",
+                "Waiter working hours", "Waiter Orders processed",
+                "Orders with Feedback", "Percentage of Orders with Feedback (%)",
+                "Delta of Waiter Orders processed to previous period in %",
+                "Average Service Feedback Waiter (1 to 5)", "Minimum Service Feedback Waiter (1 to 5)",
+                "Delta of Average Service Feedback Waiter to previous period in %"
+        };
+        createHeaderRow(this.staffSheet, headerStyle, staffHeaders);
 
         this.locationSheet = workbook.createSheet("Location Comparison");
-        createLocationHeaderRow(this.locationSheet, headerStyle);
+        String[] locHeaders = {
+                "Location", "Report period start", "Report period end", "Orders processed within location",
+                "Delta of orders processed within location to previous period (in %).", "Average cuisine Feedback by Restaurant location (1 to 5)",
+                "Minimum cuisine Feedback by Restaurant location (1 to 5)", "Delta of average cuisine Feedback by Restaurant location to previous period (in %).",
+                "Revenue for orders within reported period (USD)", "Delta of revenue for orders to previous period %"
+        };
+        createHeaderRow(this.locationSheet, headerStyle, locHeaders);
     }
 
     public void addLocationRow(String locationName, ReportService.LocationMetrics curr, ReportService.LocationMetrics prev) {
@@ -39,12 +54,14 @@ public class ExcelReportGenerator {
         row.createCell(1).setCellValue(startDate);
         row.createCell(2).setCellValue(endDate);
         row.createCell(3).setCellValue(curr.ordersProcessed);
-        row.createCell(4).setCellValue(formatDelta(calculateDelta(curr.ordersProcessed, prev.ordersProcessed)));
-        row.createCell(5).setCellValue(String.format("%.1f", curr.avgCuisineFeedback));
+        row.createCell(4).setCellValue(ReportUtils.getFormattedDelta(curr.ordersProcessed, prev.ordersProcessed));
+        row.createCell(5).setCellValue(String.format(java.util.Locale.US, "%.1f", curr.avgCuisineFeedback));
         row.createCell(6).setCellValue(curr.minCuisineFeedback);
-        row.createCell(7).setCellValue(formatDelta(calculateDelta(curr.avgCuisineFeedback, prev.avgCuisineFeedback)));
+        row.createCell(7).setCellValue(ReportUtils.getFormattedDelta(curr.avgCuisineFeedback, prev.avgCuisineFeedback));
         row.createCell(8).setCellValue(curr.revenue);
-        row.createCell(9).setCellValue(formatDelta(calculateDelta(curr.revenue, prev.revenue)));
+        row.createCell(9).setCellValue(ReportUtils.getFormattedDelta(curr.revenue, prev.revenue));
+
+        applyStyleToRow(row);
     }
 
     public void addStaffRow(String locationName, ReportService.StaffMetrics curr, ReportService.StaffMetrics prev) {
@@ -56,15 +73,21 @@ public class ExcelReportGenerator {
         row.createCell(4).setCellValue(endDate);
         row.createCell(5).setCellValue(curr.workedHours);
         row.createCell(6).setCellValue(curr.ordersProcessed);
-        row.createCell(7).setCellValue(formatDelta(calculateDelta(curr.ordersProcessed, prev.ordersProcessed)));
-        row.createCell(8).setCellValue(String.format("%.1f", curr.avgServiceFeedback));
-        row.createCell(9).setCellValue(curr.minServiceFeedback);
-        row.createCell(10).setCellValue(formatDelta(calculateDelta(curr.avgServiceFeedback, prev.avgServiceFeedback)));
+
+        row.createCell(7).setCellValue(curr.ordersWithFeedback);
+        row.createCell(8).setCellValue(String.format(java.util.Locale.US, "%.0f%%", curr.feedbackPercentage));
+
+        row.createCell(9).setCellValue(ReportUtils.getFormattedDelta(curr.ordersProcessed, prev.ordersProcessed));
+        row.createCell(10).setCellValue(String.format(java.util.Locale.US, "%.1f", curr.avgServiceFeedback));
+        row.createCell(11).setCellValue(curr.minServiceFeedback);
+        row.createCell(12).setCellValue(ReportUtils.getFormattedDelta(curr.avgServiceFeedback, prev.avgServiceFeedback));
+
+        applyStyleToRow(row);
     }
 
     public byte[] generateExcelBytes() throws IOException {
         // Apply column widths for Wrap Text
-        for (int i = 0; i < 11; i++) {
+        for (int i = 0; i < 13; i++) {
             if (i < 3) staffSheet.setColumnWidth(i, 256 * 25);
             else staffSheet.setColumnWidth(i, 256 * 14);
         }
@@ -98,16 +121,21 @@ public class ExcelReportGenerator {
         style.setBorderRight(BorderStyle.THIN);
         style.setBorderLeft(BorderStyle.THIN);
         style.setWrapText(true);
+        style.setAlignment(HorizontalAlignment.CENTER);
+        style.setVerticalAlignment(VerticalAlignment.TOP);
+
         return style;
     }
 
-    private void createStaffHeaderRow(Sheet sheet, CellStyle style) {
+    private CellStyle createDataStyle(Workbook workbook) {
+        CellStyle style = workbook.createCellStyle();
+        style.setAlignment(HorizontalAlignment.CENTER);
+        style.setVerticalAlignment(VerticalAlignment.CENTER);
+        return style;
+    }
+
+    private void createHeaderRow(Sheet sheet, CellStyle style, String[] headers) {
         Row headerRow = sheet.createRow(0);
-        String[] headers = {
-                "Location", "Waiter", "Waiter's e-mail", "Report period start", "Report period end",
-                "Waiter working hours", "Waiter Orders processed", "Delta of Waiter Orders processed to previous period in %",
-                "Average Service Feedback Waiter (1 to 5)", "Minimum Service Feedback Waiter (1 to 5)", "Delta of Average Service Feedback Waiter to previous period in %"
-        };
         for (int i = 0; i < headers.length; i++) {
             Cell cell = headerRow.createCell(i);
             cell.setCellValue(headers[i]);
@@ -115,30 +143,14 @@ public class ExcelReportGenerator {
         }
     }
 
-    private void createLocationHeaderRow(Sheet sheet, CellStyle style) {
-        Row headerRow = sheet.createRow(0);
-        String[] headers = {
-                "Location", "Report period start", "Report period end", "Orders processed within location",
-                "Delta of orders processed within location to previous period (in %).", "Average cuisine Feedback by Restaurant location (1 to 5)",
-                "Minimum cuisine Feedback by Restaurant location (1 to 5)", "Delta of average cuisine Feedback by Restaurant location to previous period (in %).",
-                "Revenue for orders within reported period (USD)", "Delta of revenue for orders to previous period %"
-        };
-        for (int i = 0; i < headers.length; i++) {
-            Cell cell = headerRow.createCell(i);
-            cell.setCellValue(headers[i]);
-            cell.setCellStyle(style);
+    private void applyStyleToRow(Row row) {
+        for (int i = 0; i < row.getLastCellNum(); i++) {
+            Cell cell = row.getCell(i);
+            if (cell != null) {
+                cell.setCellStyle(this.dataStyle);
+            }
         }
     }
 
-    private double calculateDelta(double current, double previous) {
-        if (previous == 0) return current > 0 ? 100.0 : 0.0;
-        return ((current - previous) / previous) * 100.0;
-    }
 
-    private String formatDelta(double delta) {
-        long rounded = Math.round(delta);
-        if (rounded > 0) return "+" + rounded + "%";
-        if (rounded < 0) return rounded + "%";
-        return "0%";
-    }
 }
