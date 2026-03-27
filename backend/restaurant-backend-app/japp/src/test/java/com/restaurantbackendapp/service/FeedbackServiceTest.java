@@ -4,10 +4,13 @@ import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.model.Feedback;
 import com.restaurantbackendapp.model.Reservation;
+import com.restaurantbackendapp.model.User;
 import com.restaurantbackendapp.model.enums.FeedbackType;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.model.request.FeedbackClientRequest;
 import com.restaurantbackendapp.model.request.FeedbackUpdateRequest;
+import com.restaurantbackendapp.model.response.CreateFeedbackResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.FeedbackByLocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.repository.FeedbackRepository;
@@ -45,7 +48,6 @@ public class FeedbackServiceTest {
 
     @Mock
     private LocationRepository locationRepository;
-
 
 
     @BeforeEach
@@ -190,7 +192,7 @@ public class FeedbackServiceTest {
     @DisplayName("Should update feedback when it belongs to the requesting user")
     void shouldUpdateFeedbackWhenOwnedByRequestingUser() throws ItemNotFoundException, AccessDeniedException {
         Feedback existingFeedback = feedback("fb-1", "res-1", false);
-        Reservation reservation = reservation("res-1", "user-1");
+        Reservation reservation = reservation("res-1", "user-1", ReservationStatus.RESERVED);
         FeedbackUpdateRequest request = new FeedbackUpdateRequest("Updated comment", 4);
         LocalDateTime updatedAt = LocalDateTime.of(2026, 3, 24, 10, 15, 30);
 
@@ -271,8 +273,9 @@ public class FeedbackServiceTest {
     @Test
     @DisplayName("Should deny updates when feedback belongs to another user")
     void shouldDenyUpdateWhenFeedbackBelongsToAnotherUser() {
+        var reservation = reservation("res-2", "another-user", ReservationStatus.RESERVED);
         when(feedbackRepository.findById("fb-2")).thenReturn(Optional.of(feedback("fb-2", "res-2", false)));
-        when(reservationRepository.findById("res-2")).thenReturn(Optional.of(reservation("res-2", "another-user")));
+        when(reservationRepository.findById("res-2")).thenReturn(Optional.of(reservation));
 
         AccessDeniedException exception = assertThrows(
                 AccessDeniedException.class,
@@ -288,8 +291,9 @@ public class FeedbackServiceTest {
     @Test
     @DisplayName("Should deny updates when requester user id is null")
     void shouldDenyUpdateWhenRequesterUserIdIsNull() {
+        var reservation = reservation("res-1", "user-1", ReservationStatus.RESERVED);
         when(feedbackRepository.findById("fb-1")).thenReturn(Optional.of(feedback("fb-1", "res-1", false)));
-        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation("res-1", "user-1")));
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation));
 
         AccessDeniedException exception = assertThrows(
                 AccessDeniedException.class,
@@ -306,7 +310,7 @@ public class FeedbackServiceTest {
     @DisplayName("Should update feedback with new comment when comment is provided")
     void shouldUpdateFeedbackWithNewComment() throws ItemNotFoundException, AccessDeniedException {
         Feedback existingFeedback = feedback("fb-1", "res-1", false);
-        Reservation reservation = reservation("res-1", "user-1");
+        Reservation reservation = reservation("res-1", "user-1", ReservationStatus.RESERVED);
         FeedbackUpdateRequest request = new FeedbackUpdateRequest("New comment", 4);
         LocalDateTime updatedAt = LocalDateTime.of(2026, 3, 24, 10, 15, 30);
 
@@ -325,7 +329,7 @@ public class FeedbackServiceTest {
     @DisplayName("Should update feedback with null comment when comment is not provided")
     void shouldUpdateFeedbackWithNullComment() throws ItemNotFoundException, AccessDeniedException {
         Feedback existingFeedback = feedback("fb-1", "res-1", false);
-        Reservation reservation = reservation("res-1", "user-1");
+        Reservation reservation = reservation("res-1", "user-1", ReservationStatus.RESERVED);
         FeedbackUpdateRequest request = new FeedbackUpdateRequest(null, 4);
         LocalDateTime updatedAt = LocalDateTime.of(2026, 3, 24, 10, 15, 30);
 
@@ -344,7 +348,7 @@ public class FeedbackServiceTest {
     @DisplayName("Should update feedback with empty comment when comment is empty string")
     void shouldUpdateFeedbackWithEmptyComment() throws ItemNotFoundException, AccessDeniedException {
         Feedback existingFeedback = feedback("fb-1", "res-1", false);
-        Reservation reservation = reservation("res-1", "user-1");
+        Reservation reservation = reservation("res-1", "user-1", ReservationStatus.RESERVED);
         FeedbackUpdateRequest request = new FeedbackUpdateRequest("", 5);
         LocalDateTime updatedAt = LocalDateTime.of(2026, 3, 24, 10, 15, 30);
 
@@ -357,6 +361,56 @@ public class FeedbackServiceTest {
         assertEquals("", result.comment());
         assertEquals(5, result.rating());
         verify(feedbackRepository).update("fb-1", "", 5);
+    }
+
+    @Test
+    @DisplayName("Should throw if reservation status is not IN_PROGRESS or SERVICE_PROVIDED")
+    void shouldThrowIfStatusNotInProgressOrServiceProvided() {
+        FeedbackClientRequest request = new FeedbackClientRequest("res-1", 5, "Excellent food", FeedbackType.CUISINE_EXPERIENCE);
+        Reservation reservation = reservation("res-1", "user-1", ReservationStatus.RESERVED);
+
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation));
+
+        assertThrows(IllegalArgumentException.class, () -> feedbackService.createFeedbackByCustomer("user-1", request));
+
+        verify(feedbackRepository, never()).save(any(Feedback.class));
+        verify(reservationRepository, never()).updateStatus(any(), any());
+    }
+
+    @Test
+    @DisplayName("Should mark reservation as FINISHED after customer leaves cuisine feedback")
+    void shouldMarkReservationAsFinishedAfterCuisineFeedback() {
+        FeedbackClientRequest request = new FeedbackClientRequest("res-1", 5, "Excellent food", FeedbackType.CUISINE_EXPERIENCE);
+        Reservation reservation = reservation("res-1", "user-1", ReservationStatus.SERVICE_PROVIDED);
+
+        when(feedbackRepository.getFeedbacksByReservationId("res-1")).thenReturn(Collections.emptyList());
+        when(userRepository.findById("user-1")).thenReturn(Optional.of(customer("user-1")));
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation));
+
+        CreateFeedbackResponse response = feedbackService.createFeedbackByCustomer("user-1", request);
+
+        assertEquals("res-1", response.reservationId());
+        assertEquals(FeedbackType.CUISINE_EXPERIENCE, response.type());
+        verify(feedbackRepository).save(any(Feedback.class));
+        verify(reservationRepository).updateStatus("res-1", ReservationStatus.FINISHED.name());
+    }
+
+    @Test
+    @DisplayName("Should mark reservation as FINISHED after customer leaves service feedback")
+    void shouldMarkReservationAsFinishedAfterServiceFeedback() {
+        FeedbackClientRequest request = new FeedbackClientRequest("res-2", 4, "Great service", FeedbackType.SERVICE_QUALITY);
+        Reservation reservation = reservation("res-2", "user-2", ReservationStatus.SERVICE_PROVIDED);
+
+        when(feedbackRepository.getFeedbacksByReservationId("res-2")).thenReturn(Collections.emptyList());
+        when(userRepository.findById("user-2")).thenReturn(Optional.of(customer("user-2")));
+        when(reservationRepository.findById("res-2")).thenReturn(Optional.of(reservation));
+
+        CreateFeedbackResponse response = feedbackService.createFeedbackByCustomer("user-2", request);
+
+        assertEquals("res-2", response.reservationId());
+        assertEquals(FeedbackType.SERVICE_QUALITY, response.type());
+        verify(feedbackRepository).save(any(Feedback.class));
+        verify(reservationRepository).updateStatus("res-2", ReservationStatus.FINISHED.name());
     }
 
     /**
@@ -385,7 +439,7 @@ public class FeedbackServiceTest {
      * Creates a reservation with reservationId and customerId.
      * All other fields are generic.
      */
-    private static Reservation reservation(String reservationId, String customerId) {
+    private static Reservation reservation(String reservationId, String customerId, ReservationStatus status) {
         return new Reservation(
                 reservationId,
                 customerId,
@@ -395,9 +449,22 @@ public class FeedbackServiceTest {
                 2,
                 "2026-03-01T18:00:00",
                 "2026-03-01T20:00:00",
-                ReservationStatus.RESERVED,
+                status,
                 false,
                 UserRole.CUSTOMER,
+                "2026-02-20T10:00:00"
+        );
+    }
+
+    private static User customer(String customerId) {
+        return new User(
+                customerId,
+                customerId + "@example.com",
+                UserRole.CUSTOMER,
+                "John",
+                "Doe",
+                "avatar-url",
+                "2026-02-20T10:00:00",
                 "2026-02-20T10:00:00"
         );
     }
