@@ -16,6 +16,7 @@ import com.restaurantbackendapp.handler.menu.GetDishByIdHandler;
 import com.restaurantbackendapp.handler.menu.GetMenuHandler;
 import com.restaurantbackendapp.handler.menu.GetStaticMenuHandler;
 import com.restaurantbackendapp.handler.report.GenerateReportHandler;
+import com.restaurantbackendapp.handler.report.GetReportHandler;
 import com.restaurantbackendapp.handler.reservations.*;
 import com.restaurantbackendapp.handler.tables.GetAvailableTablesHandler;
 import com.restaurantbackendapp.handler.users.CustomerHandler;
@@ -122,6 +123,10 @@ public interface RouteHandlersModule {
     @Binds
     @IntoSet
     RouteHandler bingGenerateReportHandler(GenerateReportHandler handler);
+
+    @Binds
+    @IntoSet
+    RouteHandler bindGetReportHandler(GetReportHandler handler);
 
     @Binds
     @IntoSet
