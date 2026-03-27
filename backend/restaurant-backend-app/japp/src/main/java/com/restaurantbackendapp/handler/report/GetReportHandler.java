@@ -53,18 +53,18 @@ public class GetReportHandler implements RouteHandler {
                         "Forbidden: Only ADMIN can access this endpoint."), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
-            // Parse request body
-            String body = request.getBody();
-            if (body == null || body.isBlank()) {
-                return createSimpleResponse(400, Map.of("message", "Request body is required."), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+
+            Map<String, String> queryParams = request.getQueryStringParameters();
+
+            if (queryParams == null || queryParams.isEmpty()) {
+                return createSimpleResponse(400, Map.of("message", "Query parameters are required."), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
-            GenerateReportRequest reportRequest = objectMapper.readValue(body, GenerateReportRequest.class);
-
-            String locationId = reportRequest.getLocationId();
-            String startDateStr = reportRequest.getStartDate();
-            String endDateStr = reportRequest.getEndDate();
-            String reportType = reportRequest.getReportType();
+            String locationId = queryParams.get("locationId");
+            String startDateStr = queryParams.get("startDate");
+            String endDateStr = queryParams.get("endDate");
+            String reportType = queryParams.get("reportType");
 
             // Validate required fields
             if (startDateStr == null || startDateStr.isBlank()) {
@@ -97,7 +97,7 @@ public class GetReportHandler implements RouteHandler {
             ), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (InvalidTokenException e) {
             return createSimpleResponse(401, Map.of("message", "Unauthorized: " + e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
-        } catch (IllegalArgumentException | JsonProcessingException | DateTimeParseException e) {
+        } catch (IllegalArgumentException | DateTimeParseException e) {
             return createSimpleResponse(400, Map.of("message", "Bad Request: " + e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         }
     }
