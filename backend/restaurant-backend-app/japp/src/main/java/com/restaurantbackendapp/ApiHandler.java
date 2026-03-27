@@ -35,7 +35,9 @@ import static com.syndicate.deployment.model.environment.ValueTransformer.USER_P
         @EnvironmentVariable(key = "COGNITO_USER_POOL_ID", value = "${tm5-user-pool}", valueTransformer = USER_POOL_NAME_TO_USER_POOL_ID),
         @EnvironmentVariable(key = "COGNITO_CLIENT_ID", value = "${tm5-user-pool}", valueTransformer = USER_POOL_NAME_TO_CLIENT_ID),
         @EnvironmentVariable(key = "TABLE_PREFIX", value = "dev"),
-        @EnvironmentVariable(key = "S3_BUCKET_IMAGE_NAME", value = "${tm5-images-bucket}")
+        @EnvironmentVariable(key = "S3_BUCKET_IMAGE_NAME", value = "${tm5-images-bucket}"),
+        @EnvironmentVariable(key = "TARGET_LAMBDA_ARN", value = "arn:aws:lambda:${region}:${account_id}:function:${reservation-status-checker}:${lambdas_alias_name}"),
+        @EnvironmentVariable(key = "SCHEDULER_ROLE_ARN", value = "arn:aws:iam::${account_id}:role/${scheduler-trigger-role}")
 
 })
 public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, APIGatewayProxyResponseEvent> {

@@ -19,11 +19,8 @@ public class ReservationSchedulerService {
     @Inject
     public ReservationSchedulerService(SchedulerClient schedulerClient) {
         this.schedulerClient = schedulerClient;
-        String region = System.getenv("REGION") != null ? System.getenv("REGION") : "eu-north-1";
-        String accountId = System.getenv("ACCOUNT_ID") != null ? System.getenv("ACCOUNT_ID") : "864899830479";
-        String lambdaName = "restaurant-backend-app-reservation-status-checker";
-        this.targetLambdaArn = "arn:aws:lambda:" + region + ":" + accountId + ":function:" + lambdaName;
-        this.roleArn = "arn:aws:iam::" + accountId + ":role/scheduler-trigger-role";
+        this.targetLambdaArn = System.getenv("TARGET_LAMBDA_ARN");
+        this.roleArn = System.getenv("SCHEDULER_ROLE_ARN");
     }
 
     public void scheduleAnalyticsTrigger(String reservationId, String endTime) {
@@ -58,6 +55,7 @@ public class ReservationSchedulerService {
         CreateScheduleRequest request = CreateScheduleRequest.builder()
                 .name(scheduleName)
                 .scheduleExpression("at(" + formattedTime + ")")
+                .scheduleExpressionTimezone("Europe/Kyiv")
                 .target(target)
                 .flexibleTimeWindow(FlexibleTimeWindow.builder().mode(FlexibleTimeWindowMode.OFF).build())
                 .build();
@@ -71,6 +69,7 @@ public class ReservationSchedulerService {
             UpdateScheduleRequest updateRequest = UpdateScheduleRequest.builder()
                     .name(scheduleName)
                     .scheduleExpression("at(" + formattedTime + ")")
+                    .scheduleExpressionTimezone("Europe/Kyiv")
                     .target(target)
                     .flexibleTimeWindow(FlexibleTimeWindow.builder().mode(FlexibleTimeWindowMode.OFF).build())
                     .build();
