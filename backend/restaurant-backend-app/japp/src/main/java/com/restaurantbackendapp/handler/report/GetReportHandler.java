@@ -15,6 +15,7 @@ import com.restaurantbackendapp.util.JWTUtil;
 
 import javax.inject.Inject;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 
@@ -96,8 +97,8 @@ public class GetReportHandler implements RouteHandler {
             ), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (InvalidTokenException e) {
             return createSimpleResponse(401, Map.of("message", "Unauthorized: " + e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
-        } catch (IllegalArgumentException | JsonProcessingException e) {
-            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+        } catch (IllegalArgumentException | JsonProcessingException | DateTimeParseException e) {
+            return createSimpleResponse(400, Map.of("message", "Bad Request: " + e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         }
     }
 }
