@@ -10,6 +10,7 @@ import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.repository.FeedbackRepository;
 import com.restaurantbackendapp.repository.OrderRepository;
 import com.restaurantbackendapp.repository.ReservationRepository;
+import com.restaurantbackendapp.service.AnalyticsPayloadBuilder;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
 import com.syndicate.deployment.annotations.lambda.LambdaHandler;
@@ -39,8 +40,7 @@ import java.util.Optional;
 })
 public class ReservationStatusChecker implements RequestHandler<Map<String, Object>, Void> {
 
-    private final ReservationRepository reservationRepository;
-    private final OrderRepository orderRepository;
+    private final AnalyticsPayloadBuilder payloadBuilder;
     private final SqsClient sqsClient;
     private final ObjectMapper objectMapper;
     private final String queueName;
@@ -49,8 +49,10 @@ public class ReservationStatusChecker implements RequestHandler<Map<String, Obje
         // 1. Initialize Dagger
         LambdaComponent component = DaggerLambdaComponent.create();
 
-        this.reservationRepository = component.reservationRepository();
-        this.orderRepository = component.orderRepository();
+        this.payloadBuilder = new AnalyticsPayloadBuilder(
+                component.reservationRepository(),
+                component.orderRepository(),
+                component.feedbackRepository());
         this.sqsClient = component.sqsClient();
         this.objectMapper = component.objectMapper();
 
@@ -70,43 +72,26 @@ public class ReservationStatusChecker implements RequestHandler<Map<String, Obje
         context.getLogger().log("Processing reservationId: " + reservationId);
 
         try {
-            // 1. Fetch the Optional reservation state from DynamoDB
-            Optional<Reservation> optionalReservation = reservationRepository.findById(reservationId);
+            Optional<ReservationAnalyticsPayload> optionalPayload = payloadBuilder.buildPayload(reservationId);
 
-            // 2. Validate it exists
-            if (optionalReservation.isPresent()) {
-                Reservation reservation = optionalReservation.get();
+            if (optionalPayload.isPresent()) {
+                ReservationAnalyticsPayload payload = optionalPayload.get();
 
-                // 3. Check if it was canceled
-                if (ReservationStatus.CANCELED != reservation.status) {
-                    List<Double> orderPrices = orderRepository.getOrderTotalsByReservationId(reservationId);
-                    Double totalAmount = orderPrices.stream().mapToDouble(Double::doubleValue).sum();
-
-                    ReservationAnalyticsPayload aggregationPayload = new ReservationAnalyticsPayload(
-                            reservation,
-                            List.of(),
-                            totalAmount,
-                            orderPrices.size()
-                    );
-
-                    String payload = objectMapper.writeValueAsString(aggregationPayload);
-
-                    // 4. Get the dynamic Queue URL from AWS using the Queue Name
-                    String queueUrl = sqsClient.getQueueUrl(GetQueueUrlRequest.builder()
-                                    .queueName(queueName)
-                                    .build())
-                            .queueUrl();
-
-                    // 6. Send to SQS
-                    sqsClient.sendMessage(SendMessageRequest.builder()
-                            .queueUrl(queueUrl)
-                            .messageBody(payload)
-                            .build());
-
-                    context.getLogger().log("SUCCESS: Analytics data sent to SQS for reservation: " + reservationId);
-                } else {
+                // Check if canceled
+                if (ReservationStatus.CANCELED == payload.reservation().status) {
                     context.getLogger().log("SKIP: Reservation " + reservationId + " is CANCELED.");
+                    return null;
                 }
+
+                String jsonPayload = objectMapper.writeValueAsString(payload);
+                String queueUrl = sqsClient.getQueueUrl(GetQueueUrlRequest.builder().queueName(queueName).build()).queueUrl();
+
+                sqsClient.sendMessage(SendMessageRequest.builder()
+                        .queueUrl(queueUrl)
+                        .messageBody(jsonPayload)
+                        .build());
+
+                context.getLogger().log("SUCCESS: Analytics data sent to SQS for reservation: " + reservationId);
             } else {
                 context.getLogger().log("SKIP: Reservation " + reservationId + " does not exist in DB.");
             }
