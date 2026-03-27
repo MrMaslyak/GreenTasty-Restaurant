@@ -34,49 +34,90 @@ public class ReportService {
         this.locationRepository = locationRepository;
     }
 
+    /**
+     * Automated Trigger Entry Point: Generates the standard weekly report for the EventBridge schedule.
+     * Always covers the last 7 days from the current moment and includes all locations.
+     *
+     * @return The S3 URL of the generated Excel file.
+     */
     public String generateWeeklyReport() {
         System.out.println("Triggered automatic weekly report generation...");
-        return generateWeeklyReportForDate(LocalDateTime.now());
+
+        LocalDateTime endDate = LocalDateTime.now();
+        LocalDateTime startDate = endDate.minusDays(7);
+
+        System.out.println("Generating weekly report for period: " + startDate + " to " + endDate);
+
+        return generateExcelCore(null, startDate, endDate, "weekly_report");
     }
 
     /**
-     * Generates a weekly Excel report for all locations up to a specific end date.
+     * Manual Trigger Entry Point: Generates a custom Excel report based on UI filters.
+     * Respects custom date ranges and specific location IDs.
+     *
+     * @param locationId ID of the specific restaurant location (can be null or "ALL" for all locations).
+     * @param startDate  Start date of the requested report period.
+     * @param endDate    End date of the requested report period.
+     * @return The S3 URL of the generated Excel file.
+     */
+    public String generateCustomExcelReport(String locationId, LocalDateTime startDate, LocalDateTime endDate) {
+        System.out.println("Triggered custom Excel report from UI for period: " + startDate + " to " + endDate);
+
+        // Generate the report with a specific "custom_report_" prefix
+        return generateExcelCore(locationId, startDate, endDate, "custom_report");
+    }
+
+    /**
+     * CORE LOGIC: Universal method to generate and upload Excel files.
      * <p>
      * How it works:
-     * 1. Calculates the 7-day current period and the preceding 7-day period (for delta calculations).
-     * 2. Iterates through all available restaurant locations.
-     * 3. Fetches raw events from DynamoDB for both periods.
-     * 4. Calculates metrics for the location and its staff.
-     * 5. Populates the Excel sheets via ExcelReportGenerator.
-     * 6. Uploads the generated .xlsx file to AWS S3.
-     *
-     * @param endDate The exact date and time up to which the weekly report should be generated.
+     * 1. Calculates the exact duration for the previous period comparison.
+     * 2. Filters the locations based on the requested locationId.
+     * 3. Aggregates data for BOTH "Location Comparison" and "Staff Performance" sheets.
+     * 4. Uploads the final .xlsx file to AWS S3 with a unique timestamped name.
      */
-    public String generateWeeklyReportForDate(LocalDateTime endDate) {
-        LocalDateTime startDate = endDate.minusDays(7);
-        LocalDateTime previousPeriodStart = endDate.minusDays(14);
+    private String generateExcelCore(String locationId, LocalDateTime startDate, LocalDateTime endDate, String filePrefix) {
 
-        System.out.println("Starting weekly report generation for period: " + startDate + " to " + endDate);
+        if (endDate.isAfter(LocalDateTime.now())) {
+            endDate = LocalDateTime.now();
+        }
+        if (startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException("Start date cannot be in the future.");
+        }
+
+        Duration duration = Duration.between(startDate, endDate);
+        LocalDateTime previousPeriodStart = startDate.minus(duration);
 
         String currentPeriodStartStr = startDate.format(DATE_FORMATTER);
         String currentPeriodEndStr = endDate.format(DATE_FORMATTER);
 
         ExcelReportGenerator excelGenerator = new ExcelReportGenerator(currentPeriodStartStr, currentPeriodEndStr);
 
-        List<LocationBriefResponse> locations = locationRepository.getLocationOptions();
+        List<LocationBriefResponse> allLocations = locationRepository.getLocationOptions();
+        List<LocationBriefResponse> targetLocations;
 
-        for (LocationBriefResponse loc : locations) {
-            String locationId = loc.id();
+        if (locationId == null || locationId.trim().isEmpty() || locationId.equalsIgnoreCase("ALL")) {
+            targetLocations = allLocations;
+        } else {
+            targetLocations = allLocations.stream()
+                    .filter(loc -> loc.id().equals(locationId))
+                    .collect(Collectors.toList());
+
+            if (targetLocations.isEmpty()) {
+                throw new IllegalArgumentException("Location with ID '" + locationId + "' not found.");
+            }
+        }
+
+        for (LocationBriefResponse loc : targetLocations) {
+            String currentLocId = loc.id();
             String locationName = loc.address();
 
-            List<Report> currEvents = reportRepository.getReportsByLocationAndDateRange(locationId, startDate, endDate);
-            List<Report> prevEvents = reportRepository.getReportsByLocationAndDateRange(locationId, previousPeriodStart, startDate.minusSeconds(1));
+            List<Report> currEvents = reportRepository.getReportsByLocationAndDateRange(currentLocId, startDate, endDate);
+            List<Report> prevEvents = reportRepository.getReportsByLocationAndDateRange(currentLocId, previousPeriodStart, startDate.minusSeconds(1));
 
-            // Calculate Metrics
             LocationMetrics currLocMetrics = calculateLocationMetrics(currEvents);
             LocationMetrics prevLocMetrics = calculateLocationMetrics(prevEvents);
 
-            // Populate Location Sheet
             if (currLocMetrics.ordersProcessed > 0 || prevLocMetrics.ordersProcessed > 0) {
                 excelGenerator.addLocationRow(locationName, currLocMetrics, prevLocMetrics);
             }
@@ -84,7 +125,6 @@ public class ReportService {
             Map<String, StaffMetrics> currStaffMetrics = calculateStaffMetrics(currEvents);
             Map<String, StaffMetrics> prevStaffMetrics = calculateStaffMetrics(prevEvents);
 
-            // Populate Staff Sheet
             for (Map.Entry<String, StaffMetrics> entry : currStaffMetrics.entrySet()) {
                 String waiterId = entry.getKey();
                 StaffMetrics currMetrics = entry.getValue();
@@ -96,10 +136,13 @@ public class ReportService {
 
         try {
             byte[] excelBytes = excelGenerator.generateExcelBytes();
-            String fileName = "weekly_report_" + endDate.format(DateTimeFormatter.ofPattern("yyyy_MM_dd")) + ".xlsx";
+
+            String fileName = filePrefix + ".xlsx";
+
             String url = s3Service.uploadToS3(fileName, excelBytes);
-            System.out.println("Weekly report successfully generated: " + fileName);
+            System.out.println("Excel report successfully generated and uploaded: " + fileName);
             return url;
+
         } catch (IOException e) {
             System.err.println("Error generating Excel file: " + e.getMessage());
             throw new RuntimeException("Failed to generate Excel report", e);
@@ -116,7 +159,7 @@ public class ReportService {
      * 4. Formats numbers and calculates delta percentages.
      * 5. Returns a list of fully formatted DTOs ready to be rendered in UI tables.
      *
-     * @param locationId ID of the specific restaurant location.
+     * @param locationId ID of the specific restaurant location or null for all locations.
      * @param startDate  Start date of the requested report period.
      * @param endDate    End date of the requested report period.
      * @param reportType Determines which metrics to calculate ("LOCATION_COMPARISON" or "STAFF_PERFORMANCE").
@@ -124,72 +167,93 @@ public class ReportService {
      */
     public List<?> getFilteredReportData(String locationId, LocalDateTime startDate, LocalDateTime endDate, String reportType) {
 
+        if (endDate.isAfter(LocalDateTime.now())) {
+            endDate = LocalDateTime.now();
+        }
+        if (startDate.isAfter(endDate)) {
+            throw new IllegalArgumentException("Start date cannot be in the future.");
+        }
+
         Duration duration = Duration.between(startDate, endDate);
         LocalDateTime previousPeriodStart = startDate.minus(duration);
 
-        DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy");
-        String startDateStr = startDate.format(dateFormatter);
-        String endDateStr = endDate.format(dateFormatter);
+        String startDateStr = startDate.format(DATE_FORMATTER);
+        String endDateStr = endDate.format(DATE_FORMATTER);
 
-        String locationName = locationRepository.getLocationOptions().stream()
-                .filter(loc -> loc.id().equals(locationId))
-                .map(LocationBriefResponse::address)
-                .findFirst()
-                .orElse(locationId);
+        List<LocationBriefResponse> allLocations = locationRepository.getLocationOptions();
+        List<LocationBriefResponse> targetLocations;
 
-        List<Report> currEvents = reportRepository.getReportsByLocationAndDateRange(locationId, startDate, endDate);
-        List<Report> prevEvents = reportRepository.getReportsByLocationAndDateRange(locationId, previousPeriodStart, startDate.minusSeconds(1));
+        if (locationId == null || locationId.trim().isEmpty() || locationId.equalsIgnoreCase("ALL")) {
+            targetLocations = allLocations;
+        } else {
+            targetLocations = allLocations.stream()
+                    .filter(loc -> loc.id().equals(locationId))
+                    .collect(Collectors.toList());
 
-        if ("LOCATION_COMPARISON".equalsIgnoreCase(reportType)) {
+            if (targetLocations.isEmpty()) {
+                throw new IllegalArgumentException("Location with ID '" + locationId + "' not found.");
+            }
+        }
 
-            LocationMetrics curr = calculateLocationMetrics(currEvents);
-            LocationMetrics prev = calculateLocationMetrics(prevEvents);
+        List<Object> combinedReport = new java.util.ArrayList<>();
 
-            LocationReportRow row = new LocationReportRow(
-                    locationName,
-                    startDateStr,
-                    endDateStr,
-                    curr.ordersProcessed,
-                    ReportUtils.getFormattedDelta(curr.ordersProcessed, prev.ordersProcessed),
-                    String.format(Locale.US, "%.1f", curr.avgCuisineFeedback),
-                    curr.minCuisineFeedback,
-                    ReportUtils.getFormattedDelta(curr.avgCuisineFeedback, prev.avgCuisineFeedback),
-                    curr.revenue,
-                    ReportUtils.getFormattedDelta(curr.revenue, prev.revenue)
-            );
+        for (LocationBriefResponse loc : targetLocations) {
+            String currentLocId = loc.id();
+            String locationName = loc.address();
 
-            return List.of(row);
+            List<Report> currEvents = reportRepository.getReportsByLocationAndDateRange(currentLocId, startDate, endDate);
+            List<Report> prevEvents = reportRepository.getReportsByLocationAndDateRange(currentLocId, previousPeriodStart, startDate.minusSeconds(1));
 
-        } else if ("STAFF_PERFORMANCE".equalsIgnoreCase(reportType)) {
+            if ("LOCATION_COMPARISON".equalsIgnoreCase(reportType)) {
+                LocationMetrics curr = calculateLocationMetrics(currEvents);
+                LocationMetrics prev = calculateLocationMetrics(prevEvents);
 
-            Map<String, StaffMetrics> currStaffMap = calculateStaffMetrics(currEvents);
-            Map<String, StaffMetrics> prevStaffMap = calculateStaffMetrics(prevEvents);
-
-            return currStaffMap.entrySet().stream().map(entry -> {
-                String waiterId = entry.getKey();
-                StaffMetrics curr = entry.getValue();
-                StaffMetrics prev = prevStaffMap.getOrDefault(waiterId, new StaffMetrics(waiterId, curr.waiterName));
-
-                return new StaffReportRow(
+                LocationReportRow row = new LocationReportRow(
                         locationName,
-                        curr.waiterName,
-                        curr.waiterId,
                         startDateStr,
                         endDateStr,
-                        curr.workedHours,
                         curr.ordersProcessed,
-                        curr.ordersWithFeedback,
-                        String.format(Locale.US, "%.0f%%", curr.feedbackPercentage),
                         ReportUtils.getFormattedDelta(curr.ordersProcessed, prev.ordersProcessed),
-                        String.format(Locale.US, "%.1f", curr.avgServiceFeedback),
-                        curr.minServiceFeedback,
-                        ReportUtils.getFormattedDelta(curr.avgServiceFeedback, prev.avgServiceFeedback)
+                        String.format(Locale.US, "%.1f", curr.avgCuisineFeedback),
+                        curr.minCuisineFeedback,
+                        ReportUtils.getFormattedDelta(curr.avgCuisineFeedback, prev.avgCuisineFeedback),
+                        curr.revenue,
+                        ReportUtils.getFormattedDelta(curr.revenue, prev.revenue)
                 );
-            }).toList();
+                combinedReport.add(row);
 
-        } else {
-            throw new IllegalArgumentException("Unknown report type: " + reportType);
+            } else if ("STAFF_PERFORMANCE".equalsIgnoreCase(reportType)) {
+                Map<String, StaffMetrics> currStaffMap = calculateStaffMetrics(currEvents);
+                Map<String, StaffMetrics> prevStaffMap = calculateStaffMetrics(prevEvents);
+
+                for (Map.Entry<String, StaffMetrics> entry : currStaffMap.entrySet()) {
+                    String waiterId = entry.getKey();
+                    StaffMetrics curr = entry.getValue();
+                    StaffMetrics prev = prevStaffMap.getOrDefault(waiterId, new StaffMetrics(waiterId, curr.waiterName));
+
+                    StaffReportRow row = new StaffReportRow(
+                            locationName,
+                            curr.waiterName,
+                            curr.waiterId,
+                            startDateStr,
+                            endDateStr,
+                            curr.workedHours,
+                            curr.ordersProcessed,
+                            curr.ordersWithFeedback,
+                            String.format(Locale.US, "%.0f%%", curr.feedbackPercentage),
+                            ReportUtils.getFormattedDelta(curr.ordersProcessed, prev.ordersProcessed),
+                            String.format(Locale.US, "%.1f", curr.avgServiceFeedback),
+                            curr.minServiceFeedback,
+                            ReportUtils.getFormattedDelta(curr.avgServiceFeedback, prev.avgServiceFeedback)
+                    );
+                    combinedReport.add(row);
+                }
+            } else {
+                throw new IllegalArgumentException("Unknown report type: " + reportType);
+            }
         }
+
+        return combinedReport;
     }
 
     /**
