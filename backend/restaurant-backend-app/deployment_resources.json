@@ -599,7 +599,7 @@
           "enable_proxy": true
         }
       },
-      "/feedback": {
+      "/feedbacks": {
         "enable_cors": {
           "state": true
         },
@@ -806,11 +806,23 @@
           "enable_proxy": true
         }
       },
-      "/reporting": {
+      "/report": {
         "enable_cors": {
           "state": true
         },
         "POST": {
+          "authorization_type": "tm5-user-pool-authorizer",
+          "integration_type": "lambda",
+          "lambda_name": "api-handler",
+          "api_key_required": false,
+          "method_request_parameters": {},
+          "integration_request_body_template": {},
+          "responses": [],
+          "integration_responses": [],
+          "default_error_pattern": true,
+          "enable_proxy": true
+        },
+        "GET": {
           "authorization_type": "tm5-user-pool-authorizer",
           "integration_type": "lambda",
           "lambda_name": "api-handler",
@@ -864,7 +876,7 @@
       "team": "5"
     }
   },
-  "team-5-swagger-bucket-dev": {
+  "tm5-team-5-swagger-bucket-dev": {
     "resource_type": "s3_bucket",
     "location": "eu-north-1",
     "public_access_block": {
@@ -893,8 +905,8 @@
             "s3:DeleteObject"
           ],
           "Resource": [
-            "arn:aws:s3:::team-5-swagger-bucket-dev",
-            "arn:aws:s3:::team-5-swagger-bucket-dev/*"
+            "arn:aws:s3:::tm5-team-5-swagger-bucket-dev",
+            "arn:aws:s3:::tm5-team-5-swagger-bucket-dev/*"
           ],
           "Condition": {
             "IpAddress": {

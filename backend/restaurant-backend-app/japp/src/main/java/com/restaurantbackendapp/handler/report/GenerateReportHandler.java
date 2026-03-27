@@ -39,7 +39,7 @@ public class GenerateReportHandler implements RouteHandler {
 
     @Override
     public String path() {
-        return "/reporting";
+        return "/report";
     }
 
     @Override
