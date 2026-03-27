@@ -58,6 +58,7 @@ public class ReservationSchedulerService {
                 .scheduleExpressionTimezone("Europe/Kyiv")
                 .target(target)
                 .flexibleTimeWindow(FlexibleTimeWindow.builder().mode(FlexibleTimeWindowMode.OFF).build())
+                .actionAfterCompletion(ActionAfterCompletion.DELETE)
                 .build();
 
         try {
@@ -72,6 +73,7 @@ public class ReservationSchedulerService {
                     .scheduleExpressionTimezone("Europe/Kyiv")
                     .target(target)
                     .flexibleTimeWindow(FlexibleTimeWindow.builder().mode(FlexibleTimeWindowMode.OFF).build())
+                    .actionAfterCompletion(ActionAfterCompletion.DELETE)
                     .build();
 
             schedulerClient.updateSchedule(updateRequest);
