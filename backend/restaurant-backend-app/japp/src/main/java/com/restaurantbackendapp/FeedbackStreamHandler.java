@@ -9,6 +9,7 @@ import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.dto.ReservationAnalyticsPayload;
 import com.restaurantbackendapp.model.enums.FeedbackType;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
+import com.restaurantbackendapp.service.AnalyticsPayloadBuilder;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
 import com.syndicate.deployment.annotations.events.DynamoDbTriggerEventSource;
@@ -21,6 +22,7 @@ import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @LambdaHandler(
         lambdaName = "feedback-stream-handler",
@@ -40,16 +42,22 @@ import java.util.Map;
 })
 public class FeedbackStreamHandler implements RequestHandler<DynamodbEvent, Void> {
 
+    private final AnalyticsPayloadBuilder payloadBuilder;
     private final SqsClient sqsClient;
     private final ObjectMapper objectMapper;
     private final String queueUrl;
 
     public FeedbackStreamHandler() {
-        this.objectMapper = new ObjectMapper();
 
+        LambdaComponent component = DaggerLambdaComponent.create();
+        this.payloadBuilder = new AnalyticsPayloadBuilder(
+                component.reservationRepository(),
+                component.orderRepository(),
+                component.feedbackRepository()
+        );
+        this.objectMapper = new ObjectMapper();
         String regionStr = System.getenv("REGION") != null ? System.getenv("REGION") : "eu-north-1";
         this.sqsClient = SqsClient.builder().region(Region.of(regionStr)).build();
-
         String queueName = System.getenv("QUEUE_NAME") != null ? System.getenv("QUEUE_NAME") : "reservation-finished-queue";
         this.queueUrl = sqsClient.getQueueUrl(b -> b.queueName(queueName)).queueUrl();
     }
@@ -63,78 +71,31 @@ public class FeedbackStreamHandler implements RequestHandler<DynamodbEvent, Void
             if ("INSERT".equals(eventName) || "MODIFY".equals(eventName)) {
                 try {
                     Map<String, AttributeValue> newImage = record.getDynamodb().getNewImage();
+                    AttributeValue resIdVal = newImage.get("reservationId");
+                    String reservationId = (resIdVal != null) ? resIdVal.getS() : null;
 
-                    String reservationId = getSafeString(newImage, "reservationId");
                     if (reservationId == null) {
                         context.getLogger().log("Skipping record: reservationId is null");
                         continue;
                     }
 
-                    Reservation minimalReservation = new Reservation();
-                    minimalReservation.reservationId = reservationId;
+                    Optional<ReservationAnalyticsPayload> optionalPayload = payloadBuilder.buildPayload(reservationId);
 
-                    // Safely parse the Enum
-                    String typeString = getSafeString(newImage, "feedbackType"); // Ensure this matches your DB column name
-                    FeedbackType type = typeString != null ? FeedbackType.valueOf(typeString) : null;
+                    if (optionalPayload.isPresent()) {
+                        String jsonBody = objectMapper.writeValueAsString(optionalPayload.get());
 
-                    // Extract using safe DynamoDB helpers
-                    FeedbackInformation feedbackInfo = new FeedbackInformation(
-                            getSafeString(newImage, "feedbackId"),
-                            getSafeString(newImage, "comment"),
-                            getSafeString(newImage, "createdAt"),
-                            getSafeString(newImage, "firstName"),
-                            getSafeBoolean(newImage, "isAnonymous"),
-                            getSafeBoolean(newImage, "isModerated"),
-                            getSafeString(newImage, "lastName"),
-                            getSafeString(newImage, "locationId"),
-                            getSafeInteger(newImage, "rating"),
-                            type
-                    );
+                        sqsClient.sendMessage(SendMessageRequest.builder()
+                                .queueUrl(queueUrl)
+                                .messageBody(jsonBody)
+                                .build());
 
-                    // 4. Build the final payload matching the ReservationStatusChecker contract
-                    ReservationAnalyticsPayload payload = new ReservationAnalyticsPayload(
-                            minimalReservation,
-                            List.of(feedbackInfo),
-                            null,
-                            null
-                    );
-
-                    // Convert to JSON and send to SQS
-                    String jsonBody = objectMapper.writeValueAsString(payload);
-
-                    // Send to SQS
-                    sqsClient.sendMessage(SendMessageRequest.builder()
-                            .queueUrl(queueUrl)
-                            .messageBody(jsonBody)
-                            .build());
-
-                    context.getLogger().log("Successfully routed Feedback Payload to SQS for reservation: " + reservationId);
-
+                        context.getLogger().log("Successfully routed full Feedback Payload to SQS for reservation: " + reservationId);
+                    } else {
+                        context.getLogger().log("Warning: Received feedback for non-existent reservation: " + reservationId);
+                    }
                 } catch (Exception e) {
                     context.getLogger().log("Error processing stream record: " + e.getMessage());
                 }
-            }
-        }
-        return null;
-    }
-
-    private String getSafeString(Map<String, AttributeValue> map, String key) {
-        AttributeValue val = map.get(key);
-        return (val != null && val.getS() != null) ? val.getS() : null;
-    }
-
-    private Boolean getSafeBoolean(Map<String, AttributeValue> map, String key) {
-        AttributeValue val = map.get(key);
-        return (val != null && val.getBOOL() != null) ? val.getBOOL() : false; // Default to false if null
-    }
-
-    private Integer getSafeInteger(Map<String, AttributeValue> map, String key) {
-        AttributeValue val = map.get(key);
-        if (val != null && val.getN() != null) {
-            try {
-                return Integer.parseInt(val.getN());
-            } catch (NumberFormatException e) {
-                return null;
             }
         }
         return null;
