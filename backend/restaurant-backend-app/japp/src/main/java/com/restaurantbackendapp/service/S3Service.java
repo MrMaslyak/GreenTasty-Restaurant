@@ -31,14 +31,15 @@ public class S3Service {
     }
 
     public String uploadToS3(String fileName, byte[] content) {
+        String fullKey = "reports/" + fileName;
         s3Client.putObject(
                 PutObjectRequest.builder()
                         .bucket(bucketName)
-                        .key(fileName)
+                        .key(fullKey)
                         .contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                         .build(),
                 RequestBody.fromBytes(content)
         );
-        return String.format("https://%s.s3.amazonaws.com/%s", bucketName, fileName);
+        return String.format("https://%s.s3.amazonaws.com/%s", bucketName, fullKey);
     }
 }
