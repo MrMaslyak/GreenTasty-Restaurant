@@ -19,11 +19,8 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
-import static org.apache.commons.collections4.MapUtils.*;
 
 @LambdaHandler(
         lambdaName = "feedback-stream-handler",
@@ -67,31 +64,30 @@ public class FeedbackStreamHandler implements RequestHandler<DynamodbEvent, Void
                 try {
                     Map<String, AttributeValue> newImage = record.getDynamodb().getNewImage();
 
-                    String reservationId = getString(newImage, "reservationId");
+                    String reservationId = getSafeString(newImage, "reservationId");
                     if (reservationId == null) {
                         context.getLogger().log("Skipping record: reservationId is null");
                         continue;
                     }
 
-                    // 1. Create the minimal Reservation
                     Reservation minimalReservation = new Reservation();
                     minimalReservation.reservationId = reservationId;
 
-                    // 2. Safely parse the Enum (if the type exists in DB)
-                    String typeString = getString(newImage, "type");
+                    // Safely parse the Enum
+                    String typeString = getSafeString(newImage, "feedbackType"); // Ensure this matches your DB column name
                     FeedbackType type = typeString != null ? FeedbackType.valueOf(typeString) : null;
 
-                    // 3. Create the Feedback record using the safe helper methods
+                    // Extract using safe DynamoDB helpers
                     FeedbackInformation feedbackInfo = new FeedbackInformation(
-                            getString(newImage, "feedbackId"),
-                            getString(newImage, "comment"),
-                            getString(newImage, "createdAt"),
-                            getString(newImage, "firstName"),
-                            getBoolean(newImage, "isAnonymous"),
-                            getBoolean(newImage, "isModerated"),
-                            getString(newImage, "lastName"),
-                            getString(newImage, "locationId"),
-                            getInteger(newImage, "rating"),
+                            getSafeString(newImage, "feedbackId"),
+                            getSafeString(newImage, "comment"),
+                            getSafeString(newImage, "createdAt"),
+                            getSafeString(newImage, "firstName"),
+                            getSafeBoolean(newImage, "isAnonymous"),
+                            getSafeBoolean(newImage, "isModerated"),
+                            getSafeString(newImage, "lastName"),
+                            getSafeString(newImage, "locationId"),
+                            getSafeInteger(newImage, "rating"),
                             type
                     );
 
@@ -117,6 +113,28 @@ public class FeedbackStreamHandler implements RequestHandler<DynamodbEvent, Void
                 } catch (Exception e) {
                     context.getLogger().log("Error processing stream record: " + e.getMessage());
                 }
+            }
+        }
+        return null;
+    }
+
+    private String getSafeString(Map<String, AttributeValue> map, String key) {
+        AttributeValue val = map.get(key);
+        return (val != null && val.getS() != null) ? val.getS() : null;
+    }
+
+    private Boolean getSafeBoolean(Map<String, AttributeValue> map, String key) {
+        AttributeValue val = map.get(key);
+        return (val != null && val.getBOOL() != null) ? val.getBOOL() : false; // Default to false if null
+    }
+
+    private Integer getSafeInteger(Map<String, AttributeValue> map, String key) {
+        AttributeValue val = map.get(key);
+        if (val != null && val.getN() != null) {
+            try {
+                return Integer.parseInt(val.getN());
+            } catch (NumberFormatException e) {
+                return null;
             }
         }
         return null;
