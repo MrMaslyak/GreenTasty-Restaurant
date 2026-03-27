@@ -68,9 +68,6 @@ public class GenerateReportHandler implements RouteHandler {
             String reportType = reportRequest.getReportType();
 
             // Validate required fields
-            if (locationId == null || locationId.isBlank()) {
-                return createSimpleResponse(400, Map.of("message", "Missing required field: locationId"), objectMapper, HttpHeaders.DEFAULT_CORS);
-            }
             if (startDateStr == null || startDateStr.isBlank()) {
                 return createSimpleResponse(400, Map.of("message", "Missing required field: startDate"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
@@ -81,20 +78,21 @@ public class GenerateReportHandler implements RouteHandler {
                 return createSimpleResponse(400, Map.of("message", "Missing required field: reportType"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
+            if (!reportType.equalsIgnoreCase("STAFF_PERFORMANCE") && !reportType.equalsIgnoreCase("LOCATION_COMPARISON")) {
+                return createSimpleResponse(400, Map.of("message",
+                        "Invalid reportType. Allowed values: STAFF_PERFORMANCE, LOCATION_COMPARISON"), objectMapper, HttpHeaders.DEFAULT_CORS);
+            }
+
             LocalDateTime startDate = LocalDateTime.parse(startDateStr);
             LocalDateTime endDate = LocalDateTime.parse(endDateStr);
             if (!endDate.isAfter(startDate)) {
                 return createSimpleResponse(400, Map.of("message", "endDate must be after startDate"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
-            // Get data for tables
-            List<?> reportData = reportService.getFilteredReportData(locationId, startDate, endDate, reportType);
-
             // Generate Excel and upload S3
             String reportUrl = reportService.generateWeeklyReportForDate(endDate);
 
             return createSimpleResponse(200, Map.of(
-                    "report", reportData,
                     "reportUrl", reportUrl
             ), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (InvalidTokenException e) {

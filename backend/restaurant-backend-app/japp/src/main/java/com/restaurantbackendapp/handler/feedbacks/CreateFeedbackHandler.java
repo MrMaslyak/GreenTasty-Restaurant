@@ -46,7 +46,7 @@ public class CreateFeedbackHandler implements RouteHandler {
 
     @Override
     public String path() {
-        return "/feedback";
+        return "/feedbacks";
     }
 
     @Override
