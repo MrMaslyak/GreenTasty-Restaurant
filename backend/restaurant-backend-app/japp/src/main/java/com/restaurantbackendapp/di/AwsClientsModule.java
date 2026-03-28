@@ -10,6 +10,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.scheduler.SchedulerClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
+import software.amazon.awssdk.services.ses.SesClient;
 
 @Module
 public class AwsClientsModule {
@@ -82,6 +83,17 @@ public class AwsClientsModule {
             regionStr = "eu-north-1";
         }
         return SqsClient.builder()
+                .region(Region.of(regionStr))
+                .build();
+    }
+
+    @Provides
+    public SesClient provideSesClient() {
+        String regionStr = System.getenv("REGION");
+        if (regionStr == null || regionStr.isBlank()) {
+            regionStr = "eu-north-1";
+        }
+        return SesClient.builder()
                 .region(Region.of(regionStr))
                 .build();
     }

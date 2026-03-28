@@ -1,5 +1,6 @@
 package com.restaurantbackendapp.service;
 
+import software.amazon.awssdk.core.ResponseBytes;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.*;
@@ -41,5 +42,15 @@ public class S3Service {
                 RequestBody.fromBytes(content)
         );
         return String.format("https://%s.s3.amazonaws.com/%s", bucketName, fullKey);
+    }
+
+    public byte[] downloadFromS3 (String fileName) {
+        ResponseBytes<GetObjectResponse> response = s3Client.getObjectAsBytes(
+                GetObjectRequest.builder()
+                        .bucket(bucketName)
+                        .key(fileName)
+                        .build()
+        );
+        return response.asByteArray();
     }
 }
