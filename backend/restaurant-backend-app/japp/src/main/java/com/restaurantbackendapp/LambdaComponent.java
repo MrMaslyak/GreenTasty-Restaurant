@@ -5,7 +5,10 @@ import com.restaurantbackendapp.di.*;
 import com.restaurantbackendapp.repository.*;
 import com.restaurantbackendapp.router.Router;
 import com.restaurantbackendapp.service.ReportService;
+import com.restaurantbackendapp.service.S3Service;
+import com.restaurantbackendapp.service.SesService;
 import dagger.Component;
+import software.amazon.awssdk.services.ses.SesClient;
 import software.amazon.awssdk.services.sqs.SqsClient;
 
 @Component(modules = {
@@ -32,5 +35,12 @@ public interface LambdaComponent {
     UserRepository userRepository();
 
     ReportRepository reportRepository();
+
     ReportService getReportService();
+
+    SesService getSesService();
+
+    SesClient sesClient();
+
+    S3Service getS3Service();
 }
