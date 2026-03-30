@@ -13,6 +13,8 @@ import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.repository.ReportRepository;
 import com.restaurantbackendapp.repository.UserRepository;
+import com.restaurantbackendapp.service.S3Service;
+import com.restaurantbackendapp.service.SesService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,6 +38,12 @@ class ReportsHandlerTest {
     private UserRepository userRepository;
 
     @Mock
+    private  S3Service s3Service;
+
+    @Mock
+    private  SesService sesService;
+
+    @Mock
     private Context context;
 
     @Mock
@@ -47,7 +55,7 @@ class ReportsHandlerTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        reportsHandler = new ReportsHandler(reportRepository, userRepository, objectMapper);
+        reportsHandler = new ReportsHandler(reportRepository, userRepository, objectMapper,s3Service, sesService);
         when(context.getLogger()).thenReturn(logger);
     }
 
