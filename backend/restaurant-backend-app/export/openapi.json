@@ -593,6 +593,226 @@
         }
       }
     },
+    "/feedbacks/{id}": {
+      "patch": {
+        "summary": "Update Feedback",
+        "description": "Updates an existing feedback record's rating and comment. Requires a valid JWT token. Users can only update their own non-anonymous feedback.",
+        "operationId": "updateFeedback",
+        "tags": [
+          "Feedback"
+        ],
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The unique identifier of the feedback to update.",
+            "schema": {
+              "type": "string",
+              "example": "f-12345678-abcd"
+            }
+          }
+        ],
+        "requestBody": {
+          "description": "The updated feedback data. Rating is required and must be between 1 and 5. Strict JSON parsing is enforced; unrecognized properties will result in a 400 error.",
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Feedback successfully updated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Feedback"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Occurs for missing parameters, out-of-bounds ratings, invalid JSON, or unrecognized fields.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "examples": {
+                  "missingId": {
+                    "value": {
+                      "message": "Feedback ID is required"
+                    }
+                  },
+                  "missingRating": {
+                    "value": {
+                      "message": "Rating is required."
+                    }
+                  },
+                  "invalidRating": {
+                    "value": {
+                      "message": "Rating must be between 1 and 5."
+                    }
+                  },
+                  "invalidBodyFormat": {
+                    "value": {
+                      "message": "Invalid body format."
+                    }
+                  },
+                  "unrecognizedProperty": {
+                    "value": {
+                      "message": "Unknown field \"status\" in body. Allowed fields: rating, comment."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized (missing, invalid, or expired token).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Unauthorized"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden. Occurs if the user tries to modify someone else's feedback or an anonymous feedback.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Cannot modify another user's feedback."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found. The feedback or its associated reservation does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Feedback with ID f-12345678-abcd not found."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/feedbacks/reservations/{id}": {
+      "get": {
+        "summary": "Get Feedbacks by Reservation ID",
+        "description": "Retrieves a list of all feedback entries associated with a specific reservation. Requires a valid JWT token. Users can only view feedback for their own reservations.",
+        "operationId": "getFeedbacksByReservationId",
+        "tags": [
+          "Feedback"
+        ],
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The unique identifier of the reservation.",
+            "schema": {
+              "type": "string",
+              "example": "res-98765432-xyz"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved the list of feedback for the reservation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FeedbackInformation"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request. Occurs if the reservation ID is missing in the path or fails validation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "reservationId is missing in path parameters"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized (missing, invalid, or expired JWT token).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Unauthorized"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden. Occurs if the user attempts to view feedback for a reservation they did not create.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "You do not have permission to view feedbacks for this reservation."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found. The requested reservation does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Reservation not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/bookings/tables": {
       "get": {
         "tags": [
@@ -933,6 +1153,93 @@
             "tm5-user-pool-authorizer": []
           }
         ]
+      }
+    },
+    "/details/waiter/{id}": {
+      "get": {
+        "summary": "Get Waiter Details",
+        "description": "Retrieves details of a specific waiter, including their rating, by their ID. Requires a valid JWT token.",
+        "operationId": "getWaiterById",
+        "tags": [
+          "Waiter"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The unique identifier of the waiter.",
+            "schema": {
+              "type": "string",
+              "example": "w-12345"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved waiter details.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaiterWithRateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request (e.g., invalid ID format).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Invalid waiter ID provided."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized (missing, invalid, or expired token).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "examples": {
+                  "unauthorized": {
+                    "value": {
+                      "message": "Unauthorized"
+                    }
+                  },
+                  "invalidToken": {
+                    "value": {
+                      "message": "Token is expired or invalid."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Internal Server Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/reservations": {
@@ -1427,6 +1734,91 @@
           }
         }
       },
+      "FeedbackUpdateRequest": {
+        "type": "object",
+        "required": [
+          "rating"
+        ],
+        "properties": {
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "The new rating value.",
+            "example": 5
+          },
+          "comment": {
+            "type": "string",
+            "description": "The new comment for the feedback.",
+            "example": "The service was excellent!"
+          }
+        }
+      },
+      "Feedback": {
+        "type": "object",
+        "description": "Complete representation of a Feedback object.",
+        "properties": {
+          "feedbackId": {
+            "type": "string",
+            "example": "f-12345678-abcd"
+          },
+          "reservationId": {
+            "type": "string",
+            "example": "res-98765432-xyz"
+          },
+          "locationId": {
+            "type": "string",
+            "example": "loc-1"
+          },
+          "avatarUrl": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://s3.amazonaws.com/bucket/avatars/user1.jpg"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "CUISINE_EXPERIENCE",
+              "SERVICE_QUALITY"
+            ],
+            "example": "SERVICE_QUALITY"
+          },
+          "rating": {
+            "type": "integer",
+            "example": 5
+          },
+          "comment": {
+            "type": "string",
+            "example": "The service was excellent!"
+          },
+          "firstName": {
+            "type": "string",
+            "example": "John"
+          },
+          "lastName": {
+            "type": "string",
+            "example": "Doe"
+          },
+          "isAnonymous": {
+            "type": "boolean",
+            "example": false
+          },
+          "isModerated": {
+            "type": "boolean",
+            "example": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-03-30T10:00:00Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-03-30T15:30:00Z"
+          }
+        }
+      },
       "SortObject": {
         "type": "object",
         "properties": {
@@ -1752,6 +2144,33 @@
           },
           "createdAt": {
             "type": "string"
+          }
+        }
+      },
+      "WaiterWithRateResponse": {
+        "type": "object",
+        "description": "Details of a waiter including their current rating.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The unique identifier for the waiter.",
+            "example": "w-12345"
+          },
+          "fullName": {
+            "type": "string",
+            "description": "The full name of the waiter.",
+            "example": "Jane Doe"
+          },
+          "rating": {
+            "type": "number",
+            "format": "double",
+            "description": "The average rating of the waiter.",
+            "example": 4.8
+          },
+          "imageUrl": {
+            "type": "string",
+            "description": "URL pointing to the waiter's profile image.",
+            "example": "https://s3.amazonaws.com/bucket/waiters/w-12345.jpg"
           }
         }
       }
