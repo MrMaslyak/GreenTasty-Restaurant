@@ -20,12 +20,26 @@ public class UserRepository {
     private final DynamoDbClient dynamoDb;
     private final String TABLE_NAME;
 
+    /**
+     * Constructs a {@code UserRepository} with the given DynamoDB client and table prefix.
+     *
+     * @param dynamoDb    The DynamoDB client used to perform database operations.
+     * @param tablePrefix The environment-specific prefix prepended to the table name
+     *                    (e.g. {@code "dev"} resolves to {@code "dev-Users"}).
+     */
     @Inject
     public UserRepository(DynamoDbClient dynamoDb, @TablePrefix String tablePrefix) {
         this.dynamoDb = dynamoDb;
         this.TABLE_NAME = tablePrefix + "-Users";
     }
 
+    /**
+     * Retrieves a user by their unique identifier.
+     *
+     * @param userId The unique identifier of the user to look up.
+     * @return an {@link Optional} containing the {@link User} if found,
+     *         or {@link Optional#empty()} if no user with the given ID exists.
+     */
     public Optional<User> findById(String userId) {
         var request = GetItemRequest.builder()
                 .tableName(TABLE_NAME)
@@ -39,6 +53,20 @@ public class UserRepository {
         return Optional.empty();
     }
 
+    /**
+     * Searches for customers whose name or email matches the given query string.
+     * <p>
+     * The query is split on whitespace and each term must be present in the
+     * stored {@code searchString} field (case-insensitive). Only users with the
+     * {@link UserRole#CUSTOMER} role are returned.
+     * <p>
+     * Returns an empty list immediately — without querying DynamoDB — when the
+     * query is {@code null}, blank, or shorter than 3 characters.
+     *
+     * @param searchQuery The search string entered by the caller (e.g. {@code "alice"} or {@code "alice smith"}).
+     * @return A list of matching {@link User} objects, or an empty list if no matches are found
+     *         or the query is too short.
+     */
     public List<User> searchCustomers(String searchQuery) {
         if (searchQuery == null || searchQuery.trim().length() < 3) {
             return new ArrayList<>();
@@ -110,11 +138,18 @@ public class UserRepository {
     /**
      * Atomically updates the running rating total and review count for a specific waiter.
      * <p>
-     * Uses DynamoDB's {@code ADD} operation to ensure thread-safety and prevent race conditions.
+     * Uses DynamoDB's {@code ADD} operation to ensure thread-safety and prevent race conditions
+     * when multiple feedback entries are processed concurrently.
+     * <p>
+     * A {@code ConditionExpression} ({@code attribute_exists(userId)}) is applied to guard against
+     * creating ghost items — if no user with the given {@code waiterId} exists in the table,
+     * DynamoDB will throw a {@link ConditionalCheckFailedException}
+     * instead of silently inserting a partial record.
      *
-     * @param waiterId   The unique identifier of the waiter.
-     * @param scoreDelta   The value to add to the total rating sum (can be negative).
-     * @param countDelta   The value to add to the total rating count (+1, -1, or 0).
+     * @param waiterId   The unique identifier of the waiter whose rating is being updated.
+     * @param scoreDelta The value to add to the total rating sum (positive to increase, negative to decrease).
+     * @param countDelta The value to add to the total review count (+1 for new feedback, -1 for deletion, 0 for update).
+     * @throws ConditionalCheckFailedException if no user with the given {@code waiterId} exists in the table.
      */
     private void updateWaiterRating(String waiterId, int scoreDelta, int countDelta) {
 
@@ -129,6 +164,7 @@ public class UserRepository {
                 .tableName(TABLE_NAME)
                 .key(Map.of("userId", DynamoDbMapper.str(waiterId)))
                 .updateExpression(updateExpression)
+                .conditionExpression("attribute_exists(userId)")
                 .expressionAttributeValues(expressionAttributeValues)
                 .build();
 
