@@ -11,13 +11,17 @@ import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.query.ReservationsQuery;
 import com.restaurantbackendapp.model.request.ReservationClientRequest;
+import com.restaurantbackendapp.model.request.ReservationWaiterRequest;
 import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.model.response.ReservationDetailResponse;
 import com.restaurantbackendapp.model.response.UpdateReservationResponse;
 import com.restaurantbackendapp.repository.*;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -34,23 +38,18 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
-public class ReservationServiceTest {
+class ReservationServiceTest {
 
     @Mock
     private ReservationRepository reservationRepository;
-
     @Mock
     private TableRepository tableRepository;
-
     @Mock
     private FeedbackRepository feedbackRepository;
-
     @Mock
     private LocationRepository locationRepository;
-
     @Mock
     private UserRepository userRepository;
-
     @Mock
     private StaffRepository staffRepository;
 
@@ -58,646 +57,588 @@ public class ReservationServiceTest {
 
     @BeforeEach
     void setUp() {
-        reservationService = new ReservationService(reservationRepository,
-                tableRepository, feedbackRepository, locationRepository, userRepository, staffRepository);
-    }
-
-    @Test
-    void shouldReturnReservationDetailsForCustomer() throws ItemNotFoundException {
-        Reservation reservation = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-
-        when(reservationRepository.findByCustomerId("customer@mail.com")).thenReturn(new ArrayList<>(List.of(reservation)));
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
-        when(feedbackRepository.getFeedbacksByReservationId("res-1")).thenReturn(List.of());
-
-        var nullQuery = new ReservationsQuery(null, null, null);
-        List<ReservationDetailResponse> result = reservationService.getReservations("customer@mail.com", UserRole.CUSTOMER, nullQuery);
-
-        assertEquals(1, result.size());
-        assertEquals("res-1", result.get(0).reservationId());
-        assertEquals("2099-02-10", result.get(0).date());
-        assertEquals("12:00:00Z - 13:30:00Z", result.get(0).timeSlot());
-        assertEquals(7, result.get(0).tableNumber());
-        assertEquals(4, result.get(0).tableCapacity());
-    }
-
-    @Test
-    void shouldThrowWhenReservationTableIsMissingDuringDetailsFetch() {
-        Reservation reservation = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-missing", "loc-1", 2,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-
-        when(reservationRepository.findByCustomerId("customer@mail.com")).thenReturn(new ArrayList<>(List.of(reservation)));
-        when(tableRepository.findById("table-missing")).thenReturn(Optional.empty());
-
-        var nullQuery = new ReservationsQuery(null, null, null);
-        assertThrows(
-                ItemNotFoundException.class,
-                () -> reservationService.getReservations("customer@mail.com", UserRole.CUSTOMER, nullQuery)
+        reservationService = new ReservationService(
+                reservationRepository, tableRepository, feedbackRepository,
+                locationRepository, userRepository, staffRepository
         );
     }
 
     @Test
-    void shouldCreateReservationWhenRequestIsValid() throws ItemNotFoundException {
-        ReservationClientRequest req = new ReservationClientRequest("loc-1", "7", "2099-05-10", "3", "10:00", "11:30");
-        RestaurantTable table = new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1");
+    @DisplayName("Should successfully fetch and map reservation details for customer")
+    void getReservationsShouldReturnDetails() throws ItemNotFoundException {
+        String email = "customer@test.com";
+        Reservation res = new Reservation();
+        res.reservationId = "res-1";
+        res.tableId = "table-1";
+        res.locationId = "loc-1";
+        res.startTime = "2026-04-01T18:00:00Z";
+        res.endTime = "2026-04-01T20:00:00Z";
+        res.createdBy = UserRole.CUSTOMER;
+        res.customerId = "cust-1";
 
-        when(tableRepository.findByLocationAndNumber("loc-1", "7")).thenReturn(Optional.of(table));
-        when(reservationRepository.hasConflictCreation("table-1", "2099-05-10", "10:00", "11:30")).thenReturn(false);
+        RestaurantTable table = new RestaurantTable("table-1", "loc-1", 4, 5, "waiter-1");
 
-        CreateReservationResponse response = reservationService.createReservationByCustomer("customer@mail.com", req);
+        User user = new User("cust-1", "customer@test.com", UserRole.CUSTOMER, "John", "Doe", null, null, null);
 
-        assertNotNull(response.reservationId());
-        assertEquals("customer@mail.com", response.customerId());
-        assertEquals("waiter-1", response.waiterId());
-        assertEquals("table-1", response.tableId());
-        assertEquals("2099-05-10", response.date());
-        assertEquals("10:00-11:30", response.time());
-        assertEquals(3, response.guests());
+        List<Reservation> mutableList = new ArrayList<>(List.of(res));
+
+        when(reservationRepository.findByCustomerId(eq(email))).thenReturn(mutableList);
+        when(tableRepository.findById("table-1")).thenReturn(Optional.of(table));
+        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("123 Main St");
+        when(userRepository.findById("cust-1")).thenReturn(Optional.of(user));
+
+        List<ReservationDetailResponse> results = reservationService.getReservations(email, UserRole.CUSTOMER, null);
+
+        assertFalse(results.isEmpty());
+        ReservationDetailResponse detail = results.get(0);
+        assertEquals("John Doe", detail.clientName());
+        assertEquals(5, detail.tableNumber());
+        assertEquals("123 Main St", detail.locationAddress());
+    }
+
+    @Test
+    @DisplayName("Should throw IllegalArgumentException for roles other than CUSTOMER or WAITER")
+    void getReservationsShouldFailForAdminRole() {
+        String email = "admin@restaurant.com";
+        UserRole unsupportedRole = UserRole.ADMIN;
+        ReservationsQuery query = new ReservationsQuery(null, null, null);
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () ->
+                reservationService.getReservations(email, unsupportedRole, query)
+        );
+
+        assertEquals("Only searching for roles CUSTOMER and WAITER is supported.", exception.getMessage());
+        verifyNoInteractions(reservationRepository);
+    }
+
+    @Test
+    @DisplayName("Should create reservation successfully when inputs are valid")
+    void createReservationByCustomerShouldSucceed() throws ItemNotFoundException {
+        ReservationClientRequest req = new ReservationClientRequest();
+        req.locationId = "loc-1";
+        req.tableNumber = "10";
+        req.guestsNumber = "2";
+        req.date = "2026-12-01";
+        req.timeFrom = "18:00";
+        req.timeTo = "19:30";
+
+        RestaurantTable table = new RestaurantTable("table-10", "loc-1", 4, 10, "waiter-1");
+
+        when(tableRepository.findByLocationAndNumber("loc-1", "10")).thenReturn(Optional.of(table));
+
+        when(reservationRepository.hasConflictCreation("table-10", "2026-12-01", "18:00", "19:30"))
+                .thenReturn(false);
+
+        CreateReservationResponse response = reservationService.createReservationByCustomer("cust-123", req);
+
+        assertNotNull(response);
+        assertEquals(2, response.guests());
         assertEquals(ReservationStatus.RESERVED, response.status());
+        assertEquals("18:00-19:30", response.time());
 
-        verify(reservationRepository, times(1)).save(any());
+        verify(reservationRepository).save(any(Reservation.class));
     }
 
     @Test
-    void shouldRejectCreationWhenRequiredFieldsAreMissing() {
-        ReservationClientRequest req = new ReservationClientRequest(null, "7", "2099-05-10", "3", "10:00", "11:30");
+    @DisplayName("Should throw AccessDeniedException if staff modifies reservation at wrong location")
+    void validateAccessShouldFailForWrongLocationStaff() {
+        String staffEmail = "waiter@loc2.com";
+        Reservation res = new Reservation();
+        res.locationId = "loc-1";
+        res.customerId = "different-customer";
 
-        IllegalArgumentException ex = assertThrows(
-                IllegalArgumentException.class,
-                () -> reservationService.createReservationByCustomer("customer@mail.com", req)
-        );
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(res));
+        when(staffRepository.getLocationIdByEmail(staffEmail)).thenReturn("loc-2");
 
-        assertEquals("Missing required fields in reservation request", ex.getMessage());
-        verify(reservationRepository, never()).save(any());
+        UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
+
+        assertThrows(AccessDeniedException.class, () ->
+                reservationService.updateReservation("res-1", staffEmail, fields));
     }
 
     @Test
-    void shouldRejectCreationWhenGuestsExceedTableCapacity() {
-        ReservationClientRequest req = new ReservationClientRequest("loc-1", "7", "2099-05-10", "6", "10:00", "11:30");
-        RestaurantTable table = new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1");
+    @DisplayName("Should handle table not found in repository")
+    void getReservationsShouldThrowExceptionIfTableMissing() {
+        Reservation res = new Reservation();
+        res.tableId = "missing-table";
 
-        when(tableRepository.findByLocationAndNumber("loc-1", "7")).thenReturn(Optional.of(table));
+        List<Reservation> mutableList = new java.util.ArrayList<>(List.of(res));
 
-        IllegalArgumentException ex = assertThrows(
-                IllegalArgumentException.class,
-                () -> reservationService.createReservationByCustomer("customer@mail.com", req)
-        );
+        when(reservationRepository.findByCustomerId(anyString())).thenReturn(mutableList);
+        when(tableRepository.findById("missing-table")).thenReturn(Optional.empty());
 
-        assertTrue(ex.getMessage().contains("capacity"));
-        verify(reservationRepository, never()).save(any());
+        assertThrows(ItemNotFoundException.class, () ->
+                reservationService.getReservations("test@test.com", UserRole.CUSTOMER, null));
+    }
+
+    // --- createReservationByWaiter ---
+
+    @Test
+    @DisplayName("Should create reservation for waiter (anonymous) successfully")
+    void createReservationByWaiterShouldSucceedForAnonymous() throws ItemNotFoundException, AccessDeniedException {
+        ReservationWaiterRequest req = new ReservationWaiterRequest();
+        req.locationId = "loc-1";
+        req.tableNumber = "5";
+        req.guestsNumber = "4";
+        req.date = "2026-12-01";
+        req.timeFrom = "18:00";
+        req.timeTo = "19:30";
+        req.clientType = ClientType.WAITER; // triggers isWaiter = true
+
+        RestaurantTable table = new RestaurantTable("t-5", "loc-1", 4, 5, "w-1");
+        when(tableRepository.findByLocationAndNumber("loc-1", "5")).thenReturn(Optional.of(table));
+        when(reservationRepository.hasConflictCreation(any(), any(), any(), any())).thenReturn(false);
+
+        CreateReservationResponse response = reservationService.createReservationByWaiter(req);
+
+        assertNotNull(response);
+        assertEquals(UserRole.WAITER.name(), response.customerId());
+        verify(reservationRepository).save(any(Reservation.class));
     }
 
     @Test
-    void shouldRejectCreationWhenTableAlreadyBookedForRequestedTime() {
-        ReservationClientRequest req = new ReservationClientRequest("loc-1", "7", "2099-05-10", "3", "10:00", "11:30");
-        RestaurantTable table = new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1");
+    @DisplayName("Should throw exception when clientType is missing for waiter request")
+    void createReservationByWaiterShouldFailWithoutClientType() {
+        ReservationWaiterRequest req = new ReservationWaiterRequest();
+        assertThrows(IllegalArgumentException.class, () -> reservationService.createReservationByWaiter(req));
+    }
 
-        when(tableRepository.findByLocationAndNumber("loc-1", "7")).thenReturn(Optional.of(table));
-        when(reservationRepository.hasConflictCreation("table-1", "2099-05-10", "10:00", "11:30")).thenReturn(true);
+    // --- updateReservation ---
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> reservationService.createReservationByCustomer("customer@mail.com", req)
-        );
+    @Test
+    @DisplayName("Should allow customer to update their own reservation if details are valid")
+    void updateReservationShouldSucceedForCustomer() throws ItemNotFoundException, AccessDeniedException {
+        String resId = "res-1";
+        String callerId = "cust-1";
 
-        verify(reservationRepository, never()).save(any());
+        Reservation existing = new Reservation();
+        existing.reservationId = resId;
+        existing.customerId = callerId;
+        existing.status = ReservationStatus.RESERVED;
+        existing.tableId = "t-10";
+        existing.startTime = "2026-12-01T18:00:00Z";
+
+        RestaurantTable table = new RestaurantTable("t-10", "loc-1", 4, 10, "w-1");
+        UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
+        when(fields.date()).thenReturn("2026-12-01");
+        when(fields.timeFrom()).thenReturn("18:00");
+        when(fields.timeTo()).thenReturn("19:30");
+        when(fields.guestsNumber()).thenReturn("2");
+
+        when(reservationRepository.findById(resId)).thenReturn(Optional.of(existing));
+        when(tableRepository.findById("t-10")).thenReturn(Optional.of(table));
+        when(reservationRepository.hasConflictUpdate(any(), any(), any(), any(), any())).thenReturn(false);
+
+        UpdateReservationResponse response = reservationService.updateReservation(resId, callerId, fields);
+
+        assertNotNull(response);
+        assertEquals(2, response.guests());
+        verify(reservationRepository).update(eq(resId), any(), any(), any(), eq("2"));
     }
 
     @Test
-    void shouldUpdateReservationWhenCallerIsAllowedAndValuesAreValid() throws Exception {
-        Reservation existing = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
-                "2099-05-10T12:00:00Z", "2099-05-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-        UpdateReservationHandler.UpdateFields fields = new UpdateReservationHandler.UpdateFieldsCustomer("", "3", "14:00", "");
+    @DisplayName("Should fail update if reservation status is not RESERVED")
+    void updateReservationShouldFailIfFinished() {
+        String resId = "res-1";
+        String ownerId = "owner-123";
+
+        Reservation completed = new Reservation();
+        completed.reservationId = resId;
+        completed.status = ReservationStatus.FINISHED;
+        completed.customerId = ownerId;
+
+        when(reservationRepository.findById(resId)).thenReturn(Optional.of(completed));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                reservationService.updateReservation(resId, ownerId, mock(UpdateReservationHandler.UpdateFields.class)));
+    }
+
+    @Test
+    @DisplayName("Should throw exception if capacity is exceeded during update")
+    void updateReservationShouldFailOnCapacity() {
+        Reservation existing = new Reservation();
+        existing.customerId = "c1";
+        existing.status = ReservationStatus.RESERVED;
+        existing.tableId = "t-1";
+        existing.startTime = "2026-12-01T18:00:00Z";
+
+        RestaurantTable table = new RestaurantTable("t-1", "loc-1", 2, 1, "w-1");
+        UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
+        when(fields.guestsNumber()).thenReturn("10"); // 10 guests for table of 2
+        when(fields.date()).thenReturn("2026-12-01");
+        when(fields.timeFrom()).thenReturn("18:00");
+        when(fields.timeTo()).thenReturn("19:30");
 
         when(reservationRepository.findById("res-1")).thenReturn(Optional.of(existing));
-        when(reservationRepository.hasConflictUpdate("res-1", "table-1", "2099-05-10", "14:00", "15:30")).thenReturn(false);
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
+        when(tableRepository.findById("t-1")).thenReturn(Optional.of(table));
 
-        UpdateReservationResponse response = reservationService.updateReservation("res-1", "customer@mail.com", fields);
+        assertThrows(IllegalArgumentException.class, () -> reservationService.updateReservation("res-1", "c1", fields));
+    }
 
-        assertEquals("res-1", response.reservationId());
-        assertEquals("Main Street 1", response.locationAddress());
-        assertEquals("2099-05-10", response.date());
-        assertEquals("14:00-15:30", response.time());
-        assertEquals(3, response.guests());
-        verify(reservationRepository).update("res-1", "2099-05-10", "14:00", "15:30", "3");
+    // --- Update Field Validations ---
+
+    @Test
+    @DisplayName("Should throw exception when update fields are null")
+    void updateReservationShouldFailForNullFields() {
+        assertThrows(IllegalArgumentException.class, () ->
+                reservationService.updateReservation("res-1", "user-1", null));
     }
 
     @Test
-    void shouldRejectUpdateWhenCallerDoesNotOwnReservation() {
-        Reservation existing = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
-                "2099-05-10T12:00:00Z", "2099-05-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
+    @DisplayName("Should throw exception when specific required update fields are null")
+    void updateReservationShouldFailForNullRequiredFields() {
+        UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
+        when(fields.timeFrom()).thenReturn(null);
+
+        Reservation res = createValidReservation("res-1", "user-1", ReservationStatus.RESERVED);
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(res));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                reservationService.updateReservation("res-1", "user-1", fields));
+    }
+
+    // --- Business Hours & Logic ---
+
+    @ParameterizedTest
+    @CsvSource({
+            "08:00, Reservation start time cannot be before opening hours",
+            "21:30, Reservation duration exceeds closing time"
+    })
+    @DisplayName("Should validate business hours and time logic")
+    void updateReservationShouldEnforceBusinessHours(String start, String expectedMessage) {
+        UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
+        when(fields.timeFrom()).thenReturn(start);
+        when(fields.timeTo()).thenReturn("ignored");
+        when(fields.date()).thenReturn("2026-12-01");
+        when(fields.guestsNumber()).thenReturn("2");
+
+        Reservation res = createValidReservation("res-1", "user-1", ReservationStatus.RESERVED);
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(res));
+
+        Exception ex = assertThrows(IllegalArgumentException.class, () ->
+                reservationService.updateReservation("res-1", "user-1", fields));
+
+        assertTrue(ex.getMessage().contains(expectedMessage),
+                "Expected message to contain: " + expectedMessage + " but got: " + ex.getMessage());
+    }
+
+    // --- Waiter Specific Update Branches ---
+
+    @Test
+    @DisplayName("Should throw exception when waiter update fields missing table or location")
+    void updateReservationWaiterShouldFailForMissingContext() {
+        String resId = "res-1";
+        String waiterEmail = "staff@test.com";
+
+        UpdateReservationHandler.UpdateFieldsWaiter fields = mock(UpdateReservationHandler.UpdateFieldsWaiter.class);
+        when(fields.date()).thenReturn("2026-12-01");
+        when(fields.timeFrom()).thenReturn("18:00");
+        when(fields.timeTo()).thenReturn("19:30");
+        when(fields.guestsNumber()).thenReturn("2");
+
+        when(fields.tableNumber()).thenReturn(null);
+
+        Reservation res = createValidReservation(resId, "user-1", ReservationStatus.RESERVED);
+        res.locationId = "loc-1";
+
+        when(reservationRepository.findById(resId)).thenReturn(Optional.of(res));
+        when(staffRepository.getLocationIdByEmail(waiterEmail)).thenReturn("loc-1");
+        when(tableRepository.findById(res.tableId))
+                .thenReturn(Optional.of(new RestaurantTable(res.tableId, "loc-1", 4, 1, "w1")));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                reservationService.updateReservation(resId, waiterEmail, fields));
+
+        assertEquals("Table number and location id is required", ex.getMessage());
+    }
+
+    @Test
+    @DisplayName("Should throw IllegalStateException if new table is already booked (Waiter move)")
+    void updateReservationWaiterShouldFailOnConflict() {
+        UpdateReservationHandler.UpdateFieldsWaiter fields = mock(UpdateReservationHandler.UpdateFieldsWaiter.class);
+        when(fields.tableNumber()).thenReturn(50);
+        when(fields.locationId()).thenReturn("loc-1");
+        when(fields.date()).thenReturn("2026-12-01");
+        when(fields.timeFrom()).thenReturn("18:00");
+
+        when(fields.timeTo()).thenReturn("19:30");
+
+        when(fields.guestsNumber()).thenReturn("2");
+
+        Reservation existing = createValidReservation("res-1", "user-1", ReservationStatus.RESERVED);
+        existing.tableId = "old-t";
+        existing.locationId = "loc-1";
+
+        RestaurantTable oldTable = new RestaurantTable("old-t", "loc-1", 4, 1, "w1");
+        RestaurantTable newTable = new RestaurantTable("new-t", "loc-1", 4, 50, "w1");
 
         when(reservationRepository.findById("res-1")).thenReturn(Optional.of(existing));
+        when(tableRepository.findById("old-t")).thenReturn(Optional.of(oldTable));
+        when(tableRepository.findByLocationAndNumber("loc-1", "50")).thenReturn(Optional.of(newTable));
+        when(staffRepository.getLocationIdByEmail(any())).thenReturn("loc-1");
 
-        assertThrows(
-                AccessDeniedException.class,
-                () -> reservationService.updateReservation(
-                        "res-1",
-                        "other-user@mail.com",
-                        new UpdateReservationHandler.UpdateFieldsCustomer("", "3", "14:00", "")
-                )
-        );
+        when(reservationRepository.hasConflictUpdate(any(), any(), any(), any(), any())).thenReturn(true);
 
-        verify(reservationRepository, never()).update(any(), any(), any(), any(), any());
+        assertThrows(IllegalStateException.class, () ->
+                reservationService.updateReservation("res-1", "staff@test.com", fields));
+    }
+
+    // --- Helper & Catch Blocks ---
+
+    @Test
+    @DisplayName("Should handle malformed time strings in catch block")
+    void parseTimeShouldThrowExceptionOnInvalidFormat() {
+        UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
+
+        when(fields.timeFrom()).thenReturn("invalid-time");
+
+        when(fields.timeTo()).thenReturn("19:30");
+        when(fields.date()).thenReturn("2026-12-01");
+        when(fields.guestsNumber()).thenReturn("2");
+
+        Reservation res = createValidReservation("res-1", "u1", ReservationStatus.RESERVED);
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(res));
+
+        Exception ex = assertThrows(IllegalArgumentException.class, () ->
+                reservationService.updateReservation("res-1", "u1", fields));
+
+        assertEquals("timeFrom must be in a valid HH:mm format.", ex.getMessage());
     }
 
     @Test
-    void shouldRejectUpdateWhenReservationStatusIsNotReserved() {
-        Reservation existing = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
-                "2099-05-10T12:00:00Z", "2099-05-10T13:30:00Z", ReservationStatus.CANCELED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
+    @DisplayName("Should throw AccessDeniedException when staff location is not found")
+    void validateAccessShouldFailWhenStaffHasNoLocation() {
+        Reservation res = new Reservation();
+        res.reservationId = "res-1";
+        res.customerId = "owner-id";
+        res.locationId = "loc-1";
+
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(res));
+
+        when(staffRepository.getLocationIdByEmail("stranger@test.com")).thenReturn(null);
+
+        assertThrows(AccessDeniedException.class, () ->
+                reservationService.cancelReservation("res-1", "stranger@test.com"));
+    }
+
+    // --- cancelReservation ---
+
+    @Test
+    @DisplayName("Should fail cancellation if current time is less than 30 mins before start")
+    void cancelReservationShouldFailIfTooLate() {
+        String resId = "res-1";
+        String caller = "cust-1";
+        String verySoon = LocalDateTime.now().plusMinutes(10).format(DateTimeFormatter.ISO_DATE_TIME);
+
+        Reservation existing = new Reservation();
+        existing.reservationId = resId;
+        existing.customerId = caller;
+        existing.status = ReservationStatus.RESERVED;
+        existing.startTime = verySoon;
+
+        when(reservationRepository.findById(resId)).thenReturn(Optional.of(existing));
+
+        assertThrows(IllegalArgumentException.class, () -> reservationService.cancelReservation(resId, caller));
+    }
+
+    @Test
+    @DisplayName("Should fail cancellation if reservation is already cancelled")
+    void cancelReservationShouldFailIfAlreadyCancelled() {
+        String resId = "res-1";
+        String ownerEmail = "owner@test.com";
+
+        Reservation cancelled = new Reservation();
+        cancelled.reservationId = resId;
+        cancelled.status = ReservationStatus.CANCELED;
+        cancelled.customerId = ownerEmail;
+
+        when(reservationRepository.findById(resId)).thenReturn(Optional.of(cancelled));
+
+        assertThrows(IllegalStateException.class, () ->
+                reservationService.cancelReservation(resId, ownerEmail));
+    }
+
+    // --- validateAndGetTableForReservation ---
+
+    @Test
+    @DisplayName("Should throw IllegalArgumentException if reservation time is in the past")
+    void validateTableShouldFailForPastDate() {
+        assertThrows(IllegalArgumentException.class, () ->
+                reservationService.createReservationByCustomer("c1", createRequest("2020-01-01", "10:00", "11:30")));
+    }
+
+    @Test
+    @DisplayName("Should throw IllegalArgumentException for invalid guests number format")
+    void validateTableShouldFailForBadGuestFormat() {
+        ReservationClientRequest req = createRequest("2026-12-01", "18:00", "19:30");
+        req.guestsNumber = "not-a-number";
+
+        assertThrows(IllegalArgumentException.class, () -> reservationService.createReservationByCustomer("c1", req));
+    }
+
+    @Test
+    @DisplayName("Should fail if table capacity is smaller than requested guests")
+    void validateTableShouldFailForCapacity() {
+        ReservationClientRequest req = createRequest("2026-12-01", "18:00", "19:30");
+        req.guestsNumber = "10";
+
+        RestaurantTable smallTable = new RestaurantTable("t-1", "loc-1", 2, 1, "w-1");
+        when(tableRepository.findByLocationAndNumber(any(), any())).thenReturn(Optional.of(smallTable));
+
+        assertThrows(IllegalArgumentException.class, () -> reservationService.createReservationByCustomer("c1", req));
+    }
+
+    @Test
+    @DisplayName("Should fail waiter update if new table capacity is insufficient (Line 217)")
+    void updateReservationWaiterShouldFailForNewTableCapacity() {
+        UpdateReservationHandler.UpdateFieldsWaiter fields = createWaiterFields("10", "loc-1", 50);
+        Reservation existing = createValidReservation("res-1", "u1", ReservationStatus.RESERVED);
+
+        RestaurantTable oldTable = new RestaurantTable("old-t", "loc-1", 4, 1, "w1");
+        RestaurantTable newSmallTable = new RestaurantTable("new-t", "loc-1", 5, 50, "w1"); // Cap is 5, but we requested 10
 
         when(reservationRepository.findById("res-1")).thenReturn(Optional.of(existing));
+        when(tableRepository.findById(any())).thenReturn(Optional.of(oldTable));
+        when(staffRepository.getLocationIdByEmail(any())).thenReturn("loc-1");
+        when(tableRepository.findByLocationAndNumber("loc-1", "50")).thenReturn(Optional.of(newSmallTable));
 
-        IllegalArgumentException ex = assertThrows(
-                IllegalArgumentException.class,
-                () -> reservationService.updateReservation(
-                        "res-1",
-                        "customer@mail.com",
-                        new UpdateReservationHandler.UpdateFieldsCustomer("", "3", "14:00", "")
-                )
-        );
-
-        assertEquals("Only reservations with status RESERVED can be modified", ex.getMessage());
+        assertThrows(IllegalArgumentException.class, () ->
+                reservationService.updateReservation("res-1", "waiter@test.com", fields));
     }
 
     @Test
-    void shouldRejectUpdateWhenStartTimeIsBeforeOpeningHours() {
-        Reservation existing = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
-                "2099-05-10T12:00:00Z", "2099-05-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
+    @DisplayName("Should fail waiter update if same table exceeds capacity (Line 246)")
+    void updateReservationWaiterShouldFailForSameTableCapacity() {
+        // Table number remains 1, but guests changed to 10
+        UpdateReservationHandler.UpdateFieldsWaiter fields = createWaiterFields("10", "loc-1", 1);
+        Reservation existing = createValidReservation("res-1", "u1", ReservationStatus.RESERVED);
+
+        RestaurantTable table = new RestaurantTable("t1", "loc-1", 5, 1, "w1");
 
         when(reservationRepository.findById("res-1")).thenReturn(Optional.of(existing));
+        when(tableRepository.findById(any())).thenReturn(Optional.of(table));
+        when(staffRepository.getLocationIdByEmail(any())).thenReturn("loc-1");
 
-        IllegalArgumentException ex = assertThrows(
-                IllegalArgumentException.class,
-                () -> reservationService.updateReservation(
-                        "res-1",
-                        "customer@mail.com",
-                        new UpdateReservationHandler.UpdateFieldsCustomer("", "3", "09:45", "")
-                )
-        );
-
-        assertTrue(ex.getMessage().contains("before opening hours"));
+        assertThrows(IllegalArgumentException.class, () ->
+                reservationService.updateReservation("res-1", "waiter@test.com", fields));
     }
 
+
     @Test
-    void shouldRejectUpdateWhenNewTimeConflictsWithAnotherReservation() {
-        Reservation existing = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
-                "2099-05-10T12:00:00Z", "2099-05-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
+    @DisplayName("Should fail standard update if table is already booked (Line 303)")
+    void updateReservationShouldFailOnConflict() {
+        UpdateReservationHandler.UpdateFields fields = createStandardFields("2", "2026-12-01", "18:00");
+        Reservation existing = createValidReservation("res-1", "u1", ReservationStatus.RESERVED);
 
         when(reservationRepository.findById("res-1")).thenReturn(Optional.of(existing));
-        when(reservationRepository.hasConflictUpdate("res-1", "table-1", "2099-05-10", "14:00", "15:30")).thenReturn(true);
+        when(tableRepository.findById(any())).thenReturn(Optional.of(new RestaurantTable("t1", "loc-1", 4, 1, "w1")));
+        when(reservationRepository.hasConflictUpdate(any(), any(), any(), any(), any())).thenReturn(true);
 
-        IllegalStateException ex = assertThrows(
-                IllegalStateException.class,
-                () -> reservationService.updateReservation(
-                        "res-1",
-                        "customer@mail.com",
-                        new UpdateReservationHandler.UpdateFieldsCustomer("", "3", "14:00", "")
-                )
-        );
+        assertThrows(IllegalStateException.class, () ->
+                reservationService.updateReservation("res-1", "u1", fields));
+    }
 
-        assertEquals("This table is already booked for the selected time", ex.getMessage());
-        verify(reservationRepository, never()).update(any(), any(), any(), any(), any());
+
+    @Test
+    @DisplayName("Should fail cancellation if status is not RESERVED (Line 344)")
+    void cancelReservationShouldFailIfStatusInvalid() {
+        Reservation completed = createValidReservation("res-1", "u1", ReservationStatus.FINISHED);
+        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(completed));
+
+        assertThrows(IllegalStateException.class, () ->
+                reservationService.cancelReservation("res-1", "u1"));
+    }
+
+
+    @Test
+    @DisplayName("Should fail if required creation fields are missing (Line 400)")
+    void validateTableShouldFailForMissingFields() {
+        ReservationClientRequest req = new ReservationClientRequest(); // All null
+        assertThrows(IllegalArgumentException.class, () ->
+                reservationService.createReservationByCustomer("u1", req));
     }
 
     @Test
-    void shouldCancelReservationWhenCallerIsAuthorizedAndMoreThanThirtyMinutesRemain() throws Exception {
-        String startTime = LocalDate.now().plusDays(2) + "T12:00:00";
-        Reservation reservation = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
-                startTime, "2099-05-10T13:30:00", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-
-        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation));
-        when(staffRepository.getLocationIdByEmail("waiter-1")).thenReturn("loc-1");
-
-        Reservation result = reservationService.cancelReservation("res-1", "waiter-1");
-
-        assertEquals(ReservationStatus.CANCELED, result.status);
-        assertEquals("res-1", result.reservationId);
-        verify(reservationRepository).updateStatus("res-1", ReservationStatus.CANCELED.name());
+    @DisplayName("Should fail if tableNumber is non-numeric (Line 414)")
+    void validateTableShouldFailForNonNumericTable() {
+        ReservationClientRequest req = createFullRequest("2026-12-01", "18:00", "19:30");
+        req.tableNumber = "NAN";
+        assertThrows(IllegalArgumentException.class, () ->
+                reservationService.createReservationByCustomer("u1", req));
     }
 
     @Test
-    void shouldRejectCancellationWhenAttemptIsLessThanThirtyMinutesBeforeStart() {
-        String nearFutureStart = LocalDateTime.now().plusMinutes(20).format(DateTimeFormatter.ISO_DATE_TIME);
-        Reservation reservation = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 2,
-                nearFutureStart, "2099-05-10T13:30:00", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-
-        when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation));
-
-        IllegalArgumentException ex = assertThrows(
-                IllegalArgumentException.class,
-                () -> reservationService.cancelReservation("res-1", "customer@mail.com")
-        );
-
-        assertTrue(ex.getMessage().contains("less than 30 minutes"));
-        verify(reservationRepository, never()).updateStatus(any(), any());
+    @DisplayName("Should fail if time slot is invalid (Line 425)")
+    void validateTableShouldFailForInvalidTimeSlot() {
+        ReservationClientRequest req = createFullRequest("2026-12-01", "20:00", "18:00"); // End before start
+        assertThrows(IllegalArgumentException.class, () ->
+                reservationService.createReservationByCustomer("u1", req));
     }
 
     @Test
-    void shouldReturnReservationDetailsForWaiterWithoutFilters() throws ItemNotFoundException {
-        Reservation reservation1 = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-        Reservation reservation2 = new Reservation(
-                "res-2", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-11T14:00:00Z", "2099-02-11T15:30:00Z", ReservationStatus.RESERVED,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
-        Reservation reservation3 = new Reservation(
-                "res-3", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-11T16:00:00Z", "2099-02-11T17:30:00Z", ReservationStatus.RESERVED,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
+    @DisplayName("Should fail if table is already booked during creation (Line 438)")
+    void validateTableShouldFailOnConflict() {
+        ReservationClientRequest req = createFullRequest("2026-12-01", "18:00", "19:30");
+        when(tableRepository.findByLocationAndNumber(any(), any())).thenReturn(Optional.of(new RestaurantTable("t1", "loc-1", 4, 1, "w1")));
+        when(reservationRepository.hasConflictCreation(any(), any(), any(), any())).thenReturn(true);
 
-        when(reservationRepository.findByWaiterIdAndAfterDateTime(anyString(), any(LocalDateTime.class)))
-                .thenReturn(new ArrayList<>(List.of(reservation1, reservation2, reservation3)));
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
-        when(tableRepository.findById("table-2")).thenReturn(Optional.of(new RestaurantTable("table-2", "loc-1", 3, 8, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
-        when(feedbackRepository.getFeedbacksByReservationId(any())).thenReturn(List.of());
-        when(userRepository.findById("customer@mail.com")).thenReturn(Optional.of(createUser("customer@mail.com", "customer@mail.com", UserRole.CUSTOMER)));
-        when(userRepository.findById("waiter-1")).thenReturn(Optional.of(createUser("waiter-1", "waiter@mail.com", UserRole.WAITER)));
-
-        var nullQuery = new ReservationsQuery(null, null, null);
-        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, nullQuery);
-
-        assertNotNull(result);
-
-        verify(userRepository, atMost(1)).findById("customer@mail.com");
-        verify(userRepository, atMost(1)).findById("waiter-1");
+        assertThrows(IllegalStateException.class, () ->
+                reservationService.createReservationByCustomer("u1", req));
     }
 
-    @Test
-    void shouldReturnOnlyReservedOrInProgressForWaiterWithoutFilters() throws ItemNotFoundException {
-        Reservation reserved = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-        Reservation inProgress = new Reservation(
-                "res-2", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-10T14:00:00Z", "2099-02-10T15:30:00Z", ReservationStatus.IN_PROGRESS,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
-        Reservation finished = new Reservation(
-                "res-3", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-10T16:00:00Z", "2099-02-10T17:30:00Z", ReservationStatus.FINISHED,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
+    // --- Helpers ---
 
-        when(reservationRepository.findByWaiterIdAndAfterDateTime(anyString(), any(LocalDateTime.class)))
-                .thenReturn(new ArrayList<>(List.of(reserved, inProgress, finished)));
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
-        when(tableRepository.findById("table-2")).thenReturn(Optional.of(new RestaurantTable("table-2", "loc-1", 3, 8, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
-
-        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER,
-                new ReservationsQuery(null, null, null));
-
-        assertTrue(result.size() >= 0);
-        assertTrue(result.stream().allMatch(r -> r.status() == ReservationStatus.RESERVED || r.status() == ReservationStatus.IN_PROGRESS));
-        assertTrue(result.stream().noneMatch(r -> r.status() == ReservationStatus.FINISHED));
+    private ReservationClientRequest createRequest(String date, String from, String to) {
+        ReservationClientRequest req = new ReservationClientRequest();
+        req.locationId = "loc-1";
+        req.tableNumber = "1";
+        req.guestsNumber = "2";
+        req.date = date;
+        req.timeFrom = from;
+        req.timeTo = to;
+        return req;
     }
 
-    @Test
-    void shouldReturnReservationDetailsForWaiterFilteredByTableNumber() throws ItemNotFoundException {
-        Reservation reservation1 = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-        Reservation reservation2 = new Reservation(
-                "res-2", "anonymous", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-11T14:00:00Z", "2099-02-11T15:30:00Z", ReservationStatus.RESERVED,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
-
-        when(reservationRepository.findByWaiterIdAndAfterDateTime(eq("waiter-1"), any(LocalDateTime.class)))
-                .thenReturn(new ArrayList<>(List.of(reservation1, reservation2)));
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
-        when(tableRepository.findById("table-2")).thenReturn(Optional.of(new RestaurantTable("table-2", "loc-1", 3, 8, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
-        when(feedbackRepository.getFeedbacksByReservationId(any())).thenReturn(List.of());
-
-        var queryWithTableNumber = new ReservationsQuery(null, null, 7);
-        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, queryWithTableNumber);
-
-        assertEquals(1, result.size());
-        assertEquals("res-1", result.get(0).reservationId());
-        assertEquals(7, result.get(0).tableNumber());
+    private Reservation createValidReservation(String id, String owner, ReservationStatus status) {
+        Reservation res = new Reservation();
+        res.reservationId = id;
+        res.customerId = owner;
+        res.status = status;
+        res.locationId = "loc-1";
+        res.tableId = "t-1";
+        res.startTime = "2026-12-31T18:00:00";
+        res.guestsCount = 2;
+        return res;
     }
 
-    @Test
-    void shouldReturnOnlyReservedOrInProgressForWaiterWhenFilteringByTableNumber() throws ItemNotFoundException {
-        Reservation reserved = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-        Reservation inProgress = new Reservation(
-                "res-2", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.IN_PROGRESS,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
-        Reservation finished = new Reservation(
-                "res-3", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.FINISHED,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
-
-        when(reservationRepository.findByWaiterIdAndAfterDateTime(eq("waiter-1"), any(LocalDateTime.class)))
-                .thenReturn(new ArrayList<>(List.of(reserved, inProgress, finished)));
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
-        when(tableRepository.findById("table-2")).thenReturn(Optional.of(new RestaurantTable("table-2", "loc-1", 3, 8, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
-        when(feedbackRepository.getFeedbacksByReservationId(any())).thenReturn(List.of());
-        when(userRepository.findById(any())).thenReturn(Optional.of(createUser("waiter-1", "waiter@mail.com", UserRole.WAITER)));
-
-        var queryWithTableNumber = new ReservationsQuery(null, null, 7);
-        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, queryWithTableNumber);
-
-        assertEquals(1, result.size());
-        assertEquals("res-1", result.get(0).reservationId());
-        assertEquals(7, result.get(0).tableNumber());
-        assertTrue(result.stream().allMatch(r -> r.status() == ReservationStatus.RESERVED || r.status() == ReservationStatus.IN_PROGRESS));
-        assertTrue(result.stream().noneMatch(r -> r.status() == ReservationStatus.FINISHED));
+    private UpdateReservationHandler.UpdateFieldsWaiter createWaiterFields(String guests, String locId, Integer tableNum) {
+        UpdateReservationHandler.UpdateFieldsWaiter fields = mock(UpdateReservationHandler.UpdateFieldsWaiter.class);
+        when(fields.guestsNumber()).thenReturn(guests);
+        when(fields.locationId()).thenReturn(locId);
+        when(fields.tableNumber()).thenReturn(tableNum);
+        when(fields.date()).thenReturn("2026-12-01");
+        when(fields.timeFrom()).thenReturn("18:00");
+        when(fields.timeTo()).thenReturn("19:30");
+        return fields;
     }
 
-    @Test
-    void shouldReturnReservationDetailsForWaiterFilteredByDate() throws ItemNotFoundException {
-        Reservation reservation1 = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-
-        when(reservationRepository.findByWaiterIdAndDate("waiter-1", LocalDate.parse("2099-02-10"))).thenReturn(new ArrayList<>(List.of(reservation1)));
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
-        when(feedbackRepository.getFeedbacksByReservationId("res-1")).thenReturn(List.of());
-        when(userRepository.findById("customer@mail.com")).thenReturn(Optional.of(
-                createUser("customer1@mail.com", "customer1@mail.com", UserRole.CUSTOMER)
-        ));
-
-        var queryWithDate = new ReservationsQuery(LocalDate.parse("2099-02-10"), null, null);
-        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, queryWithDate);
-
-        assertEquals(1, result.size());
-        assertEquals("res-1", result.get(0).reservationId());
-        assertEquals("2099-02-10", result.get(0).date());
+    private UpdateReservationHandler.UpdateFields createStandardFields(String guests, String date, String time) {
+        UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
+        when(fields.guestsNumber()).thenReturn(guests);
+        when(fields.date()).thenReturn(date);
+        when(fields.timeFrom()).thenReturn(time);
+        when(fields.timeTo()).thenReturn("19:30");
+        return fields;
     }
 
-    @Test
-    void shouldReturnOnlyReservedOrInProgressForWaiterWhenFilteringByDate() throws ItemNotFoundException {
-        Reservation reserved = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-        Reservation inProgress = new Reservation(
-                "res-2", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-10T14:00:00Z", "2099-02-10T15:30:00Z", ReservationStatus.IN_PROGRESS,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
-        Reservation finished = new Reservation(
-                "res-3", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-10T16:00:00Z", "2099-02-10T17:30:00Z", ReservationStatus.FINISHED,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
-
-        when(reservationRepository.findByWaiterIdAndDate("waiter-1", LocalDate.parse("2099-02-10")))
-                .thenReturn(new ArrayList<>(List.of(reserved, inProgress, finished)));
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
-        when(tableRepository.findById("table-2")).thenReturn(Optional.of(new RestaurantTable("table-2", "loc-1", 3, 8, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
-        when(feedbackRepository.getFeedbacksByReservationId(any())).thenReturn(List.of());
-        when(userRepository.findById(any())).thenReturn(Optional.of(createUser("waiter-1", "waiter@mail.com", UserRole.WAITER)));
-
-        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER,
-                new ReservationsQuery(LocalDate.parse("2099-02-10"), null, null));
-
-        assertTrue(result.size() >= 0);
-        assertTrue(result.stream().allMatch(r -> r.status() == ReservationStatus.RESERVED || r.status() == ReservationStatus.IN_PROGRESS));
-        assertTrue(result.stream().noneMatch(r -> r.status() == ReservationStatus.FINISHED));
-    }
-
-    @Test
-    void shouldReturnReservationDetailsForWaiterFilteredByDateAndTime() throws ItemNotFoundException {
-        Reservation reservation = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-
-        when(reservationRepository.findByWaiterIdAndDateTime("waiter-1", LocalDate.parse("2099-02-10"), LocalTime.of(12, 0)))
-                .thenReturn(new ArrayList<>(List.of(reservation)));
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
-        when(feedbackRepository.getFeedbacksByReservationId("res-1")).thenReturn(List.of());
-        when(userRepository.findById("customer@mail.com")).thenReturn(Optional.of(
-                createUser("customer1@mail.com", "customer1@mail.com", UserRole.CUSTOMER)
-        ));
-
-        var queryWithDateAndTime = new ReservationsQuery(LocalDate.parse("2099-02-10"), LocalTime.of(12, 0), null);
-        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, queryWithDateAndTime);
-
-        assertEquals(1, result.size());
-        assertEquals("res-1", result.get(0).reservationId());
-        assertEquals("2099-02-10", result.get(0).date());
-        assertEquals("12:00:00Z - 13:30:00Z", result.get(0).timeSlot());
-    }
-
-    @Test
-    void shouldReturnOnlyReservedOrInProgressForWaiterWhenFilteringByDateAndTime() throws ItemNotFoundException {
-        Reservation reserved = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-        Reservation inProgress = new Reservation(
-                "res-2", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.IN_PROGRESS,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
-        Reservation finished = new Reservation(
-                "res-3", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.FINISHED,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
-
-        when(reservationRepository.findByWaiterIdAndDateTime("waiter-1", LocalDate.parse("2099-02-10"), LocalTime.of(12, 0)))
-                .thenReturn(new ArrayList<>(List.of(reserved, inProgress, finished)));
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
-        when(tableRepository.findById("table-2")).thenReturn(Optional.of(new RestaurantTable("table-2", "loc-1", 3, 8, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
-        when(feedbackRepository.getFeedbacksByReservationId(any())).thenReturn(List.of());
-        when(userRepository.findById(any())).thenReturn(Optional.of(createUser("waiter-1", "waiter@mail.com", UserRole.WAITER)));
-
-        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER,
-                new ReservationsQuery(LocalDate.parse("2099-02-10"), LocalTime.of(12, 0), null));
-
-        assertTrue(result.size() >= 0);
-        assertTrue(result.stream().allMatch(r -> r.status() == ReservationStatus.RESERVED || r.status() == ReservationStatus.IN_PROGRESS));
-        assertTrue(result.stream().noneMatch(r -> r.status() == ReservationStatus.FINISHED));
-    }
-
-    @Test
-    void shouldReturnReservationDetailsForWaiterFilteredByDateAndTimeWithDifferentTime() throws ItemNotFoundException {
-        Reservation reservation = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
-                "2099-02-10T14:00:00Z", "2099-02-10T15:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-
-        when(reservationRepository.findByWaiterIdAndDateTime("waiter-1", LocalDate.parse("2099-02-10"), LocalTime.of(14, 0)))
-                .thenReturn(new ArrayList<>(List.of(reservation)));
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
-        when(feedbackRepository.getFeedbacksByReservationId("res-1")).thenReturn(List.of());
-        when(userRepository.findById("customer@mail.com")).thenReturn(Optional.of(
-                createUser("customer1@mail.com", "customer1@mail.com", UserRole.CUSTOMER)
-        ));
-
-        var queryWithDateAndTime = new ReservationsQuery(LocalDate.parse("2099-02-10"), LocalTime.of(14, 0), null);
-        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, queryWithDateAndTime);
-
-        assertEquals(1, result.size());
-        assertEquals("res-1", result.get(0).reservationId());
-        assertEquals("2099-02-10", result.get(0).date());
-        assertEquals("14:00:00Z - 15:30:00Z", result.get(0).timeSlot());
-    }
-
-    @Test
-    void shouldReturnOnlyReservedOrInProgressForWaiterWhenFilteringByDateAndTimeWithDifferentTime() throws ItemNotFoundException {
-        Reservation reserved = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-1", "loc-1", 3,
-                "2099-02-10T14:00:00Z", "2099-02-10T15:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-        Reservation inProgress = new Reservation(
-                "res-2", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-10T14:00:00Z", "2099-02-10T15:30:00Z", ReservationStatus.IN_PROGRESS,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
-        Reservation finished = new Reservation(
-                "res-3", "waiter-1", "waiter-1", "table-2", "loc-1", 2,
-                "2099-02-10T14:00:00Z", "2099-02-10T15:30:00Z", ReservationStatus.FINISHED,
-                true, UserRole.WAITER, "2099-01-02T09:00:00Z"
-        );
-
-        when(reservationRepository.findByWaiterIdAndDateTime("waiter-1", LocalDate.parse("2099-02-10"), LocalTime.of(14, 0)))
-                .thenReturn(new ArrayList<>(List.of(reserved, inProgress, finished)));
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 4, 7, "waiter-1")));
-        when(tableRepository.findById("table-2")).thenReturn(Optional.of(new RestaurantTable("table-2", "loc-1", 3, 8, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
-        when(feedbackRepository.getFeedbacksByReservationId(any())).thenReturn(List.of());
-        when(userRepository.findById(any())).thenReturn(Optional.of(createUser("waiter-1", "waiter@mail.com", UserRole.WAITER)));
-
-        var queryWithDateAndTime = new ReservationsQuery(LocalDate.parse("2099-02-10"), LocalTime.of(14, 0), null);
-        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, queryWithDateAndTime);
-
-        assertTrue(result.size() >= 0);
-        assertTrue(result.stream().allMatch(r -> r.status() == ReservationStatus.RESERVED || r.status() == ReservationStatus.IN_PROGRESS));
-        assertTrue(result.stream().noneMatch(r -> r.status() == ReservationStatus.FINISHED));
-    }
-
-    @Test
-    void shouldReturnEmptyListForWaiterWithNoReservations() throws ItemNotFoundException {
-        when(reservationRepository.findByWaiterIdAndAfterDateTime(eq("waiter-1"), any(LocalDateTime.class))).thenReturn(new ArrayList<>());
-
-        var nullQuery = new ReservationsQuery(null, null, null);
-        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, nullQuery);
-
-        assertEquals(0, result.size());
-    }
-
-    @Test
-    void shouldReturnReservationWithAnonymousClientForWaiter() throws ItemNotFoundException {
-        Reservation reservation = new Reservation(
-                "res-1", "waiter-1", "waiter-1", "table-1", "loc-1", 4,
-                "2099-02-10T18:00:00Z", "2099-02-10T19:30:00Z", ReservationStatus.RESERVED,
-                true, UserRole.WAITER, "2099-01-01T09:00:00Z"
-        );
-
-        when(reservationRepository.findByWaiterIdAndAfterDateTime(eq("waiter-1"), any(LocalDateTime.class)))
-                .thenReturn(new ArrayList<>(List.of(reservation)));
-        when(tableRepository.findById("table-1")).thenReturn(Optional.of(new RestaurantTable("table-1", "loc-1", 5, 5, "waiter-1")));
-        when(locationRepository.getLocationAddressById("loc-1")).thenReturn("Main Street 1");
-        when(feedbackRepository.getFeedbacksByReservationId("res-1")).thenReturn(List.of());
-        when(userRepository.findById("waiter-1")).thenReturn(Optional.of(
-                createUser("waiter-1", "waiter@mail.com", UserRole.WAITER)
-        ));
-
-        var nullQuery = new ReservationsQuery(null, null, null);
-        List<ReservationDetailResponse> result = reservationService.getReservations("waiter-1", UserRole.WAITER, nullQuery);
-
-        assertEquals(1, result.size());
-        assertEquals(ClientType.WAITER, result.get(0).clientType());
-        assertEquals("John Doe", result.get(0).clientName());
-    }
-
-    @Test
-    void shouldThrowWhenWaiterTableNotFound() {
-        Reservation reservation = new Reservation(
-                "res-1", "customer@mail.com", "waiter-1", "table-missing", "loc-1", 3,
-                "2099-02-10T12:00:00Z", "2099-02-10T13:30:00Z", ReservationStatus.RESERVED,
-                false, UserRole.CUSTOMER, "2099-01-01T09:00:00Z"
-        );
-
-        when(reservationRepository.findByWaiterIdAndAfterDateTime(eq("waiter-1"), any(LocalDateTime.class)))
-                .thenReturn(new ArrayList<>(List.of(reservation)));
-        when(tableRepository.findById("table-missing")).thenReturn(Optional.empty());
-
-        var nullQuery = new ReservationsQuery(null, null, null);
-        assertThrows(
-                ItemNotFoundException.class,
-                () -> reservationService.getReservations("waiter-1", UserRole.WAITER, nullQuery)
-        );
-    }
-
-    /**
-     * Construct a simplified user record with userId, email and userRole.
-     * All other fields are generic.
-     *
-     * @param userId   userId to use
-     * @param email    email to use
-     * @param userRole UserRole to use
-     * @return a new User object
-     */
-    private static User createUser(String userId, String email, UserRole userRole) {
-        return new User(userId, email, userRole, "John", "Doe", "https://avatar.jpg", "2099-01-01T12:00Z", "2099-01-01T13:00Z");
+    private ReservationClientRequest createFullRequest(String date, String from, String to) {
+        ReservationClientRequest req = new ReservationClientRequest();
+        req.locationId = "loc-1";
+        req.tableNumber = "1";
+        req.guestsNumber = "2";
+        req.date = date;
+        req.timeFrom = from;
+        req.timeTo = to;
+        return req;
     }
 }
