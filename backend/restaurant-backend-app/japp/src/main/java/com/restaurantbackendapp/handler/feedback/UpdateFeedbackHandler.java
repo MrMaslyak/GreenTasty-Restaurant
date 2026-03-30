@@ -55,11 +55,11 @@ public class UpdateFeedbackHandler implements RouteHandler {
             String feedbackId = pathParams.get("id");
 
             FeedbackUpdateRequest body = objectMapper.readValue(request.getBody(), FeedbackUpdateRequest.class);
-            if (body.rating() == null) {
+            if (body.rate() == null) {
                 return createSimpleResponse(400,
                         Map.of("message", "Rating is required."), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
-            if (body.rating() > 5 || body.rating() < 1) {
+            if (body.rate() > 5 || body.rate() < 1) {
                 return createSimpleResponse(400,
                         Map.of("message", "Rating must be between 1 and 5."), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
