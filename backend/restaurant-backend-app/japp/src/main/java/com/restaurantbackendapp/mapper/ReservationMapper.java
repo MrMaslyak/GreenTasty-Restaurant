@@ -58,7 +58,7 @@ public class ReservationMapper {
         Integer guestsCount = DynamoDbAttributeHelper.getIntegerOrNull(item, "guestsCount");
 
 
-        if (status != ReservationStatus.CANCELED) {
+        if (status != ReservationStatus.CANCELED && status != ReservationStatus.FINISHED) {
             var start = LocalDateTime.parse(startTime, DateTimeFormatter.ISO_DATE_TIME);
             var end = LocalDateTime.parse(endTime, DateTimeFormatter.ISO_DATE_TIME);
             status = deriveStatus(start, end);

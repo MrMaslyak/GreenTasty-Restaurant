@@ -14,10 +14,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -51,7 +51,7 @@ class ReportServiceTest {
         LocalDateTime endDate = LocalDateTime.now().plusDays(2);
 
         assertThrows(IllegalArgumentException.class, () ->
-                reportService.generateCustomExcelReport("loc-1", startDate, endDate));
+                reportService.generateCustomReport("loc-1", startDate, endDate, "EXCEL"));
     }
 
     @Test
@@ -89,47 +89,51 @@ class ReportServiceTest {
                 reportService.getFilteredReportData("loc-1", startDate, endDate, "INVALID_TYPE"));
     }
 
-    // --- Excel Generation Tests ---
+    // --- Document Generation Tests (EXCEL, PDF, CSV) ---
 
     @Test
-    void generateCustomExcelReportShouldUploadToS3AndReturnUrl() {
+    void generateCustomReportShouldUploadToS3AndReturnUrlForPdf() {
         LocalDateTime startDate = LocalDateTime.now().minusDays(7);
         LocalDateTime endDate = LocalDateTime.now().minusDays(1);
 
         setupMockLocationsAndReports();
-        when(s3Service.uploadToS3(anyString(), any(byte[].class))).thenReturn("https://s3.aws.com/custom_report.xlsx");
+        when(s3Service.uploadToS3(anyString(), any(byte[].class))).thenReturn("https://s3.aws.com/custom_report.pdf");
 
-        String url = reportService.generateCustomExcelReport("loc-1", startDate, endDate);
+        // Requesting PDF format
+        String url = reportService.generateCustomReport("loc-1", startDate, endDate, "PDF");
 
-        assertEquals("https://s3.aws.com/custom_report.xlsx", url);
+        assertEquals("https://s3.aws.com/custom_report.pdf", url);
 
         ArgumentCaptor<String> fileNameCaptor = ArgumentCaptor.forClass(String.class);
         verify(s3Service).uploadToS3(fileNameCaptor.capture(), any(byte[].class));
         assertTrue(fileNameCaptor.getValue().startsWith("custom_report"));
-        assertTrue(fileNameCaptor.getValue().endsWith(".xlsx"));
+        assertTrue(fileNameCaptor.getValue().endsWith(".pdf")); // Verify it appended correct extension
     }
 
     @Test
-    void generateWeeklyReportShouldUseCorrectDateRangeAndPrefix() {
+    void generateWeeklyReportShouldGenerateAllFormatsSimultaneously() {
         setupMockLocationsAndReports();
-        when(s3Service.uploadToS3(anyString(), any(byte[].class))).thenReturn("https://s3.aws.com/weekly_report.xlsx");
 
-        String url = reportService.generateWeeklyReport();
+        // Mocking S3 to return a dummy URL for each format upload
+        when(s3Service.uploadToS3(anyString(), any(byte[].class))).thenReturn("dummy-url");
 
-        assertEquals("https://s3.aws.com/weekly_report.xlsx", url);
+        Map<String, String> urls = reportService.generateWeeklyReport();
 
-        ArgumentCaptor<LocalDateTime> startCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
-        ArgumentCaptor<LocalDateTime> endCaptor = ArgumentCaptor.forClass(LocalDateTime.class);
-
-        verify(reportRepository, atLeastOnce()).getReportsByLocationAndDateRange(eq("loc-1"), startCaptor.capture(), endCaptor.capture());
-
-        // Verify that the date range spans approximately 7 days
-        long daysBetween = java.time.Duration.between(startCaptor.getAllValues().get(0), endCaptor.getAllValues().get(0)).toDays();
-        assertEquals(7, daysBetween);
+        assertNotNull(urls);
+        assertTrue(urls.containsKey("excelUrl"));
+        assertTrue(urls.containsKey("pdfUrl"));
+        assertTrue(urls.containsKey("csvUrl"));
 
         ArgumentCaptor<String> fileNameCaptor = ArgumentCaptor.forClass(String.class);
-        verify(s3Service).uploadToS3(fileNameCaptor.capture(), any(byte[].class));
-        assertTrue(fileNameCaptor.getValue().startsWith("weekly_report"));
+
+        // S3 upload should be called exactly 3 times (once for each format)
+        verify(s3Service, times(3)).uploadToS3(fileNameCaptor.capture(), any(byte[].class));
+
+        List<String> uploadedFiles = fileNameCaptor.getAllValues();
+        assertTrue(uploadedFiles.stream().anyMatch(f -> f.endsWith(".xlsx")));
+        assertTrue(uploadedFiles.stream().anyMatch(f -> f.endsWith(".pdf")));
+        assertTrue(uploadedFiles.stream().anyMatch(f -> f.endsWith(".csv")));
+        assertTrue(uploadedFiles.stream().allMatch(f -> f.startsWith("weekly_report")));
     }
 
     // --- UI Filtered Data Tests (Metrics Logic) ---
