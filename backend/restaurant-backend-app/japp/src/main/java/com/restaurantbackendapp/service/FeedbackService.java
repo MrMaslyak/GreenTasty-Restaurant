@@ -22,6 +22,7 @@ import com.restaurantbackendapp.util.PaginationSortUtils;
 import org.joda.time.DateTime;
 
 import javax.inject.Inject;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -200,17 +201,17 @@ public class FeedbackService {
         Reservation reservation = reservationRepository.findById(req.reservationId)
                 .orElseThrow(() -> new IllegalArgumentException("Reservation not found"));
 
-        if (reservation.status != ReservationStatus.IN_PROGRESS && reservation.status != ReservationStatus.SERVICE_PROVIDED) {
-            throw new IllegalArgumentException("Reservation status must be IN_PROGRESS SERVICE_PROVIDED for feedbacks to be available.");
+        // We explicitly allow creating a feedback in FINISHED state because a customer
+        // might want to leave 2 separate feedback types (cuisine & service)
+        var allowedStates = EnumSet.of(ReservationStatus.IN_PROGRESS, ReservationStatus.SERVICE_PROVIDED, ReservationStatus.FINISHED);
+        if (!allowedStates.contains(reservation.status)) {
+            throw new IllegalArgumentException("Reservation status must be IN_PROGRESS, SERVICE_PROVIDED or FINISHED for feedbacks to be available.");
         }
 
         List<FeedbackInformation> listFeedbacks = feedbackRepository.getFeedbacksByReservationId(req.reservationId);
 
-        if (!listFeedbacks.isEmpty()) {
-            for (FeedbackInformation feedback : listFeedbacks) {
-                if (feedback.type().equals(req.feedbackType))
-                    throw new IllegalStateException("Feedback already exists");
-            }
+        if (listFeedbacks.stream().anyMatch(f -> f.type() == req.feedbackType)) {
+            throw new IllegalStateException("Feedback already exists");
         }
 
         String locationId = reservation.locationId;
@@ -231,9 +232,8 @@ public class FeedbackService {
         updateRatingAfterCreate(req.feedbackType, locationId, req.rate);
         feedbackRepository.save(feedback);
 
-        if (reservation.status == ReservationStatus.SERVICE_PROVIDED) {
-            reservationRepository.updateStatus(req.reservationId, ReservationStatus.FINISHED.toString());
-        }
+        // Assign FINISHED status to the reservation
+        reservationRepository.updateStatus(req.reservationId, ReservationStatus.FINISHED.toString());
 
         return new CreateFeedbackResponse(feedback.feedbackId(), feedback.reservationId(), feedback.locationId(),
                 feedback.type(), feedback.rating(), feedback.comment(), feedback.isAnonymous(),
