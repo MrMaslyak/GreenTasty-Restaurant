@@ -53,8 +53,6 @@ public class GetReportHandler implements RouteHandler {
                         "Forbidden: Only ADMIN can access this endpoint."), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
-
-
             Map<String, String> queryParams = request.getQueryStringParameters();
 
             if (queryParams == null || queryParams.isEmpty()) {
@@ -82,15 +80,21 @@ public class GetReportHandler implements RouteHandler {
                         "Invalid reportType. Allowed values: STAFF_PERFORMANCE, LOCATION_COMPARISON"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
+            if (startDateStr.length() == 10) {
+                startDateStr += "T00:00:00";
+            }
+            if (endDateStr.length() == 10) {
+                endDateStr += "T23:59:59";
+            }
+
             LocalDateTime startDate = LocalDateTime.parse(startDateStr);
             LocalDateTime endDate = LocalDateTime.parse(endDateStr);
+
             if (!endDate.isAfter(startDate)) {
                 return createSimpleResponse(400, Map.of("message", "endDate must be after startDate"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
-            // Get data for tables
             List<?> reportData = reportService.getFilteredReportData(locationId, startDate, endDate, reportType);
-
 
             return createSimpleResponse(200, Map.of(
                     "report", reportData

@@ -16,10 +16,14 @@ public class GenerateReportRequest {
     @JsonProperty("reportType")
     private String reportType;
 
+    @JsonProperty("exportFormat")
+    private String exportFormat;
+
     public GenerateReportRequest() {}
 
     public String getLocationId() { return locationId; }
     public String getStartDate() { return startDate; }
     public String getEndDate() { return endDate; }
     public String getReportType() { return reportType; }
+    public String getExportFormat() { return exportFormat; }
 }

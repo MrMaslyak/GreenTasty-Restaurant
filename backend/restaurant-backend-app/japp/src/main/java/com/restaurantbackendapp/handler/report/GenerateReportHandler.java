@@ -10,14 +10,12 @@ import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.request.GenerateReportRequest;
 import com.restaurantbackendapp.router.RouteHandler;
-import com.restaurantbackendapp.service.MenuService;
 import com.restaurantbackendapp.service.ReportService;
 import com.restaurantbackendapp.util.JWTUtil;
 
 import javax.inject.Inject;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
-import java.util.List;
 import java.util.Map;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
@@ -66,7 +64,8 @@ public class GenerateReportHandler implements RouteHandler {
             String locationId = reportRequest.getLocationId();
             String startDateStr = reportRequest.getStartDate();
             String endDateStr = reportRequest.getEndDate();
-            String reportType = reportRequest.getReportType();
+            String exportFormat = reportRequest.getExportFormat();
+
 
             // Validate required fields
             if (startDateStr == null || startDateStr.isBlank()) {
@@ -75,13 +74,22 @@ public class GenerateReportHandler implements RouteHandler {
             if (endDateStr == null || endDateStr.isBlank()) {
                 return createSimpleResponse(400, Map.of("message", "Missing required field: endDate"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
-            if (reportType == null || reportType.isBlank()) {
-                return createSimpleResponse(400, Map.of("message", "Missing required field: reportType"), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+            if (exportFormat == null || exportFormat.isBlank()) {
+                exportFormat = "EXCEL";
+            } else if (!exportFormat.equalsIgnoreCase("EXCEL") &&
+                    !exportFormat.equalsIgnoreCase("PDF") &&
+                    !exportFormat.equalsIgnoreCase("CSV")) {
+
+                return createSimpleResponse(400, Map.of("message",
+                        "Invalid exportFormat. Allowed values: EXCEL, PDF, CSV"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
-            if (!reportType.equalsIgnoreCase("STAFF_PERFORMANCE") && !reportType.equalsIgnoreCase("LOCATION_COMPARISON")) {
-                return createSimpleResponse(400, Map.of("message",
-                        "Invalid reportType. Allowed values: STAFF_PERFORMANCE, LOCATION_COMPARISON"), objectMapper, HttpHeaders.DEFAULT_CORS);
+            if (startDateStr.length() == 10) {
+                startDateStr += "T00:00:00";
+            }
+            if (endDateStr.length() == 10) {
+                endDateStr += "T23:59:59";
             }
 
             LocalDateTime startDate = LocalDateTime.parse(startDateStr);
@@ -90,7 +98,7 @@ public class GenerateReportHandler implements RouteHandler {
                 return createSimpleResponse(400, Map.of("message", "endDate must be after startDate"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
-            String reportUrl = reportService.generateCustomExcelReport(locationId, startDate, endDate);
+            String reportUrl = reportService.generateCustomReport(locationId, startDate, endDate, exportFormat);
 
             return createSimpleResponse(200, Map.of(
                     "reportUrl", reportUrl
