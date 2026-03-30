@@ -105,15 +105,15 @@ public class FeedbackService {
             throw new AccessDeniedException("Cannot modify another user's feedback.");
         }
 
-        updateRatingAfterUpdate(feedback, reservation, request.rating());
-        var updatedAt = feedbackRepository.update(feedbackId, request.comment(), request.rating());
+        updateRatingAfterUpdate(feedback, reservation, request.rate());
+        var updatedAt = feedbackRepository.update(feedbackId, request.comment(), request.rate());
         return new Feedback(
                 feedback.feedbackId(),
                 feedback.reservationId(),
                 feedback.locationId(),
                 feedback.avatarUrl(),
                 feedback.type(),
-                request.rating(),
+                request.rate(),
                 request.comment(),
                 feedback.firstName(),
                 feedback.lastName(),
