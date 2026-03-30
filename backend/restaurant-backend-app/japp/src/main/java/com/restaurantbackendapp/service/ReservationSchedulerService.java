@@ -23,10 +23,6 @@ public class ReservationSchedulerService {
         this.roleArn = System.getenv("SCHEDULER_ROLE_ARN");
     }
 
-    public void scheduleAnalyticsTrigger(String reservationId, String endTime) {
-        scheduleAnalyticsTriggerUtil(reservationId, endTime);
-    }
-
     public void scheduleAnalyticsTrigger(String reservationId, String date, String endTime) {
         scheduleAnalyticsTriggerUtil(reservationId, date + "T" + endTime);
     }
