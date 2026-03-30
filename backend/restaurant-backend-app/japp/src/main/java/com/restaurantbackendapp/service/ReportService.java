@@ -7,11 +7,12 @@ import com.restaurantbackendapp.model.enums.ReportType;
 import com.restaurantbackendapp.model.response.LocationBriefResponse;
 import com.restaurantbackendapp.repository.LocationRepository;
 import com.restaurantbackendapp.repository.ReportRepository;
+import com.restaurantbackendapp.util.CsvReportGenerator;
 import com.restaurantbackendapp.util.ExcelReportGenerator;
+import com.restaurantbackendapp.util.PdfReportGenerator;
 import com.restaurantbackendapp.util.ReportUtils;
 
 import javax.inject.Inject;
-import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -36,47 +37,34 @@ public class ReportService {
 
     /**
      * Automated Trigger Entry Point: Generates the standard weekly report for the EventBridge schedule.
-     * Always covers the last 7 days from the current moment and includes all locations.
-     *
-     * @return The S3 URL of the generated Excel file.
+     * Generates ALL formats simultaneously with a single database fetch.
      */
-    public String generateWeeklyReport() {
+    public Map<String, String> generateWeeklyReport() {
         System.out.println("Triggered automatic weekly report generation...");
 
         LocalDateTime endDate = LocalDateTime.now();
         LocalDateTime startDate = endDate.minusDays(7);
 
-        System.out.println("Generating weekly report for period: " + startDate + " to " + endDate);
-
-        return generateExcelCore(null, startDate, endDate, "weekly_report");
+        return generateReportDocumentsCore(null, startDate, endDate, "weekly_report", List.of("EXCEL", "PDF", "CSV"));
     }
 
     /**
-     * Manual Trigger Entry Point: Generates a custom Excel report based on UI filters.
-     * Respects custom date ranges and specific location IDs.
-     *
-     * @param locationId ID of the specific restaurant location (can be null or "ALL" for all locations).
-     * @param startDate  Start date of the requested report period.
-     * @param endDate    End date of the requested report period.
-     * @return The S3 URL of the generated Excel file.
+     * Manual Trigger Entry Point: Generates a custom report based on UI filters.
+     * Generates ONLY the single requested format.
      */
-    public String generateCustomExcelReport(String locationId, LocalDateTime startDate, LocalDateTime endDate) {
-        System.out.println("Triggered custom Excel report from UI for period: " + startDate + " to " + endDate);
+    public String generateCustomReport(String locationId, LocalDateTime startDate, LocalDateTime endDate, String format) {
+        System.out.println("Triggered custom " + format + " report from UI for period: " + startDate + " to " + endDate);
 
-        // Generate the report with a specific "custom_report_" prefix
-        return generateExcelCore(locationId, startDate, endDate, "custom_report");
+        Map<String, String> urls = generateReportDocumentsCore(locationId, startDate, endDate, "custom_report", List.of(format.toUpperCase()));
+
+        return urls.values().iterator().next();
     }
 
     /**
-     * CORE LOGIC: Universal method to generate and upload Excel files.
-     * <p>
-     * How it works:
-     * 1. Calculates the exact duration for the previous period comparison.
-     * 2. Filters the locations based on the requested locationId.
-     * 3. Aggregates data for BOTH "Location Comparison" and "Staff Performance" sheets.
-     * 4. Uploads the final .xlsx file to AWS S3 with a unique timestamped name.
+     * CORE LOGIC: Universal method to generate and upload Document files.
+     * Generates multiple formats simultaneously to avoid redundant Database calls.
      */
-    private String generateExcelCore(String locationId, LocalDateTime startDate, LocalDateTime endDate, String filePrefix) {
+    private Map<String, String> generateReportDocumentsCore(String locationId, LocalDateTime startDate, LocalDateTime endDate, String filePrefix, List<String> formats) {
 
         if (endDate.isAfter(LocalDateTime.now())) {
             endDate = LocalDateTime.now();
@@ -91,7 +79,9 @@ public class ReportService {
         String currentPeriodStartStr = startDate.format(DATE_FORMATTER);
         String currentPeriodEndStr = endDate.format(DATE_FORMATTER);
 
-        ExcelReportGenerator excelGenerator = new ExcelReportGenerator(currentPeriodStartStr, currentPeriodEndStr);
+        ExcelReportGenerator excelGenerator = formats.contains("EXCEL") ? new ExcelReportGenerator(currentPeriodStartStr, currentPeriodEndStr) : null;
+        PdfReportGenerator pdfGenerator = formats.contains("PDF") ? new PdfReportGenerator(currentPeriodStartStr, currentPeriodEndStr) : null;
+        CsvReportGenerator csvGenerator = formats.contains("CSV") ? new CsvReportGenerator(currentPeriodStartStr, currentPeriodEndStr) : null;
 
         List<LocationBriefResponse> allLocations = locationRepository.getLocationOptions();
         List<LocationBriefResponse> targetLocations;
@@ -119,7 +109,9 @@ public class ReportService {
             LocationMetrics prevLocMetrics = calculateLocationMetrics(prevEvents);
 
             if (currLocMetrics.ordersProcessed > 0 || prevLocMetrics.ordersProcessed > 0) {
-                excelGenerator.addLocationRow(locationName, currLocMetrics, prevLocMetrics);
+                if (excelGenerator != null) excelGenerator.addLocationRow(locationName, currLocMetrics, prevLocMetrics);
+                if (pdfGenerator != null) pdfGenerator.addLocationRow(locationName, currLocMetrics, prevLocMetrics);
+                if (csvGenerator != null) csvGenerator.addLocationRow(locationName, currLocMetrics, prevLocMetrics);
             }
 
             Map<String, StaffMetrics> currStaffMetrics = calculateStaffMetrics(currEvents);
@@ -130,22 +122,33 @@ public class ReportService {
                 StaffMetrics currMetrics = entry.getValue();
                 StaffMetrics prevMetrics = prevStaffMetrics.getOrDefault(waiterId, new StaffMetrics(waiterId, currMetrics.waiterName));
 
-                excelGenerator.addStaffRow(locationName, currMetrics, prevMetrics);
+                if (excelGenerator != null) excelGenerator.addStaffRow(locationName, currMetrics, prevMetrics);
+                if (pdfGenerator != null) pdfGenerator.addStaffRow(locationName, currMetrics, prevMetrics);
+                if (csvGenerator != null) csvGenerator.addStaffRow(locationName, currMetrics, prevMetrics);
             }
         }
 
+        Map<String, String> uploadedUrls = new java.util.HashMap<>();
         try {
-            byte[] excelBytes = excelGenerator.generateExcelBytes();
+            if (excelGenerator != null) {
+                String url = s3Service.uploadToS3(filePrefix + ".xlsx", excelGenerator.generateExcelBytes());
+                uploadedUrls.put("excelUrl", url);
+            }
+            if (pdfGenerator != null) {
+                String url = s3Service.uploadToS3(filePrefix + ".pdf", pdfGenerator.generatePdfBytes());
+                uploadedUrls.put("pdfUrl", url);
+            }
+            if (csvGenerator != null) {
+                String url = s3Service.uploadToS3(filePrefix + ".csv", csvGenerator.generateCsvBytes());
+                uploadedUrls.put("csvUrl", url);
+            }
 
-            String fileName = filePrefix + ".xlsx";
+            System.out.println("Requested reports successfully generated and uploaded.");
+            return uploadedUrls;
 
-            String url = s3Service.uploadToS3(fileName, excelBytes);
-            System.out.println("Excel report successfully generated and uploaded: " + fileName);
-            return url;
-
-        } catch (IOException e) {
-            System.err.println("Error generating Excel file: " + e.getMessage());
-            throw new RuntimeException("Failed to generate Excel report", e);
+        } catch (Exception e) {
+            System.err.println("Error generating files: " + e.getMessage());
+            throw new RuntimeException("Failed to generate requested reports", e);
         }
     }
 
