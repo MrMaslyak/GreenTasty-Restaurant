@@ -8,6 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.core.pagination.sync.SdkIterable;
@@ -15,9 +16,11 @@ import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 import software.amazon.awssdk.services.dynamodb.paginators.QueryIterable;
 
+import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,6 +43,48 @@ public class FeedbackRepositoryTest {
     @BeforeEach
     void setUp() {
         feedbackRepository = new FeedbackRepository(dynamoDbClient, TABLE_PREFIX);
+    }
+
+    // ─── findById ────────────────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("Should return feedback when findById finds an item")
+    void shouldReturnFeedbackWhenFound() {
+        Map<String, AttributeValue> itemMap = new java.util.HashMap<>();
+        itemMap.put("feedbackId", AttributeValue.builder().s("fb-123").build());
+        itemMap.put("reservationId", AttributeValue.builder().s("res-123").build());
+        itemMap.put("locationId", AttributeValue.builder().s("loc-123").build());
+        itemMap.put("type", AttributeValue.builder().s(FeedbackType.SERVICE_QUALITY.toString()).build());
+        itemMap.put("rating", AttributeValue.builder().n("4").build());
+        itemMap.put("comment", AttributeValue.builder().s("Great service").build());
+        itemMap.put("firstName", AttributeValue.builder().s("John").build());
+
+        when(dynamoDbClient.getItem(any(GetItemRequest.class)))
+                .thenReturn(GetItemResponse.builder()
+                        .item(itemMap)
+                        .build());
+
+        Optional<Feedback> result = feedbackRepository.findById("fb-123");
+
+        assertTrue(result.isPresent());
+        assertEquals("fb-123", result.get().feedbackId());
+        assertEquals("Great service", result.get().comment());
+
+        ArgumentCaptor<GetItemRequest> captor = ArgumentCaptor.forClass(GetItemRequest.class);
+        verify(dynamoDbClient).getItem(captor.capture());
+        assertEquals(TABLE_PREFIX + "-Feedback", captor.getValue().tableName());
+        assertEquals("fb-123", captor.getValue().key().get("feedbackId").s());
+    }
+
+    @Test
+    @DisplayName("Should return empty optional when findById finds no item")
+    void shouldReturnEmptyWhenFeedbackNotFound() {
+        when(dynamoDbClient.getItem(any(GetItemRequest.class)))
+                .thenReturn(GetItemResponse.builder().build());
+
+        Optional<Feedback> result = feedbackRepository.findById("missing-id");
+
+        assertTrue(result.isEmpty());
     }
 
     @Test
@@ -183,6 +228,42 @@ public class FeedbackRepositoryTest {
                 .putItem(any(PutItemRequest.class));
 
         assertThrows(RuntimeException.class, () -> feedbackRepository.save(createFeedback()));
+    }
+
+    // ─── update (3 arguments) ────────────────────────────────────────────────────
+
+    @Test
+    @DisplayName("Should update comment and rating with expected UpdateItemRequest")
+    void shouldUpdate3ArgsSuccessfully() {
+        LocalDateTime resultTime = feedbackRepository.update("fb-123", "New simple comment", 4);
+
+        assertNotNull(resultTime);
+
+        ArgumentCaptor<UpdateItemRequest> captor = ArgumentCaptor.forClass(UpdateItemRequest.class);
+        verify(dynamoDbClient).updateItem(captor.capture());
+
+        UpdateItemRequest request = captor.getValue();
+        assertEquals(TABLE_PREFIX + "-Feedback", request.tableName());
+        assertEquals("SET #comment = :c, #rate = :r, updatedAt = :ua", request.updateExpression());
+        assertEquals("attribute_exists(feedbackId)", request.conditionExpression());
+
+        assertEquals("fb-123", request.key().get("feedbackId").s());
+        assertEquals("New simple comment", request.expressionAttributeValues().get(":c").s());
+        assertEquals("4", request.expressionAttributeValues().get(":r").n());
+        assertEquals(resultTime.toString(), request.expressionAttributeValues().get(":ua").s());
+
+        assertEquals("comment", request.expressionAttributeNames().get("#comment"));
+        assertEquals("rating", request.expressionAttributeNames().get("#rate"));
+    }
+
+    @Test
+    @DisplayName("Should throw exception when 3-args update targets missing feedback")
+    void shouldThrowExceptionWhen3ArgsUpdateTargetsMissingFeedback() {
+        doThrow(ConditionalCheckFailedException.class)
+                .when(dynamoDbClient).updateItem(any(UpdateItemRequest.class));
+
+        assertThrows(ConditionalCheckFailedException.class, () ->
+                feedbackRepository.update("missing-fb", "comment", 3));
     }
 
     @Test
