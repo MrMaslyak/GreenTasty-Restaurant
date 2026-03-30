@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -309,11 +310,90 @@ public class LocationRepositoryTest {
         assertEquals("", address);
     }
 
+    // ─── updateLocationRatingAfterCreate ──────────────────────────────────────────
+
+    @Test
+    @DisplayName("Should increment ratingSum and ratingCount when new rating is created")
+    void updateLocationRatingAfterCreateShouldIncrementCountByOne() {
+        locationRepository.updateLocationRatingAfterCreate("loc-1", 4);
+
+        ArgumentCaptor<UpdateItemRequest> captor = ArgumentCaptor.forClass(UpdateItemRequest.class);
+        verify(dynamoDB).updateItem(captor.capture());
+
+        UpdateItemRequest request = captor.getValue();
+        assertEquals(TABLE_PREFIX + "-Locations", request.tableName());
+        assertEquals("loc-1", request.key().get("locationId").s());
+        assertEquals("ADD ratingSum :scoreDelta, ratingCount :countDelta", request.updateExpression());
+        assertEquals("4", request.expressionAttributeValues().get(":scoreDelta").n());
+        assertEquals("1", request.expressionAttributeValues().get(":countDelta").n());
+    }
+
+    @Test
+    @DisplayName("Should throw exception when location is not found during create")
+    void updateLocationRatingAfterCreateShouldThrowWhenLocationNotFound() {
+        doThrow(ConditionalCheckFailedException.class)
+                .when(dynamoDB).updateItem(any(UpdateItemRequest.class));
+
+        assertThrows(ConditionalCheckFailedException.class,
+                () -> locationRepository.updateLocationRatingAfterCreate("nonexistent-loc", 4));
+    }
+
+    // ─── updateLocationRatingAfterUpdate ──────────────────────────────────────────
+
+    @Test
+    @DisplayName("Should update ratingSum with positive delta when rating increases")
+    void updateLocationRatingAfterUpdateShouldUpdateWithDeltaWhenRatingChanged() {
+        locationRepository.updateLocationRatingAfterUpdate("loc-1", 3, 5); // 3 goes up to 5 (Delta +2)
+
+        ArgumentCaptor<UpdateItemRequest> captor = ArgumentCaptor.forClass(UpdateItemRequest.class);
+        verify(dynamoDB).updateItem(captor.capture());
+
+        UpdateItemRequest request = captor.getValue();
+        assertEquals(TABLE_PREFIX + "-Locations", request.tableName());
+        assertEquals("ADD ratingSum :scoreDelta, ratingCount :countDelta", request.updateExpression());
+        assertEquals("2", request.expressionAttributeValues().get(":scoreDelta").n());
+        assertEquals("0", request.expressionAttributeValues().get(":countDelta").n());
+    }
+
+    @Test
+    @DisplayName("Should update ratingSum with negative delta when rating decreases")
+    void updateLocationRatingAfterUpdateShouldUseNegativeDeltaWhenRatingDecreased() {
+        locationRepository.updateLocationRatingAfterUpdate("loc-1", 5, 2); // 5 goes down to 2 (Delta -3)
+
+        ArgumentCaptor<UpdateItemRequest> captor = ArgumentCaptor.forClass(UpdateItemRequest.class);
+        verify(dynamoDB).updateItem(captor.capture());
+
+        UpdateItemRequest request = captor.getValue();
+        assertEquals("-3", request.expressionAttributeValues().get(":scoreDelta").n());
+        assertEquals("0", request.expressionAttributeValues().get(":countDelta").n());
+    }
+
+    @Test
+    @DisplayName("Should not call DynamoDB when rating is completely unchanged")
+    void updateLocationRatingAfterUpdateShouldNotCallDynamoWhenRatingUnchanged() {
+        locationRepository.updateLocationRatingAfterUpdate("loc-1", 4, 4);
+
+        verifyNoInteractions(dynamoDB);
+    }
+
+    @Test
+    @DisplayName("Should throw exception when location is not found during update")
+    void updateLocationRatingAfterUpdateShouldThrowWhenLocationNotFound() {
+        doThrow(ConditionalCheckFailedException.class)
+                .when(dynamoDB).updateItem(any(UpdateItemRequest.class));
+
+        assertThrows(ConditionalCheckFailedException.class,
+                () -> locationRepository.updateLocationRatingAfterUpdate("nonexistent-loc", 4, 3));
+    }
+
     private static Map<String, AttributeValue> createLocationItem(
             String id, String address, String description,
             Integer totalCapacity, Double averageOccupancy,
-            String imageUrl, Double rating
+            String imageUrl, Double expectedRating
     ) {
+        double ratingSum = expectedRating * 10;
+        int ratingCount = 10;
+
         return Map.ofEntries(
                 Map.entry("locationId", AttributeValue.builder().s(id).build()),
                 Map.entry("address", AttributeValue.builder().s(address).build()),
@@ -321,7 +401,8 @@ public class LocationRepositoryTest {
                 Map.entry("totalCapacity", AttributeValue.builder().n(totalCapacity.toString()).build()),
                 Map.entry("averageOccupancy", AttributeValue.builder().n(averageOccupancy.toString()).build()),
                 Map.entry("imageUrl", AttributeValue.builder().s(imageUrl).build()),
-                Map.entry("rating", AttributeValue.builder().n(rating.toString()).build())
+                Map.entry("ratingSum", AttributeValue.builder().n(String.valueOf(ratingSum)).build()),
+                Map.entry("ratingCount", AttributeValue.builder().n(String.valueOf(ratingCount)).build())
         );
     }
 }
