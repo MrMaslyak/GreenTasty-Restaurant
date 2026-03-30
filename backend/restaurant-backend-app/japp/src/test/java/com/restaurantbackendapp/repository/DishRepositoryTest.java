@@ -1,6 +1,8 @@
 package com.restaurantbackendapp.repository;
 
 import com.restaurantbackendapp.model.response.DishResponse;
+import com.restaurantbackendapp.model.response.dish.DishDetailedResponse;
+import com.restaurantbackendapp.model.response.dish.MenuItemsResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -10,10 +12,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
 
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -209,6 +208,109 @@ public class DishRepositoryTest {
                 .thenThrow(new RuntimeException("Menu scan failed"));
 
         assertThrows(RuntimeException.class, () -> dishRepository.getSpecialityDishes("loc-123"));
+    }
+
+    // =========================================================================================
+    // ТЕСТИ ДЛЯ МЕТОДУ findAllSummary()
+    // =========================================================================================
+
+    @Test
+    @DisplayName("Should return all dishes when category is null")
+    void shouldReturnAllDishesWhenCategoryIsNull() {
+        List<Map<String, AttributeValue>> items = List.of(
+                createDishItem("dish-1", "Pizza", "15.00", "400", "pizza.jpg"),
+                createDishItem("dish-2", "Soup", "5.00", "300", "soup.jpg")
+        );
+
+        when(dynamoDB.scan(any(ScanRequest.class)))
+                .thenReturn(ScanResponse.builder().items(items).build());
+
+        List<MenuItemsResponse> result = dishRepository.findAllSummary(null);
+
+        assertEquals(2, result.size());
+
+        verify(dynamoDB).scan(argThat((ScanRequest req) ->
+                req.filterExpression() == null &&
+                        !req.hasExpressionAttributeValues()
+        ));
+    }
+
+    @Test
+    @DisplayName("Should return all dishes when category is empty string")
+    void shouldReturnAllDishesWhenCategoryIsEmpty() {
+        when(dynamoDB.scan(any(ScanRequest.class)))
+                .thenReturn(ScanResponse.builder().items(Collections.emptyList()).build());
+
+        dishRepository.findAllSummary("");
+
+        // Verify no filter expression was added
+        verify(dynamoDB).scan((ScanRequest) argThat((ScanRequest req) ->
+                req.filterExpression() == null &&
+                        !req.hasExpressionAttributeValues()
+        ));
+    }
+
+    @Test
+    @DisplayName("Should apply category filter to ScanRequest when category is provided")
+    void shouldApplyCategoryFilterWhenCategoryIsProvided() {
+        List<Map<String, AttributeValue>> items = List.of(
+                createDishItem("dish-1", "Cake", "10.00", "150", "cake.jpg")
+        );
+
+        when(dynamoDB.scan(any(ScanRequest.class)))
+                .thenReturn(ScanResponse.builder().items(items).build());
+
+        List<MenuItemsResponse> result = dishRepository.findAllSummary("DESSERT");
+
+        assertEquals(1, result.size());
+
+        // Verify filter expression was added correctly
+        verify(dynamoDB).scan((ScanRequest) argThat((ScanRequest req) ->
+                req.tableName().equals(TABLE_PREFIX + "-MenuItems") &&
+                        "category = :category".equals(req.filterExpression()) &&
+                        "DESSERT".equals(req.expressionAttributeValues().get(":category").s())
+        ));
+    }
+
+    // =========================================================================================
+    // ТЕСТИ ДЛЯ МЕТОДУ findById()
+    // =========================================================================================
+
+    @Test
+    @DisplayName("Should return detailed dish response when dish exists")
+    void shouldReturnDetailedDishWhenFound() {
+        Map<String, AttributeValue> item = createDishItem("dish-123", "Burger", "12.50", "350", "burger.jpg");
+        item.put("description", AttributeValue.builder().s("Tasty burger").build());
+        item.put("category", AttributeValue.builder().s("MAIN_COURSE").build());
+
+        when(dynamoDB.getItem(any(GetItemRequest.class)))
+                .thenReturn(GetItemResponse.builder()
+                        .item(item)
+                        .build());
+
+        Optional<DishDetailedResponse> result = dishRepository.findById("dish-123");
+
+        assertTrue(result.isPresent());
+
+        DishDetailedResponse dish = result.get();
+        assertEquals("dish-123", dish.id());
+        assertEquals("Burger", dish.name());
+
+        verify(dynamoDB).getItem(argThat((GetItemRequest req) ->
+                req.tableName().equals(TABLE_PREFIX + "-MenuItems") &&
+                        "dish-123".equals(req.key().get("dishId").s())
+        ));
+    }
+
+    @Test
+    @DisplayName("Should return empty optional when dish is not found")
+    void shouldReturnEmptyWhenDishNotFound() {
+        when(dynamoDB.getItem(any(GetItemRequest.class)))
+                .thenReturn(GetItemResponse.builder().build());
+
+        Optional<DishDetailedResponse> result = dishRepository.findById("nonexistent-dish");
+
+        assertTrue(result.isEmpty());
     }
 
     // =========================================================================================
