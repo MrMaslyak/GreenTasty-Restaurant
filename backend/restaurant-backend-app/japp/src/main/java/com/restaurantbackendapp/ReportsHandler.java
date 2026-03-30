@@ -5,6 +5,10 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.amazonaws.services.lambda.runtime.events.S3Event;
 import com.amazonaws.services.lambda.runtime.events.SQSEvent;
 import com.amazonaws.services.lambda.runtime.events.models.s3.S3EventNotification;
+import com.fasterxml.jackson.annotation.JsonAutoDetect;
+import com.fasterxml.jackson.annotation.PropertyAccessor;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.model.Report;
 import com.restaurantbackendapp.model.Reservation;
@@ -25,6 +29,7 @@ import com.syndicate.deployment.annotations.lambda.LambdaHandler;
 import com.syndicate.deployment.model.DeploymentRuntime;
 import com.syndicate.deployment.model.RetentionSetting;
 
+import java.io.UnsupportedEncodingException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -102,9 +107,41 @@ public class ReportsHandler implements RequestHandler<Object, Void> {
             if (sqsEvent != null) handleSqsEvent(sqsEvent, context);
 
         } else if (json.contains("\"eventSource\":\"aws:s3\"")) {
-            S3Event s3Event = parseEvent(json, S3Event.class, context);
-            if (s3Event != null) handleS3Event(s3Event, context);
-
+            try {
+                Map<String, Object> raw = objectMapper.readValue(json, Map.class);
+                List<Map<String, Object>> records = (List<Map<String, Object>>) raw.get("Records");
+                if (records != null) {
+                    Map<String, byte[]> reports = new HashMap<>();
+                    for (Map<String, Object> record : records) {
+                        Map<String, Object> s3 = (Map<String, Object>) record.get("s3");
+                        Map<String, Object> object = (Map<String, Object>) s3.get("object");
+                        String key = (String) object.get("key");
+                        try {
+                            key = java.net.URLDecoder.decode(key, "UTF-8");
+                        } catch (Exception e) {
+                            context.getLogger().log("WARN: Could not decode key: " + key);
+                        }
+                        if (!key.startsWith("reports/") ||
+                                (!key.endsWith(".xlsx") && !key.endsWith(".pdf") && !key.endsWith(".csv"))) {
+                            context.getLogger().log("Skipping non-report file: " + key);
+                            continue;
+                        }
+                        try {
+                            byte[] reportBytes = s3Service.downloadFromS3(key);
+                            reports.put(key, reportBytes);
+                        } catch (Exception e) {
+                            context.getLogger().log("ERROR downloading " + key + ": " + e.getMessage());
+                        }
+                    }
+                    if (!reports.isEmpty()) {
+                        String managerEmail = System.getenv("MANAGER_EMAIL");
+                        sesService.sendReportEmail(managerEmail, reports);
+                        context.getLogger().log("Sent " + reports.size() + " reports to: " + managerEmail);
+                    }
+                }
+            } catch (Exception e) {
+                context.getLogger().log("ERROR: Cannot parse S3 event: " + e.getMessage());
+            }
         } else {
             context.getLogger().log("SKIP: Unknown event type");
         }
@@ -152,34 +189,6 @@ public class ReportsHandler implements RequestHandler<Object, Void> {
         }
     }
 
-    public void handleS3Event(S3Event event, Context context) {
-        String managerEmail = System.getenv("MANAGER_EMAIL");
-        if (managerEmail == null || managerEmail.isBlank()) {
-            context.getLogger().log("MANAGER_EMAIL is not set");
-            return;
-        }
-
-        Map<String, byte[]> reports = new HashMap<>();
-
-        for (S3EventNotification.S3EventNotificationRecord record : event.getRecords()) {
-            String key = record.getS3().getObject().getUrlDecodedKey();
-            if (!key.startsWith("reports/") ||
-                    (!key.endsWith(".xlsx") && !key.endsWith(".pdf") && !key.endsWith(".csv"))) {
-                context.getLogger().log("Skipping non-report file: " + key);
-                continue;
-            }
-
-            try {
-                context.getLogger().log("New report uploaded: " + key);
-                byte[] reportBytes = s3Service.downloadFromS3(key);
-                reports.put(key, reportBytes);
-                context.getLogger().log("Report sent to: " + managerEmail);
-            } catch (Exception e) {
-                context.getLogger().log("ERROR processing " + key + ": " + e.getMessage());
-            }
-        }
-        sesService.sendReportEmail(managerEmail, reports);
-    }
 
     private ReportPair toReports(ReservationAnalyticsPayload payload) {
         Reservation reservation = payload.reservation();

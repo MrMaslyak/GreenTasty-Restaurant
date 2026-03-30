@@ -25,12 +25,13 @@ public class SesService {
 
         String boundary = "Boundary_" + UUID.randomUUID();
 
-        // визначаємо тип листа по першому файлу
-        String firstFileName = reports.keySet().iterator().next();
-        boolean weekly = reports.keySet().stream().anyMatch(k -> isWeekly(k));
-        String htmlBody = buildHtmlBody(firstFileName, weekly, reports.keySet());
+        boolean hasWeekly = reports.keySet().stream().anyMatch(k -> isWeekly(k));
+        boolean hasCustom = reports.keySet().stream().anyMatch(k -> !isWeekly(k));
+        String subject = hasWeekly && hasCustom ? "Weekly & Custom Reports"
+                : hasWeekly ? "Weekly Reports"
+                : "Custom Reports";
 
-        String subject = weekly ? "Weekly Reports" : "Custom Reports";
+        String htmlBody = buildHtmlBody(hasWeekly, hasCustom, reports.keySet());
 
         StringBuilder raw = new StringBuilder();
         raw.append("From: Restaurant Reports <").append(senderEmail).append(">\n")
@@ -68,7 +69,16 @@ public class SesService {
                 .build());
     }
 
-    private static String buildHtmlBody(String firstFileName, boolean weekly, Set<String> allKeys) {
+    private static String buildHtmlBody(boolean hasWeekly, boolean hasCustom, Set<String> allKeys) {
+        boolean mixed = hasWeekly && hasCustom;
+
+        String badge = mixed ? "#8e44ad" : (hasWeekly ? "#27ae60" : "#e67e22");
+        String badgeLabel = mixed ? "WEEKLY & CUSTOM" : (hasWeekly ? "WEEKLY" : "CUSTOM");
+
+        StringBuilder whatsInside = new StringBuilder();
+        if (hasWeekly) whatsInside.append(resolveWhatsInside("report.xlsx"));
+        if (hasCustom) whatsInside.append(resolveWhatsInside("report.csv"));
+
         StringBuilder fileRows = new StringBuilder();
         for (String key : allKeys) {
             String name = key.substring(key.lastIndexOf("/") + 1);
@@ -81,14 +91,16 @@ public class SesService {
         return "<html><body style=\"font-family: Arial, sans-serif; color: #333; max-width: 600px; margin: 0 auto;\">"
                 + "<div style=\"background: linear-gradient(135deg, #2c3e50, #3498db); padding: 30px; border-radius: 8px 8px 0 0;\">"
                 + "<h1 style=\"color: white; margin: 0; font-size: 24px;\">🍽️ Restaurant Management System</h1>"
-                + "<p style=\"color: #bde0ff; margin: 8px 0 0;\">" + resolveTitle(weekly) + "</p>"
+                + "<p style=\"color: #bde0ff; margin: 8px 0 0;\">" + (mixed ? "Weekly & Custom Reports" : (hasWeekly ? "Weekly Performance Report" : "Custom Report")) + "</p>"
                 + "</div>"
                 + "<div style=\"background: #f9f9f9; padding: 30px; border: 1px solid #e0e0e0;\">"
                 + "<p style=\"font-size: 16px;\">Hello,</p>"
-                + "<p>" + resolveDescription(weekly, firstFileName) + "</p>"
+                + "<p>" + (mixed ? "Please find the attached <strong>weekly and custom reports</strong>."
+                : hasWeekly ? "Please find this week's <strong>automated performance report</strong> attached."
+                : "Please find the requested <strong>custom report(s)</strong> attached.") + "</p>"
                 + "<table style=\"border-collapse: collapse; width: 100%; margin: 20px 0;"
                 + "background: white; border-radius: 6px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,0.08);\">"
-                + fileRows  // ← всі файли
+                + fileRows
                 + "<tr style=\"background: #f0f4f8;\">"
                 + "<td style=\"padding: 12px 16px; color: #666;\">📅 Generated</td>"
                 + "<td style=\"padding: 12px 16px;\">" + java.time.LocalDate.now() + "</td>"
@@ -96,14 +108,14 @@ public class SesService {
                 + "<tr>"
                 + "<td style=\"padding: 12px 16px; color: #666;\">🏷️ Report type</td>"
                 + "<td style=\"padding: 12px 16px;\">"
-                + "<span style=\"background:" + resolveBadge(weekly) + "; color: white; padding: 3px 10px;"
+                + "<span style=\"background:" + badge + "; color: white; padding: 3px 10px;"
                 + "border-radius: 12px; font-size: 12px; font-weight: bold;\">"
-                + resolveBadgeLabel(weekly)
+                + badgeLabel
                 + "</span>"
                 + "</td>"
                 + "</tr>"
                 + "</table>"
-                + resolveWhatsInside(firstFileName)
+                + whatsInside
                 + "<p style=\"color: #888; font-size: 12px; margin-top: 24px;\">This is an automated message. Please do not reply.</p>"
                 + "</div>"
                 + "<div style=\"background: #2c3e50; padding: 16px 30px; border-radius: 0 0 8px 8px; text-align: center;\">"
@@ -111,6 +123,7 @@ public class SesService {
                 + "</div>"
                 + "</body></html>";
     }
+
     private static String resolveContentType(String fileName) {
             String ext = getExtension(fileName);
             return switch (ext) {
