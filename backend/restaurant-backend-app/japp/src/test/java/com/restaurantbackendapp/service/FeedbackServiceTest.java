@@ -364,14 +364,15 @@ public class FeedbackServiceTest {
     }
 
     @Test
-    @DisplayName("Should throw if reservation status is not IN_PROGRESS or SERVICE_PROVIDED")
+    @DisplayName("Should throw if reservation status is not IN_PROGRESS or SERVICE_PROVIDED or FINISHED")
     void shouldThrowIfStatusNotInProgressOrServiceProvided() {
         FeedbackClientRequest request = new FeedbackClientRequest("res-1", 5, "Excellent food", FeedbackType.CUISINE_EXPERIENCE);
         Reservation reservation = reservation("res-1", "user-1", ReservationStatus.RESERVED);
 
         when(reservationRepository.findById("res-1")).thenReturn(Optional.of(reservation));
 
-        assertThrows(IllegalArgumentException.class, () -> feedbackService.createFeedbackByCustomer("user-1", request));
+        var ex = assertThrows(IllegalArgumentException.class, () -> feedbackService.createFeedbackByCustomer("user-1", request));
+        assertTrue(ex.getMessage().contains("Reservation status must be IN_PROGRESS, SERVICE_PROVIDED or FINISHED for feedbacks to be available"));
 
         verify(feedbackRepository, never()).save(any(Feedback.class));
         verify(reservationRepository, never()).updateStatus(any(), any());

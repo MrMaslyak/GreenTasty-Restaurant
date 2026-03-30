@@ -2,7 +2,6 @@ package com.restaurantbackendapp.service;
 
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.dto.ReservationAnalyticsPayload;
-import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.repository.FeedbackRepository;
 import com.restaurantbackendapp.repository.OrderRepository;
@@ -44,10 +43,6 @@ public class AnalyticsPayloadBuilder {
 
         Reservation reservation = optionalReservation.get();
         List<FeedbackInformation> feedbacks = feedbackRepository.getFeedbacksByReservationId(reservationId);
-        // Reservation can be finished if we have feedbacks
-        if (!feedbacks.isEmpty() && reservation.status == ReservationStatus.SERVICE_PROVIDED) {
-            reservationRepository.updateStatus(reservationId, ReservationStatus.FINISHED.toString());
-        }
         List<Double> orderPrices = orderRepository.getOrderTotalsByReservationId(reservationId);
 
         Double totalAmount = orderPrices.stream().mapToDouble(Double::doubleValue).sum();
