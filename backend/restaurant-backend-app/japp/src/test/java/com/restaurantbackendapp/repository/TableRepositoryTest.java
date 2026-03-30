@@ -4,6 +4,7 @@ import com.restaurantbackendapp.model.RestaurantTable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -97,6 +99,66 @@ class TableRepositoryTest {
         assertEquals(2, result.size());
         assertEquals("t-1", result.get(0).tableId);
         assertEquals("t-2", result.get(1).tableId);
+    }
+
+    // ─── findByLocationIdAndCapacity ─────────────────────────────────────────────
+
+    @Test
+    void findByLocationIdAndCapacityShouldReturnAllLocationTablesWhenCapacityIsNull() {
+        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder()
+                .items(List.of(
+                        createTableItem("t-1", "loc-1", 2, 11, "w-1"),
+                        createTableItem("t-2", "loc-1", 8, 12, "w-1")
+                ))
+                .build());
+
+        List<RestaurantTable> result = tableRepository.findByLocationIdAndCapacity("loc-1", null);
+
+        assertEquals(2, result.size());
+
+        ArgumentCaptor<QueryRequest> captor = ArgumentCaptor.forClass(QueryRequest.class);
+        verify(dynamoDB).query(captor.capture());
+
+        QueryRequest request = captor.getValue();
+        assertEquals("locationId-capacity-index", request.indexName());
+        assertEquals("locationId = :locId", request.keyConditionExpression());
+        assertEquals("loc-1", request.expressionAttributeValues().get(":locId").s());
+        assertTrue(!request.expressionAttributeValues().containsKey(":guests"));
+    }
+
+    @Test
+    void findByLocationIdAndCapacityShouldAppendCapacityFilterWhenProvided() {
+        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder()
+                .items(List.of(
+                        createTableItem("t-2", "loc-1", 8, 12, "w-1")
+                ))
+                .build());
+
+        List<RestaurantTable> result = tableRepository.findByLocationIdAndCapacity("loc-1", 4);
+
+        assertEquals(1, result.size());
+        assertEquals("t-2", result.get(0).tableId);
+        assertEquals(8, result.get(0).capacity);
+
+        ArgumentCaptor<QueryRequest> captor = ArgumentCaptor.forClass(QueryRequest.class);
+        verify(dynamoDB).query(captor.capture());
+
+        QueryRequest request = captor.getValue();
+        assertEquals("locationId-capacity-index", request.indexName());
+        assertEquals("locationId = :locId AND #cap >= :guests", request.keyConditionExpression());
+        assertEquals("loc-1", request.expressionAttributeValues().get(":locId").s());
+        assertEquals("4", request.expressionAttributeValues().get(":guests").n());
+    }
+
+    @Test
+    void findByLocationIdAndCapacityShouldReturnEmptyListWhenNoMatches() {
+        when(dynamoDB.query(any(QueryRequest.class))).thenReturn(QueryResponse.builder()
+                .items(List.of())
+                .build());
+
+        List<RestaurantTable> result = tableRepository.findByLocationIdAndCapacity("loc-unknown", 10);
+
+        assertTrue(result.isEmpty());
     }
 
     private static Map<String, AttributeValue> createTableItem(
