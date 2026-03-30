@@ -9,17 +9,14 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
-import software.amazon.awssdk.services.dynamodb.model.BatchWriteItemRequest;
-import software.amazon.awssdk.services.dynamodb.model.BatchWriteItemResponse;
-import software.amazon.awssdk.services.dynamodb.model.PutRequest;
-import software.amazon.awssdk.services.dynamodb.model.WriteRequest;
+import software.amazon.awssdk.services.dynamodb.model.*;
+import software.amazon.awssdk.services.dynamodb.paginators.QueryIterable;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -28,11 +25,32 @@ class ReportRepositoryTest {
     @Mock
     private DynamoDbClient dynamoDb;
 
+    @Mock
+    private QueryIterable queryIterable;
+
     private ReportRepository reportRepository;
 
     @BeforeEach
     void setUp() {
         reportRepository = new ReportRepository(dynamoDb, "test");
+    }
+
+    // ─── SAVE ─────────────────────────────────────────────────────────────────
+
+    @Test
+    void saveShouldPutItemWithCorrectParameters() {
+        Report testReport = report("loc-1", ReportType.ORDER);
+
+        reportRepository.save(testReport);
+
+        ArgumentCaptor<PutItemRequest> captor = ArgumentCaptor.forClass(PutItemRequest.class);
+        verify(dynamoDb).putItem(captor.capture());
+
+        PutItemRequest request = captor.getValue();
+        assertEquals("test-Reports", request.tableName());
+        assertEquals("loc-1", request.item().get("locationId").s());
+        assertEquals("ORDER", request.item().get("reportType").s());
+        assertEquals("waiter@example.com", request.item().get("waiterId").s());
     }
 
     @Test
@@ -122,6 +140,68 @@ class ReportRepositoryTest {
         reportRepository.saveBatch(List.of());
 
         verify(dynamoDb, never()).batchWriteItem(org.mockito.ArgumentMatchers.any(BatchWriteItemRequest.class));
+    }
+
+    // ─── GET REPORTS BY LOCATION AND DATE RANGE ───────────────────────────────
+
+    @Test
+    void getReportsByLocationAndDateRangeShouldReturnEmptyListWhenAnyParameterIsNull() {
+        LocalDateTime now = LocalDateTime.now();
+
+        assertTrue(reportRepository.getReportsByLocationAndDateRange(null, now, now).isEmpty());
+        assertTrue(reportRepository.getReportsByLocationAndDateRange("loc-1", null, now).isEmpty());
+        assertTrue(reportRepository.getReportsByLocationAndDateRange("loc-1", now, null).isEmpty());
+
+        verify(dynamoDb, never()).queryPaginator(org.mockito.ArgumentMatchers.any(QueryRequest.class));
+    }
+
+    @Test
+    void getReportsByLocationAndDateRangeShouldReturnReportsSuccessfully() {
+        LocalDateTime start = LocalDateTime.of(2026, 3, 1, 0, 0);
+        LocalDateTime end = LocalDateTime.of(2026, 3, 31, 23, 59);
+
+        Map<String, software.amazon.awssdk.services.dynamodb.model.AttributeValue> item = Map.of(
+                "locationId", software.amazon.awssdk.services.dynamodb.model.AttributeValue.builder().s("loc-1").build(),
+                "timestamp", software.amazon.awssdk.services.dynamodb.model.AttributeValue.builder().s("2026-03-19T13:30:00").build(),
+                "reportType", software.amazon.awssdk.services.dynamodb.model.AttributeValue.builder().s("ORDER").build(),
+                "waiterId", software.amazon.awssdk.services.dynamodb.model.AttributeValue.builder().s("waiter@example.com").build(),
+                "waiterName", software.amazon.awssdk.services.dynamodb.model.AttributeValue.builder().s("Jane Doe").build()
+        );
+
+        when(queryIterable.items()).thenReturn(List.of(item)::iterator);
+        when(dynamoDb.queryPaginator(org.mockito.ArgumentMatchers.any(QueryRequest.class))).thenReturn(queryIterable);
+
+        List<Report> result = reportRepository.getReportsByLocationAndDateRange("loc-1", start, end);
+
+        assertEquals(1, result.size());
+
+        assertEquals("loc-1", result.get(0).locationId());
+        assertEquals(ReportType.ORDER, result.get(0).reportType());
+
+        ArgumentCaptor<QueryRequest> captor = ArgumentCaptor.forClass(QueryRequest.class);
+        verify(dynamoDb).queryPaginator(captor.capture());
+
+        QueryRequest request = captor.getValue();
+
+        assertEquals("locationId = :locId AND #ts BETWEEN :start AND :end", request.keyConditionExpression());
+
+        assertEquals("loc-1", request.expressionAttributeValues().get(":locId").s());
+        assertEquals("2026-03-01T00:00:00", request.expressionAttributeValues().get(":start").s());
+        assertEquals("2026-03-31T23:59:00", request.expressionAttributeValues().get(":end").s());
+        assertEquals("timestamp", request.expressionAttributeNames().get("#ts"));
+    }
+
+    @Test
+    void getReportsByLocationAndDateRangeShouldReturnEmptyListWhenNoMatchesFound() {
+        LocalDateTime start = LocalDateTime.of(2026, 3, 1, 0, 0);
+        LocalDateTime end = LocalDateTime.of(2026, 3, 31, 23, 59);
+
+        when(queryIterable.items()).thenReturn(java.util.Collections::emptyIterator);
+        when(dynamoDb.queryPaginator(org.mockito.ArgumentMatchers.any(QueryRequest.class))).thenReturn(queryIterable);
+
+        List<Report> result = reportRepository.getReportsByLocationAndDateRange("loc-unknown", start, end);
+
+        assertTrue(result.isEmpty());
     }
 
     private Report report(String locationId, ReportType reportType) {
