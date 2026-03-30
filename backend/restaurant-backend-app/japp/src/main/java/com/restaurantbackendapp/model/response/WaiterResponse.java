@@ -1,7 +1,5 @@
 package com.restaurantbackendapp.model.response;
 
-import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
-
 public record WaiterResponse(
         String id,
         String firstName,

@@ -2,7 +2,6 @@ package com.restaurantbackendapp.service;
 
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.model.enums.DishType;
-import com.restaurantbackendapp.model.response.DishResponse;
 import com.restaurantbackendapp.model.response.dish.DishDetailedResponse;
 import com.restaurantbackendapp.model.response.dish.MenuItemsResponse;
 import com.restaurantbackendapp.repository.DishRepository;
