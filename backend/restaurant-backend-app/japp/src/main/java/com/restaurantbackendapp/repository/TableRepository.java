@@ -1,7 +1,6 @@
 package com.restaurantbackendapp.repository;
 
 import com.restaurantbackendapp.di.annotation.TablePrefix;
-import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.RestaurantTable;
 import com.restaurantbackendapp.util.DynamoDbAttributeHelper;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
@@ -186,29 +185,5 @@ public class TableRepository {
                 DynamoDbAttributeHelper.getIntegerOrNull(item, "tableNumber"),
                 DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId")
         );
-    }
-
-    /**
-     * Retrieves the human-readable table number for a specific ID.
-     *
-     * @param tableId The unique identifier of the table.
-     * @return The table number, or 0 if the table cannot be found.
-     */
-    public Integer findTableNumberById(String tableId) {
-        return findById(tableId)
-                .map(table -> table.tableNumber != null ? table.tableNumber : 0)
-                .orElse(0);
-    }
-
-    /**
-     * Retrieves the human-readable capacity for a specific ID.
-     *
-     * @param tableId The unique identifier of the table.
-     * @return The capacity, or 0 if the table cannot be found.
-     */
-    public Integer findCapacityById(String tableId) {
-        return findById(tableId)
-                .map(table -> table.capacity != null ? table.capacity : 0)
-                .orElse(0);
     }
 }

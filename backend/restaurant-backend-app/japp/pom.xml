@@ -258,11 +258,11 @@
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <version>0.8.14</version>
-                <configuration>
-                    <includes>
-                        <include>com/restaurantbackendapp/handler/**</include>
-                    </includes>
-                </configuration>
+<!--                <configuration>-->
+<!--                    <includes>-->
+<!--                        <include>com/restaurantbackendapp/handler/**</include>-->
+<!--                    </includes>-->
+<!--                </configuration>-->
                 <executions>
                     <execution>
                         <goals>
