@@ -39,7 +39,11 @@ class SesServiceTest {
         byte[] fileBytes = "fake-excel-content".getBytes(StandardCharsets.UTF_8);
         String expectedEncodedFile = Base64.getEncoder().encodeToString(fileBytes);
 
-        sesService.sendReportEmail(recipient, fileKey, fileBytes);
+        // Створюємо мапу з одним файлом
+        Map<String, byte[]> reports = Map.of(fileKey, fileBytes);
+
+        // Викликаємо оновлений метод
+        sesService.sendReportEmail(recipient, reports);
 
         ArgumentCaptor<SendRawEmailRequest> requestCaptor = ArgumentCaptor.forClass(SendRawEmailRequest.class);
         verify(sesClient).sendRawEmail(requestCaptor.capture());
@@ -51,7 +55,8 @@ class SesServiceTest {
         assertTrue(rawContent.contains("Subject: =?UTF-8?B?")); // Encoded subject
         assertTrue(rawContent.contains("Content-Type: multipart/mixed;"));
 
-        assertTrue(rawContent.contains("Restaurant Performance Report"));
+        // Оновлена перевірка на основі нової логіки HTML-листа (в SesService)
+        assertTrue(rawContent.contains("Weekly Performance Report"));
         assertTrue(rawContent.contains("weekly_stats.xlsx"));
 
         assertTrue(rawContent.contains("Content-Disposition: attachment; filename=\"weekly_stats.xlsx\""));
@@ -66,8 +71,10 @@ class SesServiceTest {
         String deepKey = "2026/march/reports/financial_summary.xlsx";
         byte[] dummyBytes = new byte[]{0};
 
-        Map<String, byte[]> reports = new HashMap<>();
-        sesService.sendReportEmail("test@test.com", deepKey, dummyBytes);
+        // Передаємо параметри у вигляді Map
+        Map<String, byte[]> reports = Map.of(deepKey, dummyBytes);
+
+        sesService.sendReportEmail("test@test.com", reports);
 
         ArgumentCaptor<SendRawEmailRequest> requestCaptor = ArgumentCaptor.forClass(SendRawEmailRequest.class);
         verify(sesClient).sendRawEmail(requestCaptor.capture());
