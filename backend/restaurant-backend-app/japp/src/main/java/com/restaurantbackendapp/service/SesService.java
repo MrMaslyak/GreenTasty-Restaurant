@@ -74,9 +74,7 @@ public class SesService {
         String badge = mixed ? "#8e44ad" : (hasWeekly ? "#27ae60" : "#e67e22");
         String badgeLabel = mixed ? "WEEKLY & CUSTOM" : (hasWeekly ? "WEEKLY" : "CUSTOM");
 
-        StringBuilder whatsInside = new StringBuilder();
-        if (hasWeekly) whatsInside.append(resolveWhatsInside("report.xlsx"));
-        if (hasCustom) whatsInside.append(resolveWhatsInside("report.csv"));
+        String whatsInside = resolveWhatsInside();
 
         StringBuilder fileRows = new StringBuilder();
         for (String key : allKeys) {
@@ -133,21 +131,17 @@ public class SesService {
             };
     }
 
-    private static String resolveWhatsInside(String fileName) {
-            String ext   = getExtension(fileName);
-            String items = switch (ext) {
-                case "xlsx" -> "<li>📊 Sales & revenue data</li>" +
-                        "<li>👥 Covers & occupancy rate</li>" +
-                        "<li>🍕 Top-selling items</li>" +
-                        "<li>💰 Formatted tables & charts</li>";
-                case "pdf"  -> "<li>📄 Formatted printable report</li>" +
-                        "<li>🖨️ Ready for printing or sharing</li>" +
-                        "<li>🔒 Read-only document</li>";
-                case "csv"  -> "<li>📋 Raw data export</li>" +
-                        "<li>🔧 Compatible with Excel, Google Sheets</li>" +
-                        "<li>📥 Ready for further processing</li>";
-                default     -> "<li>📁 Report file attached</li>";
-            };
+    private static String resolveWhatsInside() {
+            String items =
+                    "<li>📊 Waiter performance & location data</li>" +
+                            "<li>👥 Covers per waiter & occupancy by location</li>" +
+                            "<li>💰 Formatted tables & location comparison</li>" +
+                            "<li>📄 Formatted printable report</li>" +
+                            "<li>🖨️ Ready for printing or sharing</li>" +
+                            "<li>📋 Raw data export (CSV)</li>" +
+                            "<li>🔧 Compatible with Excel, Google Sheets</li>" +
+                            "<li>📥 Ready for further processing</li>" +
+                            "<li>📁 3 files attached: PDF, XLSX, CSV</li>";
 
             return "<div style=\"background: #eaf4fb; border-left: 4px solid #3498db;"
                     +      "padding: 14px 18px; border-radius: 4px; margin: 16px 0;\">"
@@ -163,25 +157,5 @@ public class SesService {
 
     private static boolean isWeekly(String fileName) {
             return fileName != null && fileName.toLowerCase().contains("weekly");
-    }
-
-    private static String resolveTitle(boolean weekly) {
-            return weekly ? "Weekly Performance Report" : "Custom Report";
-    }
-
-    private static String resolveDescription(boolean weekly, String fileName) {
-            return weekly
-                    ? "Please find this week's <strong>automated performance report</strong> attached. " +
-                    "It covers sales figures, occupancy, and key metrics for the past 7 days."
-                    : "Please find the requested <strong>custom report</strong> — <em>" + fileName + "</em> — attached. " +
-                    "This report was generated on demand and may cover a custom date range or specific data segments.";
-    }
-
-    private static String resolveBadge(boolean weekly) {
-            return weekly ? "#27ae60" : "#e67e22";
-    }
-
-    private static String resolveBadgeLabel(boolean weekly) {
-            return weekly ? "WEEKLY" : "CUSTOM";
     }
 }
