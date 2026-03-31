@@ -1735,6 +1735,115 @@
           }
         }
       }
+    },
+    "/main/menu": {
+      "get": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Get formatted dishes data",
+        "description": "Getting the menu.",
+        "operationId": "getMenuData",
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved the menu",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetMenuResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/main/menu/{id}": {
+      "get": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Get detailed information about a dish",
+        "description": "Get detailed information of a dish by its id.",
+        "operationId": "getMenuData",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The unique identifier of the dish to get.",
+            "schema": {
+              "type": "string",
+              "example": "dish-sp-303"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved a dish",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetDishResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Dish not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Dish with ID dish-sp-3 not found"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/main/menu/static": {
+      "post": {
+        "tags": [
+          "Menu"
+        ],
+        "summary": "Generate and export the menu",
+        "description": "Generates the menu and export it as a pdf file in a table format.",
+        "operationId": "generateMenuTable",
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Menu successfully generated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenerateMenuResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized (missing or expired token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Unauthorized"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2385,6 +2494,125 @@
           }
         }
       },
+      "GetMenuResponse": {
+        "type": "object",
+        "properties": {
+          "dishes": {
+            "type": "array",
+            "description": "List of the menu.",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/MenuRow"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "MenuRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "dish-sp-1"
+          },
+          "name": {
+            "type": "string",
+            "example": "Dish"
+          },
+          "price": {
+            "type": "integer",
+            "example": "50"
+          },
+          "weight": {
+            "type": "integer",
+            "example": "200"
+          },
+          "imageUrl": {
+            "type": "string",
+            "example": "/dishes/dish_6.png"
+          },
+          "isOnStop": {
+            "type": "boolean",
+            "example": "true"
+          }
+        }
+      },
+      "GetDishResponse": {
+        "type": "object",
+        "properties": {
+          "dishes": {
+            "type": "array",
+            "description": "Information about a dish.",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/DishRow"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "DishRow": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "dish-sp-1"
+          },
+          "name": {
+            "type": "string",
+            "example": "Dish"
+          },
+          "price": {
+            "type": "integer",
+            "example": "50"
+          },
+          "weight": {
+            "type": "integer",
+            "example": "200"
+          },
+          "imageUrl": {
+            "type": "string",
+            "example": "/dishes/dish_6.png"
+          },
+          "calories": {
+            "type": "integer",
+            "example": "300"
+          },
+          "carbohydrates": {
+            "type": "string",
+            "example": "50-54"
+          },
+          "description": {
+            "type": "string",
+            "example": "Creamy cheesecake"
+          },
+          "fats": {
+            "type": "string",
+            "example": "50-51"
+          },
+          "protein": {
+            "type": "string",
+            "example": "5-8"
+          },
+          "vitamins": {
+            "type": "string",
+            "example": "calcium, Vitamin A"
+          }
+        }
+      },
+      "GenerateMenuResponse": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "/static/menu.pdf"
+          }
+        }
+      },
       "GetReportResponse": {
         "type": "object",
         "properties": {
@@ -2407,34 +2635,89 @@
       "StaffReportRow": {
         "type": "object",
         "properties": {
-          "locationName": { "type": "string" },
-          "waiterName": { "type": "string" },
-          "waiterEmail": { "type": "string" },
-          "startDate": { "type": "string" },
-          "endDate": { "type": "string" },
-          "workedHours": { "type": "integer" },
-          "ordersProcessed": { "type": "integer" },
-          "ordersWithFeedback": { "type": "integer" },
-          "feedbackPercentage": { "type": "string", "example": "100%" },
-          "ordersProcessedDelta": { "type": "string", "example": "+15%" },
-          "avgServiceFeedback": { "type": "string", "example": "4.8" },
-          "minServiceFeedback": { "type": "integer" },
-          "avgServiceFeedbackDelta": { "type": "string", "example": "-5%" }
+          "locationName": {
+            "type": "string"
+          },
+          "waiterName": {
+            "type": "string"
+          },
+          "waiterEmail": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "workedHours": {
+            "type": "integer"
+          },
+          "ordersProcessed": {
+            "type": "integer"
+          },
+          "ordersWithFeedback": {
+            "type": "integer"
+          },
+          "feedbackPercentage": {
+            "type": "string",
+            "example": "100%"
+          },
+          "ordersProcessedDelta": {
+            "type": "string",
+            "example": "+15%"
+          },
+          "avgServiceFeedback": {
+            "type": "string",
+            "example": "4.8"
+          },
+          "minServiceFeedback": {
+            "type": "integer"
+          },
+          "avgServiceFeedbackDelta": {
+            "type": "string",
+            "example": "-5%"
+          }
         }
       },
       "LocationReportRow": {
         "type": "object",
         "properties": {
-          "locationName": { "type": "string" },
-          "startDate": { "type": "string" },
-          "endDate": { "type": "string" },
-          "ordersProcessed": { "type": "integer" },
-          "ordersProcessedDelta": { "type": "string", "example": "0%" },
-          "avgCuisineFeedback": { "type": "string", "example": "4.5" },
-          "minCuisineFeedback": { "type": "integer" },
-          "avgCuisineFeedbackDelta": { "type": "string", "example": "+10%" },
-          "revenue": { "type": "number", "format": "double" },
-          "revenueDelta": { "type": "string", "example": "+22%" }
+          "locationName": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "ordersProcessed": {
+            "type": "integer"
+          },
+          "ordersProcessedDelta": {
+            "type": "string",
+            "example": "0%"
+          },
+          "avgCuisineFeedback": {
+            "type": "string",
+            "example": "4.5"
+          },
+          "minCuisineFeedback": {
+            "type": "integer"
+          },
+          "avgCuisineFeedbackDelta": {
+            "type": "string",
+            "example": "+10%"
+          },
+          "revenue": {
+            "type": "number",
+            "format": "double"
+          },
+          "revenueDelta": {
+            "type": "string",
+            "example": "+22%"
+          }
         }
       },
       "GenerateReportRequest": {
