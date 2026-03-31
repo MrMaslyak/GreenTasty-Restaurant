@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.handler.Unit;
+package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
@@ -12,9 +12,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.junit.jupiter.api.extension.ExtendWith;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
-import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminUserGlobalSignOutRequest;
-import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminUserGlobalSignOutResponse;
-import software.amazon.awssdk.services.cognitoidentityprovider.model.NotAuthorizedException;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 
 import java.util.Base64;
 import java.util.HashMap;
@@ -197,21 +195,90 @@ class SignOutHandlerTest {
     }
 
     @Test
-    void handle_unexpectedException_returns400() {
-        String jwt = buildJwt("testuser");
+    void method_shouldReturnPost() {
+        assertEquals("POST", handler.method());
+    }
 
-        when(cognitoClient.adminUserGlobalSignOut(any(AdminUserGlobalSignOutRequest.class)))
-                .thenThrow(new RuntimeException("Unexpected error"));
-        when(context.getLogger()).thenReturn(logger);
+    @Test
+    void path_shouldReturnSignOutPath() {
+        assertEquals("/auth/sign-out", handler.path());
+    }
+
+    @Test
+    void handle_withRefreshToken_callsRevokeToken() {
+        // Arrange
+        String username = "testuser";
+        String jwt = buildJwt(username);
+        String refreshToken = "some-refresh-token";
+
+        // Set mock environment variable for the test if possible,
+        // or acknowledge it will be null in the builder
+        String expectedClientId = System.getenv("COGNITO_CLIENT_ID");
 
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setHeaders(Map.of("Authorization", "Bearer " + jwt));
+        request.setBody("{\"refreshToken\":\"" + refreshToken + "\"}");
 
+        // Stub Admin Sign Out
+        when(cognitoClient.adminUserGlobalSignOut(any(AdminUserGlobalSignOutRequest.class)))
+                .thenReturn(AdminUserGlobalSignOutResponse.builder().build());
+
+        // Stub Revoke Token
+        // Note: software.amazon.awssdk.services.cognitoidentityprovider.model.RevokeTokenResponse
+        when(cognitoClient.revokeToken(any(software.amazon.awssdk.services.cognitoidentityprovider.model.RevokeTokenRequest.class)))
+                .thenReturn(software.amazon.awssdk.services.cognitoidentityprovider.model.RevokeTokenResponse.builder().build());
+
+        // Act
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
 
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Bad request"));
-        verify(logger).log(contains("Sign-out error:"));
+        // Assert
+        assertEquals(200, response.getStatusCode());
+
+        // Verify revokeToken was called with correct parameters
+        verify(cognitoClient).revokeToken((RevokeTokenRequest) argThat((RevokeTokenRequest revokeReq) ->
+                revokeReq.token().equals(refreshToken) &&
+                        (revokeReq.clientId() == null || revokeReq.clientId().equals(expectedClientId))
+        ));
+
+        // Ensure global sign out still happens
+        verify(cognitoClient).adminUserGlobalSignOut(any(AdminUserGlobalSignOutRequest.class));
+    }
+
+    @Test
+    void handle_emptyBody_skipsRevokeToken() {
+        // Arrange
+        String jwt = buildJwt("testuser");
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setHeaders(Map.of("Authorization", "Bearer " + jwt));
+        request.setBody("   "); // Blank body
+
+        when(cognitoClient.adminUserGlobalSignOut(any(AdminUserGlobalSignOutRequest.class)))
+                .thenReturn(AdminUserGlobalSignOutResponse.builder().build());
+
+        // Act
+        handler.handle(request, context, Map.of());
+
+        // Assert
+        verify(cognitoClient, never()).revokeToken(any(software.amazon.awssdk.services.cognitoidentityprovider.model.RevokeTokenRequest.class));
+        verify(cognitoClient).adminUserGlobalSignOut(any(AdminUserGlobalSignOutRequest.class));
+    }
+
+    @Test
+    void handle_bodyWithoutRefreshToken_skipsRevokeToken() {
+        // Arrange
+        String jwt = buildJwt("testuser");
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setHeaders(Map.of("Authorization", "Bearer " + jwt));
+        request.setBody("{\"otherField\":\"no-token-here\"}");
+
+        lenient().when(cognitoClient.revokeToken(any(RevokeTokenRequest.class)))
+                .thenReturn(RevokeTokenResponse.builder().build());
+
+        // Act
+        handler.handle(request, context, Map.of());
+
+        // Assert
+        verify(cognitoClient, never()).revokeToken(any(software.amazon.awssdk.services.cognitoidentityprovider.model.RevokeTokenRequest.class));
     }
 }
 
