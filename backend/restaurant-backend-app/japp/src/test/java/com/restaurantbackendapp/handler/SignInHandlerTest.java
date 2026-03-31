@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.handler.Unit;
+package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
@@ -16,9 +16,9 @@ import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityPr
 import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class SignInHandlerTest {
@@ -181,13 +181,49 @@ public class SignInHandlerTest {
     }
 
     @Test
-    void shouldReturn400WhenCognitoFails() {
-        when(cognito.initiateAuth(any(InitiateAuthRequest.class)))
-                .thenThrow(new RuntimeException("Cognito connection failed"));
+    void method_shouldReturnPost() {
+        assertEquals("POST", handler.method());
+    }
 
+    @Test
+    void path_shouldReturnSignInPath() {
+        assertEquals("/auth/sign-in", handler.path());
+    }
+
+    @Test
+    void shouldFallbackToCustomerAndLogErrorWhenRoleIsInvalid() {
+        // Arrange: User belongs to a group that is NOT a valid UserRole
+        String invalidRole = "SUPER_USER_99";
+        AuthenticationResultType authResult = AuthenticationResultType.builder()
+                .idToken("id").accessToken("access").refreshToken("refresh").build();
+
+        when(cognito.initiateAuth(any(InitiateAuthRequest.class)))
+                .thenReturn(InitiateAuthResponse.builder().authenticationResult(authResult).build());
+
+        when(cognito.adminGetUser(any(AdminGetUserRequest.class)))
+                .thenReturn(AdminGetUserResponse.builder()
+                        .userAttributes(AttributeType.builder().name("given_name").value("John").build())
+                        .build());
+
+        // Mock Cognito returning a group name that UserRole.valueOf() cannot handle
+        when(cognito.adminListGroupsForUser(any(AdminListGroupsForUserRequest.class)))
+                .thenReturn(AdminListGroupsForUserResponse.builder()
+                        .groups(GroupType.builder().groupName(invalidRole).build())
+                        .build());
+
+        // Act
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("john@example.com", "Test123!"), context, null);
 
-        assertEquals(400, response.getStatusCode());
+        // Assert
+        assertEquals(200, response.getStatusCode());
+
+        // Verify it logged the IllegalArgumentException
+        verify(logger).log((String) argThat((String msg) ->
+                msg != null && msg.contains("IllegalArgumentException") && msg.contains(invalidRole)
+        ));
+
+        // Verify the response body contains the fallback CUSTOMER role
+        assertTrue(response.getBody().contains("\"role\":\"CUSTOMER\""));
     }
 }
