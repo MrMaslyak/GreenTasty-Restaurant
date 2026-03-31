@@ -2,13 +2,7 @@ package com.restaurantbackendapp;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
-import com.amazonaws.services.lambda.runtime.events.S3Event;
 import com.amazonaws.services.lambda.runtime.events.SQSEvent;
-import com.amazonaws.services.lambda.runtime.events.models.s3.S3EventNotification;
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.model.Report;
 import com.restaurantbackendapp.model.Reservation;
@@ -19,23 +13,22 @@ import com.restaurantbackendapp.model.enums.ReportType;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.repository.ReportRepository;
 import com.restaurantbackendapp.repository.UserRepository;
-import com.restaurantbackendapp.service.S3Service;
-import com.restaurantbackendapp.service.SesService;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
-import com.syndicate.deployment.annotations.events.S3EventSource;
 import com.syndicate.deployment.annotations.events.SqsTriggerEventSource;
 import com.syndicate.deployment.annotations.lambda.LambdaHandler;
 import com.syndicate.deployment.model.DeploymentRuntime;
 import com.syndicate.deployment.model.RetentionSetting;
 
-import java.io.UnsupportedEncodingException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 @LambdaHandler(
         lambdaName = "reports-handler",
@@ -49,112 +42,37 @@ import java.util.*;
         targetQueue = "reservation-finished-queue",
         batchSize = 10
 )
-@S3EventSource(
-        targetBucket = "${tm5-images-bucket}",
-        events = {"s3:ObjectCreated:*"}
-)
 @EnvironmentVariables(value = {
         @EnvironmentVariable(key = "REGION", value = "${region}"),
-        @EnvironmentVariable(key = "TABLE_PREFIX", value = "dev"),
-        @EnvironmentVariable(key = "MANAGER_EMAIL", value = "${manager_email}"),
-        @EnvironmentVariable(key = "SES_SENDER_EMAIL", value = "${ses_sender_email}"),
-        @EnvironmentVariable(key = "S3_BUCKET_IMAGE_NAME", value = "${tm5-images-bucket}")
+        @EnvironmentVariable(key = "TABLE_PREFIX", value = "dev")
 })
-
-public class ReportsHandler implements RequestHandler<Object, Void> {
+public class ReportsHandler implements RequestHandler<SQSEvent, Void> {
 
     private final ReportRepository reportRepository;
     private final UserRepository userRepository;
     private final ObjectMapper objectMapper;
-    private final S3Service s3Service;
-    private final SesService sesService;
 
     public ReportsHandler() {
         this(DaggerLambdaComponent.create());
     }
 
     private ReportsHandler(LambdaComponent component) {
-        this(
-                component.reportRepository(),
-                component.userRepository(),
-                component.objectMapper(),
-                component.getS3Service(),
-                component.getSesService()
-        );
+        this(component.reportRepository(), component.userRepository(), component.objectMapper());
     }
 
-    ReportsHandler(ReportRepository reportRepository, UserRepository userRepository,
-                   ObjectMapper objectMapper, S3Service s3Service, SesService sesService) {
+    ReportsHandler(ReportRepository reportRepository, UserRepository userRepository, ObjectMapper objectMapper) {
         this.reportRepository = reportRepository;
-        this.userRepository   = userRepository;
-        this.objectMapper     = objectMapper;
-        this.s3Service        = s3Service;
-        this.sesService       = sesService;
+        this.userRepository = userRepository;
+        this.objectMapper = objectMapper;
     }
 
     @Override
-    public Void handleRequest(Object event, Context context) {
-        String json;
-        try {
-            json = objectMapper.writeValueAsString(event);
-        } catch (Exception e) {
-            context.getLogger().log("ERROR: Cannot serialize event: " + e.getMessage());
-            return null;
-        }
-
-        if (json.contains("\"eventSource\":\"aws:sqs\"")) {
-            SQSEvent sqsEvent = parseEvent(json, SQSEvent.class, context);
-            if (sqsEvent != null) handleSqsEvent(sqsEvent, context);
-
-        } else if (json.contains("\"eventSource\":\"aws:s3\"")) {
-            try {
-                Map<String, Object> raw = objectMapper.readValue(json, Map.class);
-                List<Map<String, Object>> records = (List<Map<String, Object>>) raw.get("Records");
-                if (records != null) {
-                    Map<String, byte[]> reports = new HashMap<>();
-                    for (Map<String, Object> record : records) {
-                        Map<String, Object> s3 = (Map<String, Object>) record.get("s3");
-                        Map<String, Object> object = (Map<String, Object>) s3.get("object");
-                        String key = (String) object.get("key");
-                        try {
-                            key = java.net.URLDecoder.decode(key, "UTF-8");
-                        } catch (Exception e) {
-                            context.getLogger().log("WARN: Could not decode key: " + key);
-                        }
-                        if (!key.startsWith("reports/") ||
-                                (!key.endsWith(".xlsx") && !key.endsWith(".pdf") && !key.endsWith(".csv"))) {
-                            context.getLogger().log("Skipping non-report file: " + key);
-                            continue;
-                        }
-                        try {
-                            byte[] reportBytes = s3Service.downloadFromS3(key);
-                            reports.put(key, reportBytes);
-                        } catch (Exception e) {
-                            context.getLogger().log("ERROR downloading " + key + ": " + e.getMessage());
-                        }
-                    }
-                    if (!reports.isEmpty()) {
-                        String managerEmail = System.getenv("MANAGER_EMAIL");
-                        sesService.sendReportEmail(managerEmail, reports);
-                        context.getLogger().log("Sent " + reports.size() + " reports to: " + managerEmail);
-                    }
-                }
-            } catch (Exception e) {
-                context.getLogger().log("ERROR: Cannot parse S3 event: " + e.getMessage());
-            }
-        } else {
-            context.getLogger().log("SKIP: Unknown event type");
-        }
-
-        return null;
-    }
-
-    private void handleSqsEvent(SQSEvent event, Context context) {
+    public Void handleRequest(SQSEvent event, Context context) {
         int recordsCount = event != null && event.getRecords() != null ? event.getRecords().size() : 0;
         context.getLogger().log("ReportsHandler triggered with " + recordsCount + " records");
 
         if (event == null || event.getRecords() == null || event.getRecords().isEmpty()) {
-            return;
+            return null;
         }
 
         List<Report> reportsToPersist = new ArrayList<>();
@@ -178,7 +96,7 @@ public class ReportsHandler implements RequestHandler<Object, Void> {
         }
 
         if (reportsToPersist.isEmpty()) {
-            return;
+            return null;
         }
 
         try {
@@ -187,8 +105,8 @@ public class ReportsHandler implements RequestHandler<Object, Void> {
         } catch (Exception e) {
             context.getLogger().log("ERROR: Failed to batch save reports. Reason: " + e.getClass().getName() + " " + e.getMessage());
         }
+        return null;
     }
-
 
     private ReportPair toReports(ReservationAnalyticsPayload payload) {
         Reservation reservation = payload.reservation();
@@ -298,15 +216,6 @@ public class ReportsHandler implements RequestHandler<Object, Void> {
         String firstName = user.firstName() == null ? "" : user.firstName().trim();
         String lastName = user.lastName() == null ? "" : user.lastName().trim();
         return (firstName + " " + lastName).trim();
-    }
-
-    private <T> T parseEvent(String json, Class<T> clazz, Context context) {
-        try {
-            return objectMapper.readValue(json, clazz);
-        } catch (Exception e) {
-            context.getLogger().log("ERROR: Cannot parse event as " + clazz.getSimpleName() + ": " + e.getMessage());
-            return null;
-        }
     }
 }
 
