@@ -597,6 +597,69 @@
         }
       }
     },
+    "/feedbacks": {
+      "post": {
+        "tags": ["Feedback"],
+        "summary": "Create new feedback",
+        "security": [{ "tm5-user-pool-authorizer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["reservationId", "rate", "feedbackType"],
+                "properties": {
+                  "reservationId": { "type": "string", "example": "res-123" },
+                  "rate": { "type": "integer", "minimum": 1, "maximum": 5, "example": 5 },
+                  "comment": { "type": "string", "example": "Great food!" },
+                  "feedbackType": {
+                    "type": "string",
+                    "enum": ["CUISINE_EXPERIENCE", "SERVICE_QUALITY"],
+                    "example": "CUISINE_EXPERIENCE"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Feedback successfully created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Feedback submitted successfully"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/feedbacks/{id}": {
       "patch": {
         "summary": "Update Feedback",
@@ -1738,19 +1801,18 @@
     },
     "/main/menu": {
       "get": {
-        "tags": [
-          "Menu"
-        ],
+        "tags": ["Menu"],
         "summary": "Get formatted dishes data",
-        "description": "Getting the menu.",
-        "operationId": "getMenuData",
         "responses": {
           "200": {
             "description": "Successfully retrieved the menu",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GetMenuResponse"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MenuRow"
+                  }
                 }
               }
             }
@@ -1760,22 +1822,14 @@
     },
     "/main/menu/{id}": {
       "get": {
-        "tags": [
-          "Menu"
-        ],
+        "tags": ["Menu"],
         "summary": "Get detailed information about a dish",
-        "description": "Get detailed information of a dish by its id.",
-        "operationId": "getMenuData",
         "parameters": [
           {
             "name": "id",
             "in": "path",
             "required": true,
-            "description": "The unique identifier of the dish to get.",
-            "schema": {
-              "type": "string",
-              "example": "dish-sp-303"
-            }
+            "schema": { "type": "string" }
           }
         ],
         "responses": {
@@ -1784,7 +1838,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GetDishResponse"
+                  "$ref": "#/components/schemas/DishRow"
                 }
               }
             }
@@ -2056,11 +2110,9 @@
       },
       "FeedbackUpdateRequest": {
         "type": "object",
-        "required": [
-          "rating"
-        ],
+        "required": ["rate"],
         "properties": {
-          "rating": {
+          "rate": {
             "type": "integer",
             "minimum": 1,
             "maximum": 5,
