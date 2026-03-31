@@ -12,6 +12,8 @@ import software.amazon.awssdk.services.ses.model.SendRawEmailRequest;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.HashMap;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
@@ -37,7 +39,8 @@ class SesServiceTest {
         byte[] fileBytes = "fake-excel-content".getBytes(StandardCharsets.UTF_8);
         String expectedEncodedFile = Base64.getEncoder().encodeToString(fileBytes);
 
-        sesService.sendReportEmail(recipient, fileKey, fileBytes);
+        Map<String, byte[]> reports = new HashMap<>();
+        sesService.sendReportEmail(recipient, reports);
 
         ArgumentCaptor<SendRawEmailRequest> requestCaptor = ArgumentCaptor.forClass(SendRawEmailRequest.class);
         verify(sesClient).sendRawEmail(requestCaptor.capture());
@@ -64,7 +67,8 @@ class SesServiceTest {
         String deepKey = "2026/march/reports/financial_summary.xlsx";
         byte[] dummyBytes = new byte[]{0};
 
-        sesService.sendReportEmail("test@test.com", deepKey, dummyBytes);
+        Map<String, byte[]> reports = new HashMap<>();
+        sesService.sendReportEmail("test@test.com", reports);
 
         ArgumentCaptor<SendRawEmailRequest> requestCaptor = ArgumentCaptor.forClass(SendRawEmailRequest.class);
         verify(sesClient).sendRawEmail(requestCaptor.capture());
