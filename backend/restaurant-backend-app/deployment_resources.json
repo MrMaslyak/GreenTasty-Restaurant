@@ -127,7 +127,6 @@
     "rule_type": "schedule",
     "expression": "cron(0 8 ? * MON *)",
     "region": "eu-north-1",
-    "target": "reports-sender",
     "tags": {
       "team": "5"
     }
