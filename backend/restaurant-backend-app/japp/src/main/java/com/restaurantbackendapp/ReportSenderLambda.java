@@ -13,6 +13,9 @@ import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
 import com.syndicate.deployment.model.DeploymentRuntime;
 import com.syndicate.deployment.model.RetentionSetting;
 
+import java.util.HashMap;
+import java.util.Map;
+
 @LambdaHandler(
         lambdaName = "reports-sender-email",
         roleName = "api-handler-role",
@@ -54,10 +57,14 @@ public class ReportSenderLambda implements RequestHandler<S3Event, Void> {
             }
             context.getLogger().log("New report uploaded: " + key);
 
+            Map<String, byte[]> reports = new HashMap<>();
+
             byte[] reportBytes = s3Service.downloadFromS3(key);
 
+            reports.put(key, reportBytes);
+
             String managerEmail = System.getenv("MANAGER_EMAIL");
-            sesService.sendReportEmail(managerEmail, key, reportBytes);
+            sesService.sendReportEmail(managerEmail, reports);
 
             context.getLogger().log("Report sent to: " + managerEmail);
         }
