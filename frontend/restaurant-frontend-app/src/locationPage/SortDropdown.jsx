@@ -4,7 +4,7 @@ import dropDownArrow from './dropDownArrow.svg';
 const SortDropdown = ({ value, onChange, options, width, forAdmin }) => {
   const [isOpen, setIsOpen] = useState(false);
 
-  const selectedLabel = options.find(opt => opt.value === value)?.label || forAdmin ? 'Download' : '';
+  const selectedLabel = forAdmin ? 'Download' : options.find(opt => opt.value === value)?.label;
 
   return (
     <div className="relative text-nowrap">
