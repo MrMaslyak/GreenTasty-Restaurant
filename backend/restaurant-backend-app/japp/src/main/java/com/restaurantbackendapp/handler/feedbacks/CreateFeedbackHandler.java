@@ -8,17 +8,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.exception.InvalidTokenException;
-import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
-import com.restaurantbackendapp.model.Feedback;
 import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.request.FeedbackClientRequest;
-import com.restaurantbackendapp.model.request.ReservationClientRequest;
 import com.restaurantbackendapp.model.response.CreateFeedbackResponse;
-import com.restaurantbackendapp.model.response.CreateReservationResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.FeedbackService;
-import com.restaurantbackendapp.service.ReservationService;
 import com.restaurantbackendapp.util.JWTUtil;
 
 import javax.inject.Inject;
