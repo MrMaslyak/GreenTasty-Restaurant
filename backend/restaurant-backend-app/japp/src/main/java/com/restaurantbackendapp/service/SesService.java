@@ -42,11 +42,12 @@ public class SesService {
                 .append("MIME-Version: 1.0\n")
                 .append("Content-Type: multipart/mixed; boundary=\"").append(boundary).append("\"\n\n")
 
-
+                // HTML частина
                 .append("--").append(boundary).append("\n")
                 .append("Content-Type: text/html; charset=UTF-8\n\n")
                 .append(htmlBody).append("\n\n");
 
+        // кожен файл — окрема MIME частина
         for (Map.Entry<String, byte[]> entry : reports.entrySet()) {
             String fileName   = entry.getKey().substring(entry.getKey().lastIndexOf("/") + 1);
             String encoded    = Base64.getEncoder().encodeToString(entry.getValue());

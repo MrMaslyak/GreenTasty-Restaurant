@@ -39,7 +39,8 @@ class SesServiceTest {
         byte[] fileBytes = "fake-excel-content".getBytes(StandardCharsets.UTF_8);
         String expectedEncodedFile = Base64.getEncoder().encodeToString(fileBytes);
 
-        sesService.sendReportEmail(recipient, fileKey, fileBytes);
+        Map<String, byte[]> reports = new HashMap<>();
+        sesService.sendReportEmail(recipient, reports);
 
         ArgumentCaptor<SendRawEmailRequest> requestCaptor = ArgumentCaptor.forClass(SendRawEmailRequest.class);
         verify(sesClient).sendRawEmail(requestCaptor.capture());
@@ -67,7 +68,7 @@ class SesServiceTest {
         byte[] dummyBytes = new byte[]{0};
 
         Map<String, byte[]> reports = new HashMap<>();
-        sesService.sendReportEmail("test@test.com", deepKey, dummyBytes);
+        sesService.sendReportEmail("test@test.com", reports);
 
         ArgumentCaptor<SendRawEmailRequest> requestCaptor = ArgumentCaptor.forClass(SendRawEmailRequest.class);
         verify(sesClient).sendRawEmail(requestCaptor.capture());

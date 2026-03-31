@@ -55,7 +55,7 @@ class ReportsHandlerTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        reportsHandler = new ReportsHandler(reportRepository, userRepository, objectMapper);
+        reportsHandler = new ReportsHandler(reportRepository, userRepository, objectMapper,s3Service, sesService);
         when(context.getLogger()).thenReturn(logger);
     }
 
