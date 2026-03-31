@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Cookies from "js-cookie";
 
-const NAVIGATION_CONFIG = {
+export const NAVIGATION_CONFIG = {
   GUEST: [
     { id: 'main', label: 'Main page', path: '/' },
     { id: 'book', label: 'Book a Table', path: '/book' },
@@ -13,7 +13,7 @@ const NAVIGATION_CONFIG = {
     { id: 'reservations', label: 'Reservations', path: '/reservations' },
   ],
   WAITER: [
-    { id: 'reservations', label: 'Reservations', path: '/reservations' },
+    { id: 'reservations', label: 'Reservations', path: '/waiter/reservations' },
     { id: 'menu', label: 'Menu', path: '/menu' },
   ],
   ADMIN: [

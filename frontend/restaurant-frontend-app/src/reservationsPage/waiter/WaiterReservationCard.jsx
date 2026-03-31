@@ -1,10 +1,10 @@
-import locationIcon from "./icons/location.svg";
-import date from "./icons/date.svg";
-import time from "./icons/time.svg";
-import guests from "./icons/guests.svg";
-import person from "./icons/person.svg";
-import { formatDateDisplay, formatTimeSlot } from "../bookTablePage/formatTimeSlot";
-import useReservationActions from "./useReservationActions";
+import locationIcon from "../icons/location.svg";
+import date from "../icons/date.svg";
+import time from "../icons/time.svg";
+import guests from "../icons/guests.svg";
+import person from "../icons/person.svg";
+import { formatDateDisplay, formatTimeSlot } from "../../bookTablePage/formatTimeSlot";
+import useReservationActions from "../useReservationActions";
 
 const WaiterReservationCard = ({ item, onEdit }) => {
   const { formatUserType, handleCancel } = useReservationActions();

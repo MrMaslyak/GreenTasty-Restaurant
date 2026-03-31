@@ -4,6 +4,7 @@ import {useNavigate, useLocation} from 'react-router-dom';
 import {handleCookie} from "../cookieHandler";
 import {useAuth} from "../AuthContext";
 import Cookies from "js-cookie";
+import { NAVIGATION_CONFIG } from "../../header/NavigationLinks";
 
 const signInFetcher = async (formData) => {
   const {data} = await apiClient.post('/auth/sign-in', formData);
@@ -21,7 +22,7 @@ export const useSignIn = (setError) => {
       handleCookie(data, true);
       login();
 
-      const returnUrl = location.state?.returnTo || Cookies.get('role') === 'CUSTOMER' ? '/' : '/reservations';
+      const returnUrl = location.state?.returnTo || NAVIGATION_CONFIG[Cookies.get('role') || 'GUEST'][0].path;
       const stateToPassBack = location.state || {};
 
       navigate(returnUrl, {state: stateToPassBack});

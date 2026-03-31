@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {useSelectOptions} from "./api";
-import LocationSelect from "./inputs/LocationSelect";
+import DropDownSelect from "./inputs/DropDownSelect";
 import DatePickerInput from "./inputs/DatePickerInput";
 import TimeSelectInput from "./inputs/TimeSelectInput";
 import GuestsInput from "./inputs/GuestsInput";
@@ -46,7 +46,7 @@ const ReservationForm = ({initialFilters, onSearch}) => {
 
   return (
     <div className='w-full h-[56px] flex gap-4 rounded-[8px]'>
-      <LocationSelect
+      <DropDownSelect
         value={localFilters.locationId}
         onChange={(id) => setLocalFilters(prev => ({...prev, locationId: id}))}
         options={options}

@@ -2,22 +2,21 @@ import locationIcon from '../icons/location.svg';
 import greenLocationIcon from '../icons/greenLocation.svg';
 import openArrow from '../icons/openArrow.svg';
 
-const LocationSelect = ({ value, onChange, options, isLoading, isError, isOpen, onToggle, isTableFilter, isForm }) => {
+const DropDownSelect = ({ value, onChange, options, isLoading, isError, isOpen, onToggle, notShowLocationIcon, isForm, isAdminPanelFilter, placeholder }) => {
   const selectedOption = options?.find(o => o.id === value);
 
   return (
     <div
       onClick={onToggle}
       className={`relative flex justify-between items-center rounded-[8px] hover:shadow-green-blur border bg-neutral-0 px-6 py-4 cursor-pointer ${isOpen ? 'z-30 border-green-200' : 'z-10 border-neutral-200'}
-      ${isTableFilter ? isForm ? 'w-full' : 'w-[200px]'
+      ${notShowLocationIcon ? isForm ? 'w-full' : 'w-[200px]'
         : isForm ? 'w-full' : 'w-[360px]'}`}
     >
       <div className='flex items-center gap-2 w-full'>
-        {!isTableFilter && <img src={isForm ? greenLocationIcon : locationIcon} alt="Location" />}
-        <span className='text-body-bold truncate select-none'>
-          {isTableFilter ?
-            (selectedOption ? (selectedOption.label || `Table ${selectedOption.tableNumber}`) : 'Any table')
-            : (selectedOption ? selectedOption.address : 'Location')}
+        {!notShowLocationIcon && <img src={isForm ? greenLocationIcon : locationIcon} alt="Location" />}
+        <span className={`text-body-bold truncate select-none ${isAdminPanelFilter && !selectedOption ? 'text-neutral-400' : ''}`}>
+          {selectedOption ? (notShowLocationIcon ? (selectedOption.label || `Table ${selectedOption.tableNumber}`) : selectedOption.address)
+          : (placeholder || (notShowLocationIcon ? 'Any table' : 'Location'))}
         </span>
       </div>
 
@@ -35,7 +34,7 @@ const LocationSelect = ({ value, onChange, options, isLoading, isError, isOpen, 
             <button
               type="button"
               key={opt.id}
-              className={`w-full text-left py-2 px-4 hover:bg-green-100 ${index === 0 ? 'rounded-t-[8px]' : ''} ${index === options.length - 1 ? 'rounded-b-[8px]' : ''}`}
+              className={`w-full text-left py-1 px-2 hover:bg-green-100 ${index === 0 ? 'rounded-t-[8px]' : ''} ${index === options.length - 1 ? 'rounded-b-[8px]' : ''}`}
               onClick={(e) => {
                 e.stopPropagation();
                 onChange(opt.id);
@@ -43,7 +42,7 @@ const LocationSelect = ({ value, onChange, options, isLoading, isError, isOpen, 
               }}
             >
               <span className='text-body-bold'>
-                {isTableFilter ? (opt.label || `Table ${opt.tableNumber}`) : opt.address}
+                {notShowLocationIcon ? (opt.label || `Table ${opt.tableNumber}`) : opt.address}
               </span>
             </button>
           ))}
@@ -53,4 +52,4 @@ const LocationSelect = ({ value, onChange, options, isLoading, isError, isOpen, 
   );
 };
 
-export default LocationSelect;
+export default DropDownSelect;
