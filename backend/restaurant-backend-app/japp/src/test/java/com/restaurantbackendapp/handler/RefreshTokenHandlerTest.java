@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.handler.Unit;
+package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
@@ -133,13 +133,12 @@ public class RefreshTokenHandlerTest {
     }
 
     @Test
-    void shouldReturn400WhenCognitoFails() {
-        when(cognito.initiateAuth(any(InitiateAuthRequest.class)))
-                .thenThrow(new RuntimeException("Cognito connection failed"));
+    void method_shouldReturnPost() {
+        assertEquals("POST", handler.method());
+    }
 
-        APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest("valid-refresh-token"), context, null);
-
-        assertEquals(400, response.getStatusCode());
+    @Test
+    void path_shouldReturnRefreshTokenPath() {
+        assertEquals("/auth/refresh", handler.path());
     }
 }

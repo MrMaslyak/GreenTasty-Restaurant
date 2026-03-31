@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.handler.Unit;
+package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
@@ -312,5 +312,55 @@ class CreateWaiterReservationHandlerTest {
 
         assertEquals(409, response.getStatusCode());
         assertTrue(response.getBody().contains("Time slot already booked"));
+    }
+
+    @Test
+    void method_shouldReturnPost() {
+        assertEquals("POST", handler.method());
+    }
+
+    @Test
+    void path_shouldReturnCreateWaiterReservationPath() {
+        assertEquals("/bookings/waiter", handler.path());
+    }
+
+    @Test
+    void shouldReturn401WhenUserIdIsNull() {
+        // Build a request with a valid format but no email identity
+        // Use a payload that does NOT have an "email" claim
+        String header = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"alg\":\"RS256\"}".getBytes());
+        String payload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"cognito:groups\":[\"WAITER\"]}".getBytes());
+        String jwt = header + "." + payload + ".signature";
+
+        APIGatewayProxyRequestEvent request = buildRequest(jwt, validBody());
+
+        // Note: Depending on your JWTUtil implementation, this might throw
+        // InvalidTokenException or return null.
+        // If it throws, your handler's catch block for InvalidTokenException will handle it.
+        // If it returns null, this specific branch is hit.
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(401, response.getStatusCode());
+        assertTrue(response.getBody().contains("Unauthorized") || response.getBody().contains("email"));
+    }
+
+    @Test
+    void shouldReturn401WhenUserIdIsEmpty() {
+        // Build a request with an empty email claim
+        String header = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"alg\":\"RS256\"}".getBytes());
+        String payload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"email\":\"\", \"cognito:groups\":[\"WAITER\"]}".getBytes());
+        String jwt = header + "." + payload + ".signature";
+
+        APIGatewayProxyRequestEvent request = buildRequest(jwt, validBody());
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(401, response.getStatusCode());
+        assertTrue(response.getBody().contains("Unauthorized"));
     }
 }

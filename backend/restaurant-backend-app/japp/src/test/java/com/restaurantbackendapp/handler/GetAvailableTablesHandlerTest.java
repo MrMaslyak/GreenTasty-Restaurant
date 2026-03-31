@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.handler.Unit;
+package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
@@ -10,6 +10,7 @@ import com.restaurantbackendapp.model.query.TableAvailabilityQuery;
 import com.restaurantbackendapp.model.response.TableResponse;
 import com.restaurantbackendapp.service.TableService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -214,5 +215,33 @@ public class GetAvailableTablesHandlerTest {
 
         assertEquals(400, response.getStatusCode());
         assertTrue(response.getBody().contains("Invalid number format for guests"));
+    }
+
+    @Test
+    void method_shouldReturnGet() {
+        assertEquals("GET", handler.method());
+    }
+
+    @Test
+    void path_shouldReturnTablesPath() {
+        assertEquals("/bookings/tables", handler.path());
+    }
+
+    @Test
+    @DisplayName("Should handle null query parameters by using defaults and returning 200")
+    void shouldHandleNullQueryParamsSuccessfully() {
+        // Arrange
+        APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
+        request.setQueryStringParameters(null); // Simulate no query string at all
+
+        // Act
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
+
+        // Assert
+        // The handler converts null to Map.of(), parser uses defaults, service returns 200
+        assertEquals(200, response.getStatusCode(), "Should return 200 even with no params due to defaults");
+
+        assertNotNull(response.getBody());
+        assertTrue(response.getBody().contains("tables"), "Response should still contain the tables key");
     }
 }

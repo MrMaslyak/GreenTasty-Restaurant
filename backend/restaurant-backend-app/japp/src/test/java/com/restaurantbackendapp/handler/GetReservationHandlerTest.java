@@ -1,6 +1,7 @@
-package com.restaurantbackendapp.handler.Unit;
+package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -210,6 +211,40 @@ class GetReservationHandlerTest {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         request.setHeaders(Map.of("Authorization", token));
         return request;
+    }
+
+    @Test
+    @DisplayName("Should return 400 and log error when role in token is invalid")
+    void shouldReturn400WhenRoleIsInvalid() {
+        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
+            // Mock Logger
+            LambdaLogger mockLogger = mock(LambdaLogger.class);
+            when(context.getLogger()).thenReturn(mockLogger);
+
+            // Mock Token extraction
+            jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn(TEST_TOKEN);
+            jwtUtil.when(() -> JWTUtil.extractEmail(eq(TEST_TOKEN), any())).thenReturn(TEST_EMAIL);
+
+            // Return a string that does NOT exist in UserRole enum
+            String invalidRole = "INVALID_ROLE_NAME";
+            jwtUtil.when(() -> JWTUtil.extractRole(eq(TEST_TOKEN), any())).thenReturn(invalidRole);
+
+            // Act
+            APIGatewayProxyResponseEvent response =
+                    handler.handle(buildRequestWithToken(TEST_TOKEN), context, new HashMap<>());
+
+            // Assert
+            assertEquals(400, response.getStatusCode());
+            assertTrue(response.getBody().contains("No enum constant"));
+
+            // Verify that the error was logged to the Lambda context
+            verify(mockLogger).log(argThat((String msg) ->
+                    msg.contains("IllegalArgumentException") && msg.contains(invalidRole)
+            ));
+
+            // Verify service was never called
+            verifyNoInteractions(reservationService);
+        }
     }
 
     private static ReservationDetailResponse reservation() {

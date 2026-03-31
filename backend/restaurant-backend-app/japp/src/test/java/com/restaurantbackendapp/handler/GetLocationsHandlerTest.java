@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.handler.Unit;
+package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
@@ -11,6 +11,7 @@ import com.restaurantbackendapp.handler.locations.GetLocationsHandler;
 import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.service.LocationService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -87,6 +88,18 @@ class GetLocationsHandlerTest {
         assertEquals("*", response.getHeaders().get("Access-Control-Allow-Origin"));
         assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Headers"));
         assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Methods"));
+    }
+
+    @Test
+    @DisplayName("Should return GET as the HTTP method")
+    void method_shouldReturnGet() {
+        assertEquals("GET", handler.method());
+    }
+
+    @Test
+    @DisplayName("Should return /locations as the routing path")
+    void path_shouldReturnLocationsPath() {
+        assertEquals("/locations", handler.path());
     }
 
     // ==== HELPER ====
