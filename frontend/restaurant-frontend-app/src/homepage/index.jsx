@@ -2,12 +2,14 @@ import bgImage from './background.jpg';
 import LocationsList from "./LocationsList";
 import DishesList from "./DishesList";
 import { Link } from "react-router-dom";
+import logo from "../auth/logo.svg";
+import React from "react";
 
 const Homepage = () => {
+  const menuURL = import.meta.env.VITE_MENU_URL;
 
   return (
     <div className="min-h-screen w-full bg-neutral-100">
-
       <div
         className="w-full h-[404px] bg-cover bg-center"
         style={{ backgroundImage: `url(${bgImage})` }}
@@ -22,7 +24,7 @@ const Homepage = () => {
                 highlight the rich flavors of Georgian cuisine with a modern twist.</p>
             </div>
             <Link to='/menu'
-              className="bg-green-200 w-full h-[56px] text-neutral-0 py-2 px-4 rounded-lg hover:bg-green-300 flex items-center justify-center text-button">
+                  className="bg-green-200 w-full h-[56px] text-neutral-0 py-2 px-4 rounded-lg hover:bg-green-300 flex items-center justify-center text-button">
               View Menu
             </Link>
           </div>
@@ -33,6 +35,15 @@ const Homepage = () => {
         <DishesList/>
         <LocationsList/>
       </div>
+
+      <Link
+        to={menuURL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className='fixed right-[35px] bottom-[55px] bg-neutral-0 rounded-full border border-green-200 py-1 px-2 flex items-center justify-center gap-2 text-green-200 hover:bg-green-100'>
+        <img src={logo} alt="Company Logo" className='h-[48px] w-[48px]'/>
+        <h3 className='text-h3'>Menu</h3>
+      </Link>
     </div>
   );
 };

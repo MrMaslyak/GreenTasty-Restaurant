@@ -1,18 +1,19 @@
-import Modal from "../modal";
-import close from '../bookTablePage/icons/close.svg';
+import Modal from "../../modal";
+import close from '../../bookTablePage/icons/close.svg';
 import { useState, useEffect } from "react";
-import LocationSelect from "../bookTablePage/inputs/LocationSelect";
+import DropDownSelect from "../../bookTablePage/inputs/DropDownSelect";
 import CustomerCheckbox from "./CustomerCheckbox";
-import GuestsInput from "../bookTablePage/inputs/GuestsInput";
-import TimeSelectInput from "../bookTablePage/inputs/TimeSelectInput";
-import { getAvailableTables, useSelectOptions, useUpdateBooking } from "../bookTablePage/api";
+import GuestsInput from "../../bookTablePage/inputs/GuestsInput";
+import TimeSelectInput from "../../bookTablePage/inputs/TimeSelectInput";
+import { getAvailableTables, useSelectOptions, useUpdateBooking } from "../../bookTablePage/api";
 import { useQuery } from "@tanstack/react-query";
-import { useAlert } from "../alert/AlertContext";
-import { useCreateWaiterReservation } from "./api";
-import { formatDateDisplay } from "../bookTablePage/formatTimeSlot";
+import { useAlert } from "../../alert/AlertContext";
+import { useCreateWaiterReservation } from "../api";
 
 const WaiterReservationModal = ({ isOpen, onClose, date, editData }) => {
   const isEditMode = !!editData;
+
+  const [capacityChanged, setCapacityChanged] = useState(false);
 
   const [formData, setFormData] = useState({
     clientType: "WAITER",
@@ -108,12 +109,6 @@ const WaiterReservationModal = ({ isOpen, onClose, date, editData }) => {
     }
   }, [editData, isOpen, date]);
 
-  useEffect(() => {
-    if (formData.guestsNumber > maxCapacity) {
-      setFormData(prev => ({ ...prev, guestsNumber: maxCapacity }));
-    }
-  }, [maxCapacity, formData.guestsNumber]);
-
   const handleChange = (field, value) => {
     setFormData(prev => {
       const updatedData = { ...prev, [field]: value };
@@ -122,6 +117,7 @@ const WaiterReservationModal = ({ isOpen, onClose, date, editData }) => {
         updatedData.tableNumber = "";
         updatedData.timeFrom = "";
         updatedData.timeTo = "";
+        setCapacityChanged(false);
       }
 
       return updatedData;
@@ -152,6 +148,7 @@ const WaiterReservationModal = ({ isOpen, onClose, date, editData }) => {
       timeTo: ""
     });
     setOpenDropdown(null);
+    setCapacityChanged(false);
     onClose();
   };
 
@@ -208,7 +205,7 @@ const WaiterReservationModal = ({ isOpen, onClose, date, editData }) => {
 
           {!isEditMode && (
             <>
-              <LocationSelect
+              <DropDownSelect
                 options={locations}
                 isLoading={isLocationsLoading}
                 isForm={true}
@@ -228,18 +225,39 @@ const WaiterReservationModal = ({ isOpen, onClose, date, editData }) => {
           )}
 
           <div className={isTableDisabled ? 'opacity-50 pointer-events-none' : ''}>
-            <LocationSelect
-              isTableFilter={true}
+            <DropDownSelect
+              notShowLocationIcon={true}
               isForm={true}
               options={tableOptions}
               value={formData.tableNumber}
-              onChange={(val) => handleChange('tableNumber', val)}
+              onChange={(val) => {
+                handleChange('tableNumber', val);
+
+                const selectedTable = tableOptions.find(t => t.id === val);
+                const newMaxCapacity = selectedTable?.capacity || 5;
+
+                if (formData.guestsNumber > newMaxCapacity) {
+                  handleChange('guestsNumber', newMaxCapacity);
+                  setCapacityChanged(true);
+                } else {
+                  setCapacityChanged(false);
+                }
+              }}
               isOpen={openDropdown === 'table'}
               onToggle={() => toggleDropdown('table')}
             />
           </div>
 
-          <div className={isGuestsDisabled ? 'opacity-50 pointer-events-none' : ''}>
+          <div className={`${isGuestsDisabled ? 'opacity-50 pointer-events-none' : ''} flex flex-col w-full gap-2`}>
+            {capacityChanged && (
+              <div className='flex flex-col w-full'>
+                <span className='text-body'>
+                  The guest count has been adjusted to match the maximum capacity of Table {formData.tableNumber} that can fit
+                  <span className='text-body-bold'> {maxCapacity} guests</span>.
+                </span>
+              </div>
+            )}
+
             <GuestsInput
               value={formData.guestsNumber}
               onChange={(val) => handleChange('guestsNumber', val > maxCapacity ? maxCapacity : val)}

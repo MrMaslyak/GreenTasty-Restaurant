@@ -1,5 +1,4 @@
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
-import {ReactQueryDevtools} from '@tanstack/react-query-devtools';
 import {BrowserRouter, Routes, Route} from 'react-router-dom';
 import AuthLayout from './auth/AuthLayout';
 import SignUp from './auth/sign-up';
@@ -11,11 +10,13 @@ import MainLayout from "./MainLayout";
 import LocationPage from "./locationPage";
 import ScrollToTop from "./topScroller";
 import BookTablePage from "./bookTablePage";
-import ReservationsPage from "./reservationsPage";
 import ProtectedRoute from "./auth/ProtectedRoute";
 import MenuPage from "./menuPage";
 import Alert from "./alert";
 import { AlertProvider } from "./alert/AlertContext";
+import AdminReportsPage from "./reservationsPage/admin";
+import WaiterReservationsPage from "./reservationsPage/waiter/WaiterReservationsPage";
+import CustomerReservationsPage from "./reservationsPage/customer/CustomerReservationsPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -43,7 +44,9 @@ function App() {
                 <Route path='/menu' element={<MenuPage/>}/>
 
                 <Route element={<ProtectedRoute/>}>
-                  <Route path='/reservations' element={<ReservationsPage/>}/>
+                  <Route path='/reservations' element={<CustomerReservationsPage/>}/>
+                  <Route path='/waiter/reservations' element={<WaiterReservationsPage/>}/>
+                  <Route path='/admin/reports' element={<AdminReportsPage/>}/>
                 </Route>
               </Route>
 
@@ -56,8 +59,6 @@ function App() {
             </Routes>
 
           </BrowserRouter>
-
-          <ReactQueryDevtools initialIsOpen={false}/>
         </AlertProvider>
       </AuthProvider>
     </QueryClientProvider>

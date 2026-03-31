@@ -1,11 +1,9 @@
 import banner from './banner.png'
 import logoIcon from './logoIcon.svg';
 import Cookies from "js-cookie";
-import CustomerReservationsList from "./CustomerReservationsList";
-import WaiterReservationsList from "./WaiterReservationsList";
 import useReservationActions from "./useReservationActions";
 
-const ReservationsPage = () => {
+const GreenHeaderPageTemplate = ({ children }) => {
   const { formatUserType } = useReservationActions();
 
   const username = Cookies.get('username');
@@ -21,15 +19,9 @@ const ReservationsPage = () => {
         <img src={logoIcon} alt="Logo Icon"/>
       </div>
 
-      {role === 'Customer' && (
-        <CustomerReservationsList/>
-      )}
-
-      {role === 'Waiter' && (
-        <WaiterReservationsList/>
-      )}
+      {children}
     </div>
   );
 };
 
-export default ReservationsPage;
+export default GreenHeaderPageTemplate;

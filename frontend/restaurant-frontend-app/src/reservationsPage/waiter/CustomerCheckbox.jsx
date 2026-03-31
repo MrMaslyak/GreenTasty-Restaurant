@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import InputTemplate from "../auth/input-template";
-import { useCustomerSearch } from "./api";
-import SmallLoader from "./SmallLoader";
+import InputTemplate from "../../auth/input-template";
+import { useCustomerSearch } from "../api";
+import SmallLoader from "../SmallLoader";
 
 const useDebounce = (value, delay) => {
   const [debouncedValue, setDebouncedValue] = useState(value);

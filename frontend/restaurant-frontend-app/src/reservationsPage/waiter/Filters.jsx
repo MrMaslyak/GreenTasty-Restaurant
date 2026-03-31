@@ -1,9 +1,9 @@
 import { useState } from "react";
-import DatePickerInput from "../bookTablePage/inputs/DatePickerInput";
-import TimeSelectInput from "../bookTablePage/inputs/TimeSelectInput";
-import LocationSelect from "../bookTablePage/inputs/LocationSelect";
-import zoom from './icons/zoom.svg';
-import { getAvailableTimeSlots } from "../bookTablePage/index";
+import DatePickerInput from "../../bookTablePage/inputs/DatePickerInput";
+import TimeSelectInput from "../../bookTablePage/inputs/TimeSelectInput";
+import DropDownSelect from "../../bookTablePage/inputs/DropDownSelect";
+import zoom from '../icons/zoom.svg';
+import { getAvailableTimeSlots } from "../../bookTablePage";
 import { date } from "zod";
 
 const Filters = ({ filters, setFilters, onApply }) => {
@@ -70,8 +70,8 @@ const Filters = ({ filters, setFilters, onApply }) => {
         isWorkable={true}
         availableTimeSlots={availableTimeSlots}
       />
-      <LocationSelect
-        isTableFilter={true}
+      <DropDownSelect
+        notShowLocationIcon={true}
         value={filters.tableNumber}
         onChange={(id) => updateFilter('tableNumber', id)}
         isOpen={openDropdown === 'table'}

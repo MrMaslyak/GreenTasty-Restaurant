@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import dropDownArrow from './dropDownArrow.svg';
 
-const SortDropdown = ({ value, onChange, options, width }) => {
+const SortDropdown = ({ value, onChange, options, width, forAdmin }) => {
   const [isOpen, setIsOpen] = useState(false);
 
-  const selectedLabel = options.find(opt => opt.value === value)?.label;
+  const selectedLabel = options.find(opt => opt.value === value)?.label || forAdmin ? 'Download' : '';
 
   return (
     <div className="relative text-nowrap">
