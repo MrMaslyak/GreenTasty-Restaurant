@@ -20,18 +20,15 @@ public class SesService {
         this.senderEmail = System.getenv("SES_SENDER_EMAIL");
     }
 
-    public void sendReportEmail(String recipient, Map<String, byte[]> reports) {
-        if (reports == null || reports.isEmpty()) return;
+    public void sendReportEmail(String recipient, String fileKey, byte[] fileBytes) {
+        if (fileBytes == null || fileBytes.length == 0) return;
 
         String boundary = "Boundary_" + UUID.randomUUID();
 
-        boolean hasWeekly = reports.keySet().stream().anyMatch(k -> isWeekly(k));
-        boolean hasCustom = reports.keySet().stream().anyMatch(k -> !isWeekly(k));
-        String subject = hasWeekly && hasCustom ? "Weekly & Custom Reports"
-                : hasWeekly ? "Weekly Reports"
-                : "Custom Reports";
+        boolean isWeeklyReport = isWeekly(fileKey);
+        String subject = isWeeklyReport ? "Weekly Reports" : "Custom Reports";
 
-        String htmlBody = buildHtmlBody(hasWeekly, hasCustom, reports.keySet());
+        String htmlBody = buildHtmlBody(isWeeklyReport, !isWeeklyReport, Set.of(fileKey));
 
         StringBuilder raw = new StringBuilder();
         raw.append("From: Restaurant Reports <").append(senderEmail).append(">\n")
@@ -42,23 +39,21 @@ public class SesService {
                 .append("MIME-Version: 1.0\n")
                 .append("Content-Type: multipart/mixed; boundary=\"").append(boundary).append("\"\n\n")
 
-                // HTML частина
+
                 .append("--").append(boundary).append("\n")
                 .append("Content-Type: text/html; charset=UTF-8\n\n")
                 .append(htmlBody).append("\n\n");
 
-        // кожен файл — окрема MIME частина
-        for (Map.Entry<String, byte[]> entry : reports.entrySet()) {
-            String fileName   = entry.getKey().substring(entry.getKey().lastIndexOf("/") + 1);
-            String encoded    = Base64.getEncoder().encodeToString(entry.getValue());
-            String contentType = resolveContentType(fileName);
+        String fileName    = fileKey.substring(fileKey.lastIndexOf("/") + 1);
+        String encoded     = Base64.getEncoder().encodeToString(fileBytes);
+        String contentType = resolveContentType(fileName);
 
-            raw.append("--").append(boundary).append("\n")
+        raw.append("--").append(boundary).append("\n")
                     .append("Content-Type: ").append(contentType).append("\n")
                     .append("Content-Transfer-Encoding: base64\n")
                     .append("Content-Disposition: attachment; filename=\"").append(fileName).append("\"\n\n")
                     .append(encoded).append("\n");
-        }
+
 
         raw.append("--").append(boundary).append("--");
 
