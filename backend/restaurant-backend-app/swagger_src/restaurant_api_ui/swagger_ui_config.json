@@ -1,1 +1,1 @@
-{"name": "restaurant_api_ui", "resource_type": "swagger_ui", "path_to_spec": "export/openapi.json", "target_bucket": "tm5-team-5-swagger-bucket-dev", "deployment_package": "swagger_ui_restaurant_api_ui.zip"}
+{"name": "restaurant_api_ui", "resource_type": "swagger_ui", "path_to_spec": "export/openapi.json", "target_bucket": "team-5-swagger-bucket", "deployment_package": "swagger_ui_restaurant_api_ui.zip"}
