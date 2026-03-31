@@ -1,4 +1,4 @@
-package com.restaurantbackendapp.handler.Unit;
+package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.LambdaLogger;
@@ -213,6 +213,72 @@ class CreateClientReservationHandlerTest {
     @Test
     void shouldHaveCorrectPath() {
         assertEquals("/bookings/client", handler.path());
+    }
+
+    @Test
+    void shouldReturn401WhenCustomerIdIsMissingFromToken() throws Exception {
+        // Build a token that has the role but NO email claim
+        String payload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("{\"cognito:groups\":[\"CUSTOMER\"]}".getBytes());
+        String jwt = "header." + payload + ".signature";
+
+        ReservationClientRequest req = validRequest(futureDate(7));
+        APIGatewayProxyRequestEvent request = buildRequest(jwt, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(401, response.getStatusCode());
+        assertTrue(response.getBody().contains("Unauthorized") || response.getBody().contains("No email claim"));
+        verifyNoInteractions(reservationService);
+    }
+
+    @Test
+    void shouldReturn401WhenCustomerIdIsEmpty() throws Exception {
+        // Build a token with an empty email string
+        String payload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(("{\"email\":\"\", \"cognito:groups\":[\"CUSTOMER\"]}").getBytes());
+        String jwt = "header." + payload + ".signature";
+
+        ReservationClientRequest req = validRequest(futureDate(7));
+        APIGatewayProxyRequestEvent request = buildRequest(jwt, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(401, response.getStatusCode());
+        assertTrue(response.getBody().contains("Unauthorized"));
+    }
+
+    @Test
+    void shouldReturn403WhenUserRoleIsWaiter() throws Exception {
+        // Build a token specifically for a WAITER
+        String payload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(("{\"email\":\"waiter@example.com\", \"cognito:groups\":[\"WAITER\"]}").getBytes());
+        String jwt = "header." + payload + ".signature";
+
+        ReservationClientRequest req = validRequest(futureDate(7));
+        APIGatewayProxyRequestEvent request = buildRequest(jwt, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(403, response.getStatusCode());
+        assertTrue(response.getBody().contains("Only customer can access this endpoint"));
+        verifyNoInteractions(reservationService);
+    }
+
+    @Test
+    void shouldReturn403WhenUserRoleIsAdmin() throws Exception {
+        // Build a token specifically for an ADMIN
+        String payload = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(("{\"email\":\"admin@example.com\", \"cognito:groups\":[\"ADMIN\"]}").getBytes());
+        String jwt = "header." + payload + ".signature";
+
+        ReservationClientRequest req = validRequest(futureDate(7));
+        APIGatewayProxyRequestEvent request = buildRequest(jwt, req);
+
+        APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of());
+
+        assertEquals(403, response.getStatusCode());
+        verifyNoInteractions(reservationService);
     }
 
     // ── helpers ────────────────────────────────────────────────────────────────
