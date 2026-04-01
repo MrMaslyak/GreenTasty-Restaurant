@@ -845,7 +845,7 @@
               "type": "string",
               "format": "date"
             },
-            "example": "2026-03-11"
+            "example": "2026-04-03"
           },
           {
             "name": "time",
@@ -931,10 +931,10 @@
           "Bookings"
         ],
         "summary": "Create a table reservation",
-        "description": "Books a table for the authenticated customer. Extracts the customer ID from the Authorization token and validates all required reservation fields. The system checks for booking conflicts with existing reservations.",
+        "description": "Books a table for the authenticated customer. Requires a valid Authorization token and CUSTOMER role. Request body is strictly parsed (unknown fields are rejected). Validates required fields, date/time format, past time, guest count, table capacity, and table availability.",
         "operationId": "bookTable",
         "requestBody": {
-          "description": "Reservation request parameters",
+          "description": "Reservation request parameters for a customer booking",
           "content": {
             "application/json": {
               "schema": {
@@ -943,7 +943,7 @@
               "example": {
                 "locationId": "loc-001",
                 "tableNumber": "1",
-                "date": "2026-03-11",
+                "date": "2026-04-03",
                 "guestsNumber": "4",
                 "timeFrom": "12:15",
                 "timeTo": "14:00"
@@ -959,12 +959,22 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CreateReservationResponse"
+                },
+                "example": {
+                  "reservationId": "0c48d2c6-f27a-4686-b264-c2f9f34fca31",
+                  "customerId": "customer@example.com",
+                  "waiterId": "waiter-001",
+                  "tableId": "tbl-001",
+                  "date": "2026-04-03",
+                  "time": "12:15-14:00",
+                  "guests": 4,
+                  "status": "RESERVED"
                 }
               }
             }
           },
           "400": {
-            "description": "Missing required fields or invalid tableNumber",
+            "description": "Bad Request (validation error or unknown JSON field)",
             "content": {
               "application/json": {
                 "schema": {
@@ -973,12 +983,42 @@
                 "examples": {
                   "Missing Fields": {
                     "value": {
-                      "message": "Missing required fields"
+                      "message": "Missing required fields in reservation request"
                     }
                   },
-                  "Invalid Number": {
+                  "Invalid Table Number": {
                     "value": {
                       "message": "tableNumber must be a valid number"
+                    }
+                  },
+                  "Invalid Guests Number": {
+                    "value": {
+                      "message": "Guests count must be a valid positive number."
+                    }
+                  },
+                  "Invalid Date Time Format": {
+                    "value": {
+                      "message": "Invalid date or time format. Expected YYYY-MM-DD and HH:mm"
+                    }
+                  },
+                  "Past Reservation Time": {
+                    "value": {
+                      "message": "Reservation time cannot be in the past"
+                    }
+                  },
+                  "Invalid Time Slot": {
+                    "value": {
+                      "message": "Invalid time slot"
+                    }
+                  },
+                  "Capacity Too Low": {
+                    "value": {
+                      "message": "Table capacity is not enough for 6 guests"
+                    }
+                  },
+                  "Unknown Field": {
+                    "value": {
+                      "message": "Unknown field \"status\" in the query. Allowed fields: locationId, tableNumber, date, guestsNumber, timeFrom, timeTo."
                     }
                   }
                 }
@@ -986,14 +1026,31 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Unauthorized (missing/invalid/expired token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "value": {
+                      "message": "Unauthorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (user is not a CUSTOMER)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MessageResponse"
                 },
                 "example": {
-                  "message": "Unauthorized"
+                  "message": "Forbidden: Only customer can access this endpoint."
                 }
               }
             }
@@ -1037,8 +1094,8 @@
         "tags": [
           "Bookings"
         ],
-        "summary": "Create a table reservation by Waiter",
-        "description": "Allows a staff member (WAITER) to book a table for either a registered customer or an anonymous walk-in guest. Extracts the waiter ID from the Authorization token, validates the staff role, and checks for booking conflicts.",
+        "summary": "Create a table reservation by waiter",
+        "description": "Allows an authenticated WAITER to create a reservation for either a registered customer (`clientType=CUSTOMER`) or a waiter-created anonymous booking (`clientType=WAITER`). Requires a valid Authorization token with email and cognito:groups claims. Request body is strictly parsed (unknown fields are rejected). Validates required fields, date/time format, past time, guest count, table capacity, and table availability.",
         "operationId": "bookTableByWaiter",
         "requestBody": {
           "description": "Reservation request parameters for a waiter-initiated booking",
@@ -1047,15 +1104,30 @@
               "schema": {
                 "$ref": "#/components/schemas/ReservationWaiterRequest"
               },
-              "example": {
-                "clientType": "CUSTOMER",
-                "customerId": "client@example.com",
-                "locationId": "loc-001",
-                "tableNumber": "1",
-                "date": "2026-03-11",
-                "guestsNumber": "4",
-                "timeFrom": "12:15",
-                "timeTo": "14:00"
+              "examples": {
+                "Customer Reservation": {
+                  "value": {
+                    "clientType": "CUSTOMER",
+                    "customerId": "client@example.com",
+                    "locationId": "loc-001",
+                    "tableNumber": "1",
+                    "date": "2026-04-03",
+                    "guestsNumber": "4",
+                    "timeFrom": "12:15",
+                    "timeTo": "14:00"
+                  }
+                },
+                "Waiter Anonymous Reservation": {
+                  "value": {
+                    "clientType": "WAITER",
+                    "locationId": "loc-001",
+                    "tableNumber": "5",
+                    "date": "2026-04-03",
+                    "guestsNumber": "2",
+                    "timeFrom": "15:00",
+                    "timeTo": "16:30"
+                  }
+                }
               }
             }
           },
@@ -1068,12 +1140,38 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CreateReservationResponse"
+                },
+                "examples": {
+                  "Customer Reservation": {
+                    "value": {
+                      "reservationId": "f5b1ba95-aedc-43a9-a43e-5f4c4ef31d01",
+                      "customerId": "client@example.com",
+                      "waiterId": "waiter-001",
+                      "tableId": "tbl-001",
+                      "date": "2026-04-03",
+                      "time": "12:15-14:00",
+                      "guests": 4,
+                      "status": "RESERVED"
+                    }
+                  },
+                  "Waiter Anonymous Reservation": {
+                    "value": {
+                      "reservationId": "a3ab676f-d855-4e64-85f8-47de53087d7e",
+                      "customerId": "WAITER",
+                      "waiterId": "waiter-001",
+                      "tableId": "tbl-005",
+                      "date": "2026-04-03",
+                      "time": "15:00-16:30",
+                      "guests": 2,
+                      "status": "RESERVED"
+                    }
+                  }
                 }
               }
             }
           },
           "400": {
-            "description": "Bad Request (Missing fields, invalid date, or missing client type)",
+            "description": "Bad Request (validation error or unknown JSON field)",
             "content": {
               "application/json": {
                 "schema": {
@@ -1085,14 +1183,24 @@
                       "message": "customerType is required for waiter reservations."
                     }
                   },
+                  "Missing Fields": {
+                    "value": {
+                      "message": "Missing required fields in reservation request"
+                    }
+                  },
+                  "Invalid Guests Number": {
+                    "value": {
+                      "message": "Guests count must be a valid positive number."
+                    }
+                  },
                   "Invalid Date Format": {
                     "value": {
                       "message": "Invalid date or time format. Expected YYYY-MM-DD and HH:mm"
                     }
                   },
-                  "Missing Fields": {
+                  "Unknown Field": {
                     "value": {
-                      "message": "Missing required fields in reservation request"
+                      "message": "Unknown field \"unknownField\" in the query. Allowed fields: locationId, tableNumber, date, guestsNumber, timeFrom, timeTo, clientType, customerId."
                     }
                   }
                 }
@@ -1100,27 +1208,50 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Unauthorized (missing/invalid token or missing required claims)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MessageResponse"
                 },
-                "example": {
-                  "message": "Unauthorized"
+                "examples": {
+                  "Authorization Header Missing": {
+                    "value": {
+                      "message": "Authorization header is required"
+                    }
+                  },
+                  "Invalid JWT": {
+                    "value": {
+                      "message": "Invalid JWT format"
+                    }
+                  },
+                  "Email Claim Missing": {
+                    "value": {
+                      "message": "No email claim in token"
+                    }
+                  }
                 }
               }
             }
           },
           "403": {
-            "description": "Forbidden (User is not a WAITER)",
+            "description": "Forbidden (user is not a WAITER or waiter-specific access denied)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MessageResponse"
                 },
-                "example": {
-                  "message": "Forbidden: Only staff can access this endpoint."
+                "examples": {
+                  "Role Forbidden": {
+                    "value": {
+                      "message": "Forbidden: Only staff can access this endpoint."
+                    }
+                  },
+                  "Service Access Denied": {
+                    "value": {
+                      "message": "Table belongs to another waiter"
+                    }
+                  }
                 }
               }
             }
@@ -1147,6 +1278,117 @@
                 },
                 "example": {
                   "message": "This table is already booked for the selected time"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ]
+      }
+    },
+    "/customers/options": {
+      "get": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Search customer options for waiter booking",
+        "description": "Returns a list of customer options (email, firstName, lastName) for staff-assisted bookings. Requires a valid Authorization token and WAITER or ADMIN role. Supports optional case-insensitive search by customer name or email. If the search query is missing, blank, or shorter than 3 characters, an empty array is returned.",
+        "operationId": "getCustomerOptions",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Optional customer search text (name or email).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "ByName": {
+                "value": "John"
+              },
+              "ByEmail": {
+                "value": "john.smith@example.com"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved customer options",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerSearchResponse"
+                  }
+                },
+                "examples": {
+                  "MatchedCustomers": {
+                    "value": [
+                      {
+                        "email": "john.smith@example.com",
+                        "firstName": "John",
+                        "lastName": "Smith"
+                      }
+                    ]
+                  },
+                  "EmptyResult": {
+                    "value": []
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Invalid search criteria"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized (missing, invalid, or expired token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "value": {
+                      "message": "Unauthorized"
+                    }
+                  },
+                  "InvalidToken": {
+                    "value": {
+                      "message": "Expired token"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (user is not WAITER or ADMIN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Forbidden: Only staff can access this endpoint."
                 }
               }
             }
@@ -1226,19 +1468,6 @@
                       "message": "Token is expired or invalid."
                     }
                   }
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Internal Server Error.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MessageResponse"
-                },
-                "example": {
-                  "message": "Internal Server Error"
                 }
               }
             }
@@ -2188,8 +2417,23 @@
           }
         }
       },
+      "CustomerSearchResponse": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
+          }
+        }
+      },
       "ReservationClientRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "locationId": {
             "type": "string"
@@ -2214,6 +2458,7 @@
           "locationId",
           "tableNumber",
           "date",
+          "guestsNumber",
           "timeFrom",
           "timeTo"
         ]
@@ -2251,18 +2496,19 @@
       },
       "ReservationWaiterRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "clientType": {
             "type": "string",
             "enum": [
               "CUSTOMER",
-              "ANONYMOUS"
+              "WAITER"
             ],
-            "description": "Specify if the guest is a registered CUSTOMER or an ANONYMOUS walk-in."
+            "description": "Reservation client type. Use CUSTOMER for a registered customer booking or WAITER for a waiter-created anonymous booking."
           },
           "customerId": {
             "type": "string",
-            "description": "Required if clientType is CUSTOMER. The email ID of the user."
+            "description": "Customer email. Required when clientType is CUSTOMER. Ignored when clientType is WAITER."
           },
           "locationId": {
             "type": "string"
