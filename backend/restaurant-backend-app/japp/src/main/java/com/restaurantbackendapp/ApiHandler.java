@@ -45,13 +45,13 @@ public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, A
     private final ObjectMapper objectMapper;
     private final Router router;
 
-    ApiHandler() {
+    public ApiHandler() {
         LambdaComponent lambdaComponent = DaggerLambdaComponent.create();
         this.router = lambdaComponent.router();
         this.objectMapper = lambdaComponent.objectMapper();
     }
 
-    ApiHandler(Router router, ObjectMapper objectMapper) {
+    public ApiHandler(Router router, ObjectMapper objectMapper) {
         this.router = router;
         this.objectMapper = objectMapper;
     }

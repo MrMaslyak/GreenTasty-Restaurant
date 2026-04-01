@@ -20,13 +20,21 @@ public class StaffService {
     }
 
     public WaiterWithRateResponse getWaiterById(String id) {
-        if (id == null || id.isEmpty())
+        System.out.println("[DEBUG Service] Checking for Waiter ID: '" + id + "'");
+
+        if (id == null || id.isEmpty()) {
+            System.out.println("[DEBUG Service] ID was null or empty. Throwing exception.");
             throw new IllegalArgumentException("id is null or empty");
+        }
 
         Optional<WaiterResponse> response = staffRepository.getWaiterById(id);
-        if (response.isEmpty())
-            throw new IllegalArgumentException("response is null or empty");
 
+        if (response.isEmpty()) {
+            System.out.println("[DEBUG Service] Repository returned empty Optional for ID: " + id);
+            throw new IllegalArgumentException("response is null or empty");
+        }
+
+        System.out.println("[DEBUG Service] Waiter successfully found in DB.");
         WaiterResponse waiter = response.get();
 
         String firstName = waiter.firstName() == null ? "" : waiter.firstName();
