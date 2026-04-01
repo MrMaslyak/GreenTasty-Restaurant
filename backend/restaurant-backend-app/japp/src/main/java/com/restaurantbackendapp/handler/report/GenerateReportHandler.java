@@ -128,6 +128,7 @@ public class GenerateReportHandler implements RouteHandler {
                 sesService.sendReportEmail(managerEmail, fileAttachments);
             }
             catch (Exception e){
+                context.getLogger().log("managerEmail: " + System.getenv("SES_SENDER_EMAIL"));
                 context.getLogger().log("Exception: " + e.getMessage());
             }
 
