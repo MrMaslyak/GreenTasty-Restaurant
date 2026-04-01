@@ -17,6 +17,7 @@ import { AlertProvider } from "./alert/AlertContext";
 import AdminReportsPage from "./reservationsPage/admin";
 import WaiterReservationsPage from "./reservationsPage/waiter/WaiterReservationsPage";
 import CustomerReservationsPage from "./reservationsPage/customer/CustomerReservationsPage";
+import AdminMenuPage from "./reservationsPage/admin/AdminMenuPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -47,6 +48,7 @@ function App() {
                   <Route path='/reservations' element={<CustomerReservationsPage/>}/>
                   <Route path='/waiter/reservations' element={<WaiterReservationsPage/>}/>
                   <Route path='/admin/reports' element={<AdminReportsPage/>}/>
+                  <Route path='/admin/menu' element={<AdminMenuPage/>}/>
                 </Route>
               </Route>
 

@@ -18,6 +18,7 @@ export const NAVIGATION_CONFIG = {
   ],
   ADMIN: [
     { id: 'reports', label: 'Reports', path: '/admin/reports' },
+    { id: 'adminMenu', label: 'Menu', path: '/admin/menu' },
   ]
 };
 

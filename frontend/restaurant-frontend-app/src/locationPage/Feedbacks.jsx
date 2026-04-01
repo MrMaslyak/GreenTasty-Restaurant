@@ -112,7 +112,7 @@ const Feedbacks = ({ locationId }) => {
 
                   </div>
 
-                  <div className='p-6 pt-0 w-full flex items-center justify-center gap-2'>
+                  <div className='p-6 pt-0 w-full flex items-center gap-2'>
                     <p className='text-body'>
                       {feedback.comment || 'No comment provided.'}
                     </p>
