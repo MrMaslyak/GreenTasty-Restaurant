@@ -192,12 +192,28 @@ public class ReservationService {
             throw new IllegalArgumentException("Only reservations with status RESERVED can be modified");
         }
 
-        if (fields.timeFrom() == null || fields.timeTo() == null ||
-                fields.date() == null || fields.guestsNumber() == null)
+        // 1. We no longer require fields.date() since it cannot be changed
+        if (fields.timeFrom() == null || fields.timeTo() == null || fields.guestsNumber() == null) {
             throw new IllegalArgumentException("Reservation fields can't be null or empty");
+        }
 
+        // 2. Check if the EXISTING reservation is locked (less than 30 mins away)
+        LocalDateTime existingStartTime = LocalDateTime.parse(
+                existing.startTime, DateTimeFormatter.ISO_DATE_TIME
+        );
+        if (LocalDateTime.now().isAfter(existingStartTime.minusMinutes(30))) {
+            throw new IllegalArgumentException("Modification is not allowed less than 30 minutes before reservation time");
+        }
+
+        // 3. Force the date to be the EXISTING date from the database
+        String date = extractDate(existing.startTime);
         LocalTime timeFrom = parseTime(fields.timeFrom());
         LocalTime timeTo = timeFrom.plusMinutes(RestaurantConstants.TIME_TO_EAT_MIN);
+
+        // 4. Ensure the newly requested time (on the existing date) is not in the past
+        if (DateUtils.isDateInPast(date, fields.timeFrom())) {
+            throw new IllegalArgumentException("New reservation time cannot be in the past");
+        }
 
         LocalTime opening = LocalTime.of(RestaurantConstants.WORK_START_HOUR, 0);
         LocalTime closing = LocalTime.of(RestaurantConstants.WORK_END_HOUR, 0);
@@ -217,12 +233,7 @@ public class ReservationService {
             throw new IllegalArgumentException("Guests count must be a valid number.");
         }
 
-        String date = extractDate(existing.startTime);
         String timeToStr = timeTo.format(DateTimeFormatter.ofPattern("HH:mm"));
-
-        if (isTooLateToModify(date, fields.timeFrom())) {
-            throw new IllegalArgumentException("Modification is not allowed less than 30 minutes before reservation time");
-        }
 
         RestaurantTable table = tableRepository.findById(existing.tableId)
                 .orElseThrow(() -> new ItemNotFoundException("Table not found"));

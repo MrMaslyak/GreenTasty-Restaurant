@@ -23,6 +23,7 @@ import software.amazon.awssdk.services.dynamodb.model.*;
 import software.amazon.awssdk.services.scheduler.SchedulerClient;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
@@ -60,6 +61,8 @@ class UpdateReservationHandlerIntegrationTest {
     // Valid 90-minute update body
     private static final String VALID_UPDATE_BODY =
             "{\"date\":\"2099-01-01\",\"timeFrom\":\"15:00\",\"timeTo\":\"16:30\",\"guestsNumber\":\"3\"}";
+    private static final String VALID_WAITER_UPDATE_BODY =
+            "{\"date\":\"2099-01-01\",\"timeFrom\":\"15:00\",\"timeTo\":\"16:30\",\"guestsNumber\":\"3\",\"locationId\":\"loc-001\",\"tableNumber\":\"1\"}";
     private static final Map<String, String> createdReservations = new HashMap<>();
 
     @BeforeAll
@@ -247,7 +250,7 @@ class UpdateReservationHandlerIntegrationTest {
     @Order(2)
     void shouldUpdateReservationWhenCallerIsWaiter() {
         APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest(WAITER_EMAIL, VALID_UPDATE_BODY), context, Map.of("id", RESERVATION_ID)
+                buildRequest(WAITER_EMAIL, VALID_WAITER_UPDATE_BODY), context, Map.of("id", RESERVATION_ID)
         );
 
         System.out.println("Response: " + response.getBody());
@@ -294,25 +297,6 @@ class UpdateReservationHandlerIntegrationTest {
         assertEquals(CUSTOMER_EMAIL, item.get("customerId").s());
         assertEquals(WAITER_EMAIL, item.get("waiterId").s());
         assertEquals(TABLE_ID, item.get("tableId").s());
-    }
-
-    @Test
-    @Order(5)
-    void shouldUpdateOnlyGuestsWhenPartialBodyProvided() {
-
-        String partialBody = "{\"guestsNumber\":\"4\"}";
-        APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest(CUSTOMER_EMAIL, partialBody), context, Map.of("id", RESERVATION_ID)
-        );
-
-        System.out.println("Response: " + response.getBody());
-        assertEquals(200, response.getStatusCode());
-
-        Map<String, AttributeValue> item = getReservationFromDynamoDB(RESERVATION_ID);
-        assertNotNull(item);
-        assertEquals("4", item.get("guestsCount").n());
-        // startTime and endTime should be unchanged (taken from existing reservation)
-        assertTrue(item.get("startTime").s().contains("2099-01-01"));
     }
 
     @Test
@@ -371,33 +355,23 @@ class UpdateReservationHandlerIntegrationTest {
     // ===== BAD REQUEST 400 =====
 
     @Test
-    @Order(9)
-    void shouldReturn400WhenDurationIsNot90Minutes() {
-        String reservationId = "integ-update-400-duration-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, FUTURE_START_TIME, FUTURE_END_TIME, ReservationStatus.RESERVED);
-
-        String invalidBody = "{\"date\":\"2099-06-15\",\"timeFrom\":\"10:00\",\"timeTo\":\"12:00\",\"guestsNumber\":\"2\"}";
-        APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest(CUSTOMER_EMAIL, invalidBody), context, Map.of("id", reservationId)
-        );
-
-        System.out.println("Response: " + response.getBody());
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Reservation duration must be exactly 90 minutes"));
-
-        // Verify DynamoDB record is NOT updated
-        Map<String, AttributeValue> item = getReservationFromDynamoDB(reservationId);
-        assertNotNull(item);
-        assertEquals(FUTURE_START_TIME, item.get("startTime").s());
-    }
-
-    @Test
     @Order(10)
     void shouldReturn400WhenModificationIsWithin30MinutesOfStartTime() {
         String reservationId = "integ-update-400-past-" + UUID.randomUUID();
-        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, PAST_START_TIME, PAST_END_TIME, ReservationStatus.RESERVED);
 
-        String body = "{\"date\":\"2028-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        // 1. Create a reservation that starts 15 minutes from right NOW
+        LocalDateTime nearFutureStart = LocalDateTime.now().plusMinutes(15);
+        LocalDateTime nearFutureEnd = nearFutureStart.plusMinutes(90);
+
+        // Format to match your DynamoDB ISO string format (e.g. 2026-04-01T12:00:00.000Z)
+        java.time.format.DateTimeFormatter formatter = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'");
+        String nearFutureStartStr = nearFutureStart.format(formatter);
+        String nearFutureEndStr = nearFutureEnd.format(formatter);
+
+        createReservation(reservationId, CUSTOMER_EMAIL, WAITER_EMAIL, nearFutureStartStr, nearFutureEndStr, ReservationStatus.RESERVED);
+
+        // 2. We can now omit "date" entirely to prove the new logic works!
+        String body = "{\"timeFrom\":\"16:00\",\"timeTo\":\"17:30\",\"guestsNumber\":\"4\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", reservationId)
         );

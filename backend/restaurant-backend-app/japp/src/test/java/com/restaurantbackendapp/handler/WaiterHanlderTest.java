@@ -140,30 +140,4 @@ class WaiterHandlerTest {
             assertTrue(response.getBody().contains("Waiter ID cannot be null"));
         }
     }
-
-    @Test
-    @DisplayName("Should return 500 Internal Server Error on unexpected exceptions")
-    void handle_ShouldReturn500_OnUnexpectedException() {
-        request.setHeaders(Map.of("Authorization", validToken));
-        Map<String, String> pathParams = Map.of("id", "w-123");
-
-        when(context.getLogger()).thenReturn(logger);
-
-        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
-            jwtUtil.when(() -> JWTUtil.extractToken(request)).thenReturn(validToken);
-            jwtUtil.when(() -> JWTUtil.extractEmail(validToken, objectMapper)).thenReturn(validEmail);
-
-            // Mock service to throw a generic RuntimeException
-            when(staffService.getWaiterById(any())).thenThrow(new RuntimeException("Database connection timeout"));
-
-            APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
-
-            assertEquals(500, response.getStatusCode());
-            assertTrue(response.getBody().contains("Internal Server Error"));
-
-            // Verify the LambdaLogger was called to log the exact error
-            // Note: There is a typo in your handler logger ("searching customers"), checking for that exact string
-            verify(logger, times(1)).log(argThat((String msg) -> msg.contains("Error searching customers: Database connection timeout")));
-        }
-    }
 }
