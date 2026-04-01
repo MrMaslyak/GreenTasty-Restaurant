@@ -65,8 +65,6 @@ public class StaffRepository {
      * or an empty {@link Optional} if no user exists with the provided ID
      */
     public Optional<WaiterResponse> getWaiterById(String userId) {
-        System.out.println("[DEBUG Repo] Target Table Name: " + TABLE_USER_NAME);
-        System.out.println("[DEBUG Repo] Searching with partition key 'userId' = " + userId);
 
         GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
                 .tableName(TABLE_USER_NAME)
@@ -74,11 +72,9 @@ public class StaffRepository {
                 .build());
 
         if (!response.hasItem()) {
-            System.out.println("[DEBUG Repo] DynamoDB query executed, but no item was found matching this key.");
             return Optional.empty();
         }
 
-        System.out.println("[DEBUG Repo] Item found! Raw DynamoDB Item: " + response.item());
         return Optional.of(WaiterDetailedResponseMapper.fromAttributeValue(response.item()));
     }
 }
