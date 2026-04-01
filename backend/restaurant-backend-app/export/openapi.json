@@ -845,7 +845,7 @@
               "type": "string",
               "format": "date"
             },
-            "example": "2026-03-11"
+            "example": "2026-04-03"
           },
           {
             "name": "time",
@@ -931,10 +931,10 @@
           "Bookings"
         ],
         "summary": "Create a table reservation",
-        "description": "Books a table for the authenticated customer. Extracts the customer ID from the Authorization token and validates all required reservation fields. The system checks for booking conflicts with existing reservations.",
+        "description": "Books a table for the authenticated customer. Requires a valid Authorization token and CUSTOMER role. Request body is strictly parsed (unknown fields are rejected). Validates required fields, date/time format, past time, guest count, table capacity, and table availability.",
         "operationId": "bookTable",
         "requestBody": {
-          "description": "Reservation request parameters",
+          "description": "Reservation request parameters for a customer booking",
           "content": {
             "application/json": {
               "schema": {
@@ -943,7 +943,7 @@
               "example": {
                 "locationId": "loc-001",
                 "tableNumber": "1",
-                "date": "2026-03-11",
+                "date": "2026-04-03",
                 "guestsNumber": "4",
                 "timeFrom": "12:15",
                 "timeTo": "14:00"
@@ -959,12 +959,22 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CreateReservationResponse"
+                },
+                "example": {
+                  "reservationId": "0c48d2c6-f27a-4686-b264-c2f9f34fca31",
+                  "customerId": "customer@example.com",
+                  "waiterId": "waiter-001",
+                  "tableId": "tbl-001",
+                  "date": "2026-04-03",
+                  "time": "12:15-14:00",
+                  "guests": 4,
+                  "status": "RESERVED"
                 }
               }
             }
           },
           "400": {
-            "description": "Missing required fields or invalid tableNumber",
+            "description": "Bad Request (validation error or unknown JSON field)",
             "content": {
               "application/json": {
                 "schema": {
@@ -973,12 +983,42 @@
                 "examples": {
                   "Missing Fields": {
                     "value": {
-                      "message": "Missing required fields"
+                      "message": "Missing required fields in reservation request"
                     }
                   },
-                  "Invalid Number": {
+                  "Invalid Table Number": {
                     "value": {
                       "message": "tableNumber must be a valid number"
+                    }
+                  },
+                  "Invalid Guests Number": {
+                    "value": {
+                      "message": "Guests count must be a valid positive number."
+                    }
+                  },
+                  "Invalid Date Time Format": {
+                    "value": {
+                      "message": "Invalid date or time format. Expected YYYY-MM-DD and HH:mm"
+                    }
+                  },
+                  "Past Reservation Time": {
+                    "value": {
+                      "message": "Reservation time cannot be in the past"
+                    }
+                  },
+                  "Invalid Time Slot": {
+                    "value": {
+                      "message": "Invalid time slot"
+                    }
+                  },
+                  "Capacity Too Low": {
+                    "value": {
+                      "message": "Table capacity is not enough for 6 guests"
+                    }
+                  },
+                  "Unknown Field": {
+                    "value": {
+                      "message": "Unknown field \"status\" in the query. Allowed fields: locationId, tableNumber, date, guestsNumber, timeFrom, timeTo."
                     }
                   }
                 }
@@ -986,14 +1026,31 @@
             }
           },
           "401": {
-            "description": "Unauthorized",
+            "description": "Unauthorized (missing/invalid/expired token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "value": {
+                      "message": "Unauthorized"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (user is not a CUSTOMER)",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MessageResponse"
                 },
                 "example": {
-                  "message": "Unauthorized"
+                  "message": "Forbidden: Only customer can access this endpoint."
                 }
               }
             }
@@ -1052,7 +1109,7 @@
                 "customerId": "client@example.com",
                 "locationId": "loc-001",
                 "tableNumber": "1",
-                "date": "2026-03-11",
+                "date": "2026-04-03",
                 "guestsNumber": "4",
                 "timeFrom": "12:15",
                 "timeTo": "14:00"
@@ -2190,6 +2247,7 @@
       },
       "ReservationClientRequest": {
         "type": "object",
+        "additionalProperties": false,
         "properties": {
           "locationId": {
             "type": "string"
@@ -2214,6 +2272,7 @@
           "locationId",
           "tableNumber",
           "date",
+          "guestsNumber",
           "timeFrom",
           "timeTo"
         ]
