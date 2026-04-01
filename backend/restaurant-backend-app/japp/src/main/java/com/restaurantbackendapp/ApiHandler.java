@@ -42,11 +42,19 @@ import static com.syndicate.deployment.model.environment.ValueTransformer.USER_P
 })
 public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, APIGatewayProxyResponseEvent> {
 
-    private final LambdaComponent lambdaComponent = DaggerLambdaComponent.create();
-    private final ObjectMapper objectMapper = lambdaComponent.objectMapper();
-    private final Router router = lambdaComponent.router();
-    // Initial header setup for CORS
+    private final ObjectMapper objectMapper;
+    private final Router router;
 
+    ApiHandler() {
+        LambdaComponent lambdaComponent = DaggerLambdaComponent.create();
+        this.router = lambdaComponent.router();
+        this.objectMapper = lambdaComponent.objectMapper();
+    }
+
+    ApiHandler(Router router, ObjectMapper objectMapper) {
+        this.router = router;
+        this.objectMapper = objectMapper;
+    }
 
     /**
      * Main application entrypoint. Routes requests based on HTTP method and path.
@@ -63,7 +71,7 @@ public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, A
 
             if (resolvedRoute == null) {
                 String errorMsg = "Route not found: " + method + " " + path;
-                return createSimpleResponse(404, Map.of("message", errorMsg), objectMapper,  HttpHeaders.DEFAULT_CORS);
+                return createSimpleResponse(404, Map.of("message", errorMsg), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
             // Forward request to a handler
@@ -71,7 +79,7 @@ public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, A
             return handler.handle(request, context, resolvedRoute.pathParams());
         } catch (Exception e) {
             context.getLogger().log("Error: " + e.getMessage() + e.getClass().getName());
-            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HttpHeaders.DEFAULT_CORS);
         }
     }
 }

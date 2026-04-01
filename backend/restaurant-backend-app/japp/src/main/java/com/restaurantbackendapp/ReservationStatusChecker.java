@@ -3,13 +3,8 @@ package com.restaurantbackendapp;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.dto.ReservationAnalyticsPayload;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
-import com.restaurantbackendapp.model.response.FeedbackInformation;
-import com.restaurantbackendapp.repository.FeedbackRepository;
-import com.restaurantbackendapp.repository.OrderRepository;
-import com.restaurantbackendapp.repository.ReservationRepository;
 import com.restaurantbackendapp.service.AnalyticsPayloadBuilder;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
@@ -20,8 +15,6 @@ import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.GetQueueUrlRequest;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -57,6 +50,13 @@ public class ReservationStatusChecker implements RequestHandler<Map<String, Obje
         this.objectMapper = component.objectMapper();
 
         this.queueName = System.getenv("QUEUE_NAME");
+    }
+
+    ReservationStatusChecker(AnalyticsPayloadBuilder payloadBuilder, SqsClient sqsClient, ObjectMapper objectMapper, String queueName) {
+        this.payloadBuilder = payloadBuilder;
+        this.sqsClient = sqsClient;
+        this.objectMapper = objectMapper;
+        this.queueName = queueName;
     }
 
     @Override

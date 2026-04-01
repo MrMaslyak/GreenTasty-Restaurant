@@ -44,7 +44,13 @@ public class ReportsSender implements RequestHandler<Object, Void> {
 
         this.reportService = component.getReportService();
         this.sesService = component.getSesService();
-        this.s3Service = component.getS3Service(); // Додали S3Service
+        this.s3Service = component.getS3Service();
+    }
+
+    ReportsSender(ReportService reportService, SesService sesService, S3Service s3Service) {
+        this.reportService = reportService;
+        this.sesService = sesService;
+        this.s3Service = s3Service;
     }
 
     @Override
