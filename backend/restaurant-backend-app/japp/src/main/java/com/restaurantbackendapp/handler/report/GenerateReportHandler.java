@@ -24,10 +24,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
-@EnvironmentVariables(value = {
-        @EnvironmentVariable(key = "MANAGER_EMAIL", value = "${manager_email}"),
-        @EnvironmentVariable(key = "SES_SENDER_EMAIL", value = "${ses_sender_email}"),
-})
+
 public class GenerateReportHandler implements RouteHandler {
 
     private final ObjectMapper objectMapper;
@@ -118,14 +115,20 @@ public class GenerateReportHandler implements RouteHandler {
                 Map<String, byte[]> fileAttachments = new HashMap<>();
                 if (reportUrl.contains(".xlsx")) {
                     fileAttachments.put("custom_report.xlsx", s3Service.downloadFromS3("reports/custom_report.xlsx"));
+                    context.getLogger().log("xlsx downloaded");
                 }
                 if (reportUrl.contains(".pdf")) {
                     fileAttachments.put("custom_report.pdf", s3Service.downloadFromS3("reports/custom_report.pdf"));
+                    context.getLogger().log("pdf downloaded");
                 }
                 if (reportUrl.contains(".csv")) {
                     fileAttachments.put("custom_report.csv", s3Service.downloadFromS3("reports/custom_report.csv"));
+                    context.getLogger().log("csv downloaded");
                 }
+                context.getLogger().log("managerEmail: " + System.getenv("SES_SENDER_EMAIL") + " " +  managerEmail);
+
                 sesService.sendReportEmail(managerEmail, fileAttachments);
+                context.getLogger().log("email sent successfully");
             }
             catch (Exception e){
                 context.getLogger().log("managerEmail: " + System.getenv("SES_SENDER_EMAIL"));

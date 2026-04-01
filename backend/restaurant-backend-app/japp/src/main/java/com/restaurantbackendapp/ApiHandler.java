@@ -37,8 +37,9 @@ import static com.syndicate.deployment.model.environment.ValueTransformer.USER_P
         @EnvironmentVariable(key = "TABLE_PREFIX", value = "dev"),
         @EnvironmentVariable(key = "S3_BUCKET_IMAGE_NAME", value = "${tm5-images-bucket}"),
         @EnvironmentVariable(key = "TARGET_LAMBDA_ARN", value = "arn:aws:lambda:${region}:${account_id}:function:${reservation-status-checker}"),
-        @EnvironmentVariable(key = "SCHEDULER_ROLE_ARN", value = "arn:aws:iam::${account_id}:role/${scheduler-trigger-role}")
-
+        @EnvironmentVariable(key = "SCHEDULER_ROLE_ARN", value = "arn:aws:iam::${account_id}:role/${scheduler-trigger-role}"),
+        @EnvironmentVariable(key = "MANAGER_EMAIL", value = "${manager_email}"),
+        @EnvironmentVariable(key = "SES_SENDER_EMAIL", value = "${ses_sender_email}"),
 })
 public class ApiHandler implements RequestHandler<APIGatewayProxyRequestEvent, APIGatewayProxyResponseEvent> {
 

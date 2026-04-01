@@ -74,7 +74,7 @@ public class SesService {
         String badge = mixed ? "#8e44ad" : (hasWeekly ? "#27ae60" : "#e67e22");
         String badgeLabel = mixed ? "WEEKLY & CUSTOM" : (hasWeekly ? "WEEKLY" : "CUSTOM");
 
-        String whatsInside = resolveWhatsInside();
+        String whatsInside = resolveWhatsInside(hasWeekly, allKeys);
 
         StringBuilder fileRows = new StringBuilder();
         for (String key : allKeys) {
@@ -131,19 +131,48 @@ public class SesService {
             };
     }
 
-    private static String resolveWhatsInside() {
-            String items =
-                    "<li>📊 Waiter performance & location data</li>" +
-                            "<li>👥 Covers per waiter & occupancy by location</li>" +
-                            "<li>💰 Formatted tables & location comparison</li>" +
-                            "<li>📄 Formatted printable report</li>" +
+    private static String resolveWhatsInside(boolean hasWeekly, Set <String> fileNames) {
+        StringBuilder items = new StringBuilder();
+
+        if(fileNames.isEmpty()) {
+            return "<li>📁 No files attached</li>";
+        }
+
+        boolean hasXlsx = fileNames.stream().anyMatch(f -> f.contains("xlsx"));
+        boolean hasPdf  = fileNames.stream().anyMatch(f -> f.contains("pdf"));
+        boolean hasCsv  = fileNames.stream().anyMatch(f -> f.contains("csv"));
+
+        items.append(
+                "<li>📊 Waiter performance & location data</li>" +
+                        "<li>👥 Covers per waiter & occupancy by location</li>" +
+                        "<li>💰 Formatted tables & location comparison</li>");
+
+        if (hasWeekly) {
+            items.append(
+                    "<li>📄 Formatted printable report</li>" +
                             "<li>🖨️ Ready for printing or sharing</li>" +
                             "<li>📋 Raw data export (CSV)</li>" +
                             "<li>🔧 Compatible with Excel, Google Sheets</li>" +
                             "<li>📥 Ready for further processing</li>" +
-                            "<li>📁 3 files attached: PDF, XLSX, CSV</li>";
-
-            return "<div style=\"background: #eaf4fb; border-left: 4px solid #3498db;"
+                            "<li>📁 3 files attached: PDF, XLSX, CSV</li>");
+        } else if (hasXlsx) {
+            items.append(
+                    "<li>🔧 Compatible with Excel, Google Sheets</li>" +
+                            "<li>📥 Ready for further processing</li>" +
+                            "<li>📁 1 file attached: XLSX</li>");
+        } else if (hasPdf) {
+            items.append(
+                    "<li>📄 Formatted printable report</li>" +
+                            "<li>🖨️ Ready for printing or sharing</li>" +
+                            "<li>📁 1 file attached: PDF</li>");
+        } else if (hasCsv) {
+            items.append(
+                    "<li>📋 Raw data export (CSV)</li>" +
+                            "<li>🔧 Compatible with Excel, Google Sheets</li>" +
+                            "<li>📥 Ready for further processing</li>" +
+                            "<li>📁 1 file attached: CSV</li>");
+        }
+        return "<div style=\"background: #eaf4fb; border-left: 4px solid #3498db;"
                     +      "padding: 14px 18px; border-radius: 4px; margin: 16px 0;\">"
                     +   "<p style=\"margin: 0 0 8px; font-weight: bold; color: #2c3e50;\">📌 What's inside:</p>"
                     +   "<ul style=\"margin: 0; padding-left: 20px; color: #555;\">" + items + "</ul>"
