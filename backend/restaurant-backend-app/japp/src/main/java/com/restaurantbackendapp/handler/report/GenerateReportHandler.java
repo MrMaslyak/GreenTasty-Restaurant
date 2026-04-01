@@ -11,24 +11,37 @@ import com.restaurantbackendapp.model.enums.UserRole;
 import com.restaurantbackendapp.model.request.GenerateReportRequest;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.ReportService;
+import com.restaurantbackendapp.service.S3Service;
+import com.restaurantbackendapp.service.SesService;
 import com.restaurantbackendapp.util.JWTUtil;
+import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
+import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
 
 import javax.inject.Inject;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeParseException;
+import java.util.HashMap;
 import java.util.Map;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
-
+@EnvironmentVariables(value = {
+        @EnvironmentVariable(key = "MANAGER_EMAIL", value = "${manager_email}"),
+        @EnvironmentVariable(key = "SES_SENDER_EMAIL", value = "${ses_sender_email}"),
+})
 public class GenerateReportHandler implements RouteHandler {
 
     private final ObjectMapper objectMapper;
     private final ReportService reportService;
+    private final SesService sesService;
+    private final S3Service s3Service;
 
     @Inject
-    public GenerateReportHandler(ObjectMapper objectMapper, ReportService reportService) {
+    public GenerateReportHandler(ObjectMapper objectMapper, ReportService reportService,
+                                 SesService sesService, S3Service s3Service) {
         this.objectMapper = objectMapper;
         this.reportService = reportService;
+        this.sesService = sesService;
+        this.s3Service = s3Service;
     }
 
     @Override
@@ -99,6 +112,24 @@ public class GenerateReportHandler implements RouteHandler {
             }
 
             String reportUrl = reportService.generateCustomReport(locationId, startDate, endDate, exportFormat);
+
+            try{
+                String managerEmail = System.getenv("MANAGER_EMAIL");
+                Map<String, byte[]> fileAttachments = new HashMap<>();
+                if (reportUrl.contains(".xlsx")) {
+                    fileAttachments.put("custom_report.xlsx", s3Service.downloadFromS3("reports/custom_report.xlsx"));
+                }
+                if (reportUrl.contains(".pdf")) {
+                    fileAttachments.put("custom_report.pdf", s3Service.downloadFromS3("reports/custom_report.pdf"));
+                }
+                if (reportUrl.contains(".csv")) {
+                    fileAttachments.put("custom_report.csv", s3Service.downloadFromS3("reports/custom_report.csv"));
+                }
+                sesService.sendReportEmail(managerEmail, fileAttachments);
+            }
+            catch (Exception e){
+                context.getLogger().log("Exception: " + e.getMessage());
+            }
 
             return createSimpleResponse(200, Map.of(
                     "reportUrl", reportUrl
