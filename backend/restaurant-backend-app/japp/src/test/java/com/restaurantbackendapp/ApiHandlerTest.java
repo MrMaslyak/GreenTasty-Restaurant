@@ -14,9 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import sun.misc.Unsafe;
 
-import java.lang.reflect.Field;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -40,11 +38,9 @@ class ApiHandlerTest {
     private ApiHandler apiHandler;
 
     @BeforeEach
-    void setUp() throws Exception {
+    void setUp() {
         objectMapper = new ObjectMapper();
-        apiHandler = instantiateWithoutConstructor();
-        setField(apiHandler, "router", router);
-        setField(apiHandler, "objectMapper", objectMapper);
+        apiHandler = new ApiHandler(router, objectMapper);
         when(context.getLogger()).thenReturn(logger);
     }
 
@@ -132,21 +128,5 @@ class ApiHandlerTest {
 
     private String messageOf(APIGatewayProxyResponseEvent response) throws Exception {
         return objectMapper.readTree(response.getBody()).get("message").asText();
-    }
-
-    private ApiHandler instantiateWithoutConstructor() throws Exception {
-        return (ApiHandler) getUnsafe().allocateInstance(ApiHandler.class);
-    }
-
-    private void setField(Object target, String fieldName, Object value) throws Exception {
-        Field field = ApiHandler.class.getDeclaredField(fieldName);
-        field.setAccessible(true);
-        field.set(target, value);
-    }
-
-    private Unsafe getUnsafe() throws Exception {
-        Field unsafeField = Unsafe.class.getDeclaredField("theUnsafe");
-        unsafeField.setAccessible(true);
-        return (Unsafe) unsafeField.get(null);
     }
 }

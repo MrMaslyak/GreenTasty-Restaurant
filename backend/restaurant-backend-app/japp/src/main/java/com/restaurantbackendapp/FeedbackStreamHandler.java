@@ -5,10 +5,7 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.amazonaws.services.lambda.runtime.events.DynamodbEvent;
 import com.amazonaws.services.lambda.runtime.events.models.dynamodb.AttributeValue;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.dto.ReservationAnalyticsPayload;
-import com.restaurantbackendapp.model.enums.FeedbackType;
-import com.restaurantbackendapp.model.response.FeedbackInformation;
 import com.restaurantbackendapp.service.AnalyticsPayloadBuilder;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
@@ -20,7 +17,6 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.sqs.SqsClient;
 import software.amazon.awssdk.services.sqs.model.SendMessageRequest;
 
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -60,6 +56,13 @@ public class FeedbackStreamHandler implements RequestHandler<DynamodbEvent, Void
         this.sqsClient = SqsClient.builder().region(Region.of(regionStr)).build();
         String queueName = System.getenv("QUEUE_NAME") != null ? System.getenv("QUEUE_NAME") : "reservation-finished-queue";
         this.queueUrl = sqsClient.getQueueUrl(b -> b.queueName(queueName)).queueUrl();
+    }
+
+    FeedbackStreamHandler(AnalyticsPayloadBuilder payloadBuilder, SqsClient sqsClient, ObjectMapper objectMapper, String queueUrl) {
+        this.payloadBuilder = payloadBuilder;
+        this.sqsClient = sqsClient;
+        this.objectMapper = objectMapper;
+        this.queueUrl = queueUrl;
     }
 
     @Override
