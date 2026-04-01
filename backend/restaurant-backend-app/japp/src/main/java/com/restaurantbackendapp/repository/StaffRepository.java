@@ -65,6 +65,7 @@ public class StaffRepository {
      * or an empty {@link Optional} if no user exists with the provided ID
      */
     public Optional<WaiterResponse> getWaiterById(String userId) {
+
         GetItemResponse response = dynamoDB.getItem(GetItemRequest.builder()
                 .tableName(TABLE_USER_NAME)
                 .key(Map.of("userId", AttributeValue.builder().s(userId).build()))

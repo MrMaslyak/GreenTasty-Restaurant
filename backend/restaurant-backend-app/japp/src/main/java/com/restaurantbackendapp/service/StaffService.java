@@ -20,12 +20,16 @@ public class StaffService {
     }
 
     public WaiterWithRateResponse getWaiterById(String id) {
-        if (id == null || id.isEmpty())
+
+        if (id == null || id.isEmpty()) {
             throw new IllegalArgumentException("id is null or empty");
+        }
 
         Optional<WaiterResponse> response = staffRepository.getWaiterById(id);
-        if (response.isEmpty())
+
+        if (response.isEmpty()) {
             throw new IllegalArgumentException("response is null or empty");
+        }
 
         WaiterResponse waiter = response.get();
 
@@ -41,7 +45,6 @@ public class StaffService {
 
         Double rating = ratingCount != 0 ? ratingSum / waiter.ratingCount() : -1.0;
         DecimalFormat df = new DecimalFormat("0.00");
-        System.out.println(df.format(rating));
 
         return new WaiterWithRateResponse(
                 waiter.id(),

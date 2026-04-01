@@ -6,13 +6,14 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.handler.HttpHeaders;
-import com.restaurantbackendapp.model.response.WaiterResponse;
 import com.restaurantbackendapp.model.response.WaiterWithRateResponse;
 import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.StaffService;
 import com.restaurantbackendapp.util.JWTUtil;
 
 import javax.inject.Inject;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
@@ -53,22 +54,19 @@ public class WaiterHandler implements RouteHandler {
                         Map.of("message", "Unauthorized"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
 
-            String id = pathParams != null ? pathParams.get("id") : null;
+            String rawId = pathParams != null ? pathParams.get("id") : null;
+            String decodedId = rawId != null ? URLDecoder.decode(rawId, StandardCharsets.UTF_8) : null;
 
-            WaiterWithRateResponse response = staffService.getWaiterById(id);
+            WaiterWithRateResponse response = staffService.getWaiterById(decodedId);
 
             return createSimpleResponse(200, response, objectMapper, HttpHeaders.DEFAULT_CORS);
 
         } catch (InvalidTokenException e) {
-            return createSimpleResponse(401,
-                    Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(401, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (IllegalArgumentException e) {
-            return createSimpleResponse(400,
-                    Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (Exception e) {
-            context.getLogger().log("Error searching customers: " + e.getMessage());
-            return createSimpleResponse(500,
-                    Map.of("message", "Internal Server Error"), objectMapper, HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(500, Map.of("message", "Internal Server Error"), objectMapper, HttpHeaders.DEFAULT_CORS);
         }
     }
 }

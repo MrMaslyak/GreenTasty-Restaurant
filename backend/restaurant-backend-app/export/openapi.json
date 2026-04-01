@@ -1409,11 +1409,6 @@
         "tags": [
           "Waiter"
         ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
         "parameters": [
           {
             "name": "id",
@@ -1472,7 +1467,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ]
       }
     },
     "/reservations": {
