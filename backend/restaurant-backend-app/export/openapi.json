@@ -597,6 +597,69 @@
         }
       }
     },
+    "/feedbacks": {
+      "post": {
+        "tags": ["Feedback"],
+        "summary": "Create new feedback",
+        "security": [{ "tm5-user-pool-authorizer": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["reservationId", "rate", "feedbackType"],
+                "properties": {
+                  "reservationId": { "type": "string", "example": "res-123" },
+                  "rate": { "type": "integer", "minimum": 1, "maximum": 5, "example": 5 },
+                  "comment": { "type": "string", "example": "Great food!" },
+                  "feedbackType": {
+                    "type": "string",
+                    "enum": ["CUISINE_EXPERIENCE", "SERVICE_QUALITY"],
+                    "example": "CUISINE_EXPERIENCE"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Feedback successfully created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Feedback submitted successfully"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/feedbacks/{id}": {
       "patch": {
         "summary": "Update Feedback",

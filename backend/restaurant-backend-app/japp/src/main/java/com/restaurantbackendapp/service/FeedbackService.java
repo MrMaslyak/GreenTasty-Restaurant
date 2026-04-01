@@ -229,7 +229,7 @@ public class FeedbackService {
         Feedback feedback = createFeedback(req.reservationId, locationId, avatarUrl, req.feedbackType, req.rate, req.comment,
                 firstName, lastName, createdAt);
 
-        updateRatingAfterCreate(req.feedbackType, locationId, req.rate);
+        updateRatingAfterCreate(req.feedbackType, reservation, req.rate);
         feedbackRepository.save(feedback);
 
         // Assign FINISHED status to the reservation
@@ -248,11 +248,11 @@ public class FeedbackService {
         }
     }
 
-    private void updateRatingAfterCreate(FeedbackType type, String locationId, Integer rating) {
+    private void updateRatingAfterCreate(FeedbackType type,Reservation reservation, Integer rating) {
         if (type == FeedbackType.CUISINE_EXPERIENCE) {
-            locationRepository.updateLocationRatingAfterCreate(locationId, rating);
+            locationRepository.updateLocationRatingAfterCreate(reservation.locationId, rating);
         } else if (type == FeedbackType.SERVICE_QUALITY) {
-            userRepository.updateWaiterRatingAfterCreate(locationId, rating);
+            userRepository.updateWaiterRatingAfterCreate(reservation.waiterId, rating);
         }
     }
 
