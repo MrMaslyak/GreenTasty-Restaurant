@@ -23,6 +23,7 @@ import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
+import software.amazon.awssdk.services.scheduler.SchedulerClient;
 
 import java.time.LocalDate;
 import java.util.Base64;
@@ -101,7 +102,11 @@ class CreateClientReservationHandlerIntegrationTest {
 
         var reservationService = new ReservationService(reservationRepository,
                 tableRepository, feedbackRepository, locationRepository, userRepository, staffRepository);
-        ReservationSchedulerService reservationSchedulerService = new ReservationSchedulerService(null);
+
+        // FIX: Mock the SchedulerClient to prevent NPEs during integration tests
+        SchedulerClient mockSchedulerClient = mock(SchedulerClient.class);
+        ReservationSchedulerService reservationSchedulerService = new ReservationSchedulerService(mockSchedulerClient);
+
         return new CreateClientReservationHandler(objectMapper, reservationService, reservationSchedulerService);
     }
 

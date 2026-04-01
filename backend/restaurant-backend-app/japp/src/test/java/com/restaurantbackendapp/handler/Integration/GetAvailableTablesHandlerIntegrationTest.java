@@ -10,6 +10,10 @@ import com.restaurantbackendapp.handler.tables.GetAvailableTablesHandler;
 import com.restaurantbackendapp.handler.Integration.util.AwsTestCredentialsProvider;
 import com.restaurantbackendapp.mapper.DynamoDbMapper;
 import com.restaurantbackendapp.model.response.TableResponse;
+import com.restaurantbackendapp.repository.LocationRepository;
+import com.restaurantbackendapp.repository.ReservationRepository;
+import com.restaurantbackendapp.repository.TableRepository;
+import com.restaurantbackendapp.service.TableService;
 import io.github.cdimascio.dotenv.Dotenv;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -75,7 +79,17 @@ class GetAvailableTablesHandlerIntegrationTest {
                 throw new RuntimeException("S3_BUCKET_IMAGE_NAME var not set");
 
             objectMapper = new ObjectMapper();
-//            handler = new GetAvailableTablesHandler(tablePrefix, objectMapper, dynamoDB);
+
+            // 1. Initialize the repositories
+            var tableRepository = new TableRepository(dynamoDB, tablePrefix);
+            var reservationRepository = new ReservationRepository(tablePrefix, dynamoDB);
+            var locationRepository = new LocationRepository(dynamoDB, tablePrefix);
+
+            // 2. Initialize the service
+            var tableService = new TableService(tableRepository, locationRepository, reservationRepository);
+
+            // 3. Initialize the handler using the correct constructor
+            handler = new GetAvailableTablesHandler(objectMapper, tableService);
 
             context = mock(Context.class);
             LambdaLogger logger = mock(LambdaLogger.class);

@@ -20,6 +20,7 @@ import software.amazon.awssdk.auth.credentials.AwsCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.*;
+import software.amazon.awssdk.services.scheduler.SchedulerClient;
 
 import java.time.LocalDate;
 import java.util.Base64;
@@ -106,7 +107,11 @@ class UpdateReservationHandlerIntegrationTest {
 
         var reservationService = new ReservationService(reservationRepository,
                 tableRepository, feedbackRepository, locationRepository, userRepository, staffRepository);
-        ReservationSchedulerService reservationSchedulerService = new ReservationSchedulerService(null);
+
+        // FIX: Mock the SchedulerClient instead of passing null
+        SchedulerClient mockSchedulerClient = mock(SchedulerClient.class);
+        ReservationSchedulerService reservationSchedulerService = new ReservationSchedulerService(mockSchedulerClient);
+
         return new UpdateReservationHandler(objectMapper, reservationService, reservationSchedulerService);
     }
 

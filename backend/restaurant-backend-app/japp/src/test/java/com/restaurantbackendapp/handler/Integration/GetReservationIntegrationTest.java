@@ -180,7 +180,7 @@ class GetReservationIntegrationTest {
     @Test
     @Order(1)
     @DisplayName("Should return 200 with all reservations for the authenticated user")
-    void shouldReturnAllReservationsForUser() throws Exception {
+    void shouldReturnAllReservationsForUser() {
         APIGatewayProxyRequestEvent request = buildRequestWithJwt(TEST_EMAIL);
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, new HashMap<>());
