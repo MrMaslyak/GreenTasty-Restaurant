@@ -1290,6 +1290,117 @@
         ]
       }
     },
+    "/customers/options": {
+      "get": {
+        "tags": [
+          "Bookings"
+        ],
+        "summary": "Search customer options for waiter booking",
+        "description": "Returns a list of customer options (email, firstName, lastName) for staff-assisted bookings. Requires a valid Authorization token and WAITER or ADMIN role. Supports optional case-insensitive search by customer name or email. If the search query is missing, blank, or shorter than 3 characters, an empty array is returned.",
+        "operationId": "getCustomerOptions",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Optional customer search text (name or email).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "examples": {
+              "ByName": {
+                "value": "John"
+              },
+              "ByEmail": {
+                "value": "john.smith@example.com"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successfully retrieved customer options",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerSearchResponse"
+                  }
+                },
+                "examples": {
+                  "MatchedCustomers": {
+                    "value": [
+                      {
+                        "email": "john.smith@example.com",
+                        "firstName": "John",
+                        "lastName": "Smith"
+                      }
+                    ]
+                  },
+                  "EmptyResult": {
+                    "value": []
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Invalid search criteria"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized (missing, invalid, or expired token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "examples": {
+                  "Unauthorized": {
+                    "value": {
+                      "message": "Unauthorized"
+                    }
+                  },
+                  "InvalidToken": {
+                    "value": {
+                      "message": "Expired token"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden (user is not WAITER or ADMIN)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                },
+                "example": {
+                  "message": "Forbidden: Only staff can access this endpoint."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ]
+      }
+    },
     "/details/waiter/{id}": {
       "get": {
         "summary": "Get Waiter Details",
@@ -2316,6 +2427,20 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "CustomerSearchResponse": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string"
+          },
+          "lastName": {
+            "type": "string"
           }
         }
       },
