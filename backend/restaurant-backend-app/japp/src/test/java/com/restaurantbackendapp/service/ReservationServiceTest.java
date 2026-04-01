@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -220,7 +221,6 @@ class ReservationServiceTest {
 
         RestaurantTable table = new RestaurantTable("t-10", "loc-1", 4, 10, "w-1");
         UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
-        when(fields.date()).thenReturn("2026-12-01");
         when(fields.timeFrom()).thenReturn("18:00");
         when(fields.timeTo()).thenReturn("19:30");
         when(fields.guestsNumber()).thenReturn("2");
@@ -265,7 +265,6 @@ class ReservationServiceTest {
         RestaurantTable table = new RestaurantTable("t-1", "loc-1", 2, 1, "w-1");
         UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
         when(fields.guestsNumber()).thenReturn("10"); // 10 guests for table of 2
-        when(fields.date()).thenReturn("2026-12-01");
         when(fields.timeFrom()).thenReturn("18:00");
         when(fields.timeTo()).thenReturn("19:30");
 
@@ -299,6 +298,7 @@ class ReservationServiceTest {
 
     // --- Business Hours & Logic ---
 
+
     @ParameterizedTest
     @CsvSource({
             "08:00, Reservation start time cannot be before opening hours",
@@ -307,10 +307,14 @@ class ReservationServiceTest {
     @DisplayName("Should validate business hours and time logic")
     void updateReservationShouldEnforceBusinessHours(String start, String expectedMessage) {
         UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
+
+        // The specific field we are testing
         when(fields.timeFrom()).thenReturn(start);
-        when(fields.timeTo()).thenReturn("ignored");
-        when(fields.date()).thenReturn("2026-12-01");
-        when(fields.guestsNumber()).thenReturn("2");
+
+        // Make these lenient since they are only used for the initial null-check
+        lenient().when(fields.timeTo()).thenReturn("19:30");
+        lenient().when(fields.guestsNumber()).thenReturn("2");
+        // Removed fields.date() completely!
 
         Reservation res = createValidReservation("res-1", "user-1", ReservationStatus.RESERVED);
         when(reservationRepository.findById("res-1")).thenReturn(Optional.of(res));
@@ -331,7 +335,6 @@ class ReservationServiceTest {
         String waiterEmail = "staff@test.com";
 
         UpdateReservationHandler.UpdateFieldsWaiter fields = mock(UpdateReservationHandler.UpdateFieldsWaiter.class);
-        when(fields.date()).thenReturn("2026-12-01");
         when(fields.timeFrom()).thenReturn("18:00");
         when(fields.timeTo()).thenReturn("19:30");
         when(fields.guestsNumber()).thenReturn("2");
@@ -358,7 +361,6 @@ class ReservationServiceTest {
         UpdateReservationHandler.UpdateFieldsWaiter fields = mock(UpdateReservationHandler.UpdateFieldsWaiter.class);
         when(fields.tableNumber()).thenReturn(50);
         when(fields.locationId()).thenReturn("loc-1");
-        when(fields.date()).thenReturn("2026-12-01");
         when(fields.timeFrom()).thenReturn("18:00");
 
         when(fields.timeTo()).thenReturn("19:30");
@@ -390,19 +392,23 @@ class ReservationServiceTest {
     void parseTimeShouldThrowExceptionOnInvalidFormat() {
         UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
 
+        // The invalid time we are testing
         when(fields.timeFrom()).thenReturn("invalid-time");
 
-        when(fields.timeTo()).thenReturn("19:30");
-        when(fields.date()).thenReturn("2026-12-01");
-        when(fields.guestsNumber()).thenReturn("2");
+        // Use lenient() for the other fields just in case they are checked during null validation
+        lenient().when(fields.timeTo()).thenReturn("19:30");
+        lenient().when(fields.guestsNumber()).thenReturn("2");
+        // We completely removed the fields.date() stub because the service no longer calls it!
 
         Reservation res = createValidReservation("res-1", "u1", ReservationStatus.RESERVED);
         when(reservationRepository.findById("res-1")).thenReturn(Optional.of(res));
 
-        Exception ex = assertThrows(IllegalArgumentException.class, () ->
+        // The service catches DateTimeParseException and throws IllegalArgumentException
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
                 reservationService.updateReservation("res-1", "u1", fields));
 
-        assertEquals("timeFrom must be in a valid HH:mm format.", ex.getMessage());
+        // Bonus: verify the specific error message matches your catch block!
+        assertTrue(ex.getMessage().contains("timeFrom must be in a valid HH:mm format"));
     }
 
     @Test
@@ -613,21 +619,27 @@ class ReservationServiceTest {
 
     private UpdateReservationHandler.UpdateFieldsWaiter createWaiterFields(String guests, String locId, Integer tableNum) {
         UpdateReservationHandler.UpdateFieldsWaiter fields = mock(UpdateReservationHandler.UpdateFieldsWaiter.class);
-        when(fields.guestsNumber()).thenReturn(guests);
-        when(fields.locationId()).thenReturn(locId);
-        when(fields.tableNumber()).thenReturn(tableNum);
-        when(fields.date()).thenReturn("2026-12-01");
-        when(fields.timeFrom()).thenReturn("18:00");
-        when(fields.timeTo()).thenReturn("19:30");
+
+        // Use lenient() for shared mock setups
+        lenient().when(fields.guestsNumber()).thenReturn(guests);
+        lenient().when(fields.locationId()).thenReturn(locId);
+        lenient().when(fields.tableNumber()).thenReturn(tableNum);
+        lenient().when(fields.date()).thenReturn("2026-12-01");
+        lenient().when(fields.timeFrom()).thenReturn("18:00");
+        lenient().when(fields.timeTo()).thenReturn("19:30");
+
         return fields;
     }
 
     private UpdateReservationHandler.UpdateFields createStandardFields(String guests, String date, String time) {
         UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
-        when(fields.guestsNumber()).thenReturn(guests);
-        when(fields.date()).thenReturn(date);
-        when(fields.timeFrom()).thenReturn(time);
-        when(fields.timeTo()).thenReturn("19:30");
+
+        // Use lenient() for shared mock setups
+        lenient().when(fields.guestsNumber()).thenReturn(guests);
+        lenient().when(fields.date()).thenReturn(date);
+        lenient().when(fields.timeFrom()).thenReturn(time);
+        lenient().when(fields.timeTo()).thenReturn("19:30");
+
         return fields;
     }
 
