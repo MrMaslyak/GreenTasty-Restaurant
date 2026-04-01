@@ -7,6 +7,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.handler.report.GenerateReportHandler;
 import com.restaurantbackendapp.service.ReportService;
+import com.restaurantbackendapp.service.S3Service;
+import com.restaurantbackendapp.service.SesService;
 import com.restaurantbackendapp.util.JWTUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -37,13 +39,19 @@ class GenerateReportHandlerTest {
     @Mock
     private Context context;
 
+    @Mock
+    private SesService sesService;
+
+    @Mock
+    private S3Service s3Service;
+
     private APIGatewayProxyRequestEvent request;
     private final String validToken = "Bearer valid.token.here";
 
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper();
-        handler = new GenerateReportHandler(objectMapper, reportService);
+        handler = new GenerateReportHandler(objectMapper, reportService, sesService, s3Service);
         request = new APIGatewayProxyRequestEvent();
     }
 
