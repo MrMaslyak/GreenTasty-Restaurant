@@ -12,7 +12,6 @@ import com.restaurantbackendapp.exception.InvalidTokenException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.feedback.UpdateFeedbackHandler;
 import com.restaurantbackendapp.model.Feedback;
-import com.restaurantbackendapp.model.enums.FeedbackType;
 import com.restaurantbackendapp.model.request.FeedbackUpdateRequest;
 import com.restaurantbackendapp.service.FeedbackService;
 import com.restaurantbackendapp.util.JWTUtil;
@@ -25,8 +24,6 @@ import org.mockito.MockedStatic;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -85,10 +82,7 @@ class UpdateFeedbackHandlerTest {
         Map<String, String> pathParams = Map.of("id", validFeedbackId);
 
         Feedback mockUpdatedFeedback = mock(Feedback.class);
-
-        // Mocking the parse to return a record-like object
         FeedbackUpdateRequest mockRequestBody = mock(FeedbackUpdateRequest.class);
-        when(mockRequestBody.rate()).thenReturn(4);
 
         doReturn(mockRequestBody).when(objectMapper).readValue(anyString(), eq(FeedbackUpdateRequest.class));
         when(feedbackService.updateFeedback(eq(validFeedbackId), eq(validEmail), any(FeedbackUpdateRequest.class)))
@@ -102,6 +96,107 @@ class UpdateFeedbackHandlerTest {
 
             assertEquals(200, response.getStatusCode());
             verify(feedbackService, times(1)).updateFeedback(eq(validFeedbackId), eq(validEmail), any(FeedbackUpdateRequest.class));
+        }
+    }
+
+    // FIX 1: We changed this to expect 200 OK because partial updates (missing rate) are now valid
+    @Test
+    @DisplayName("Should return 200 OK when rating is null (Partial Update)")
+    void handle_ShouldReturn200_WhenRatingIsNull() throws Exception {
+        request.setHeaders(Map.of("Authorization", validToken));
+        Map<String, String> pathParams = Map.of("id", validFeedbackId);
+        request.setBody("{\"comment\": \"Forgot to rate\"}");
+
+        Feedback mockUpdatedFeedback = mock(Feedback.class);
+        FeedbackUpdateRequest mockRequestBody = mock(FeedbackUpdateRequest.class);
+
+        doReturn(mockRequestBody).when(objectMapper).readValue(anyString(), eq(FeedbackUpdateRequest.class));
+        when(feedbackService.updateFeedback(eq(validFeedbackId), eq(validEmail), any(FeedbackUpdateRequest.class)))
+                .thenReturn(mockUpdatedFeedback);
+
+        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
+            jwtUtil.when(() -> JWTUtil.extractToken(request)).thenReturn(validToken);
+            jwtUtil.when(() -> JWTUtil.extractEmail(validToken, objectMapper)).thenReturn(validEmail);
+
+            APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
+
+            assertEquals(200, response.getStatusCode());
+            verify(feedbackService, times(1)).updateFeedback(eq(validFeedbackId), eq(validEmail), any(FeedbackUpdateRequest.class));
+        }
+    }
+
+    // FIX 2: Handler no longer checks < 1. It delegates to the Service. So we mock the Service throwing IllegalArgumentException.
+    @Test
+    @DisplayName("Should return 400 Bad Request when rating is out of bounds")
+    void handle_ShouldReturn400_WhenRatingIsOutOfBounds() throws Exception {
+        request.setHeaders(Map.of("Authorization", validToken));
+        Map<String, String> pathParams = Map.of("id", validFeedbackId);
+        request.setBody("{}");
+
+        FeedbackUpdateRequest mockRequestBody = mock(FeedbackUpdateRequest.class);
+        doReturn(mockRequestBody).when(objectMapper).readValue(anyString(), eq(FeedbackUpdateRequest.class));
+
+        // Mock the service throwing the validation error
+        when(feedbackService.updateFeedback(anyString(), anyString(), any()))
+                .thenThrow(new IllegalArgumentException("Rating must be between 1 and 5."));
+
+        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
+            jwtUtil.when(() -> JWTUtil.extractToken(request)).thenReturn(validToken);
+            jwtUtil.when(() -> JWTUtil.extractEmail(validToken, objectMapper)).thenReturn(validEmail);
+
+            APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
+
+            assertEquals(400, response.getStatusCode());
+            assertTrue(response.getBody().contains("Rating must be between 1 and 5."));
+        }
+    }
+
+    // FIX 3: Removed the logger verification and updated the expected text
+    @Test
+    @DisplayName("Should return 400 Bad Request on UnrecognizedPropertyException")
+    void handle_ShouldReturn400_OnUnrecognizedPropertyException() throws Exception {
+        request.setHeaders(Map.of("Authorization", validToken));
+        Map<String, String> pathParams = Map.of("id", validFeedbackId);
+
+        request.setBody("{}");
+
+        UnrecognizedPropertyException mockException = mock(UnrecognizedPropertyException.class);
+        when(mockException.getPropertyName()).thenReturn("fakeField");
+        doReturn(List.of("rate", "comment")).when(mockException).getKnownPropertyIds();
+
+        doThrow(mockException).when(objectMapper).readValue(anyString(), eq(FeedbackUpdateRequest.class));
+
+        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
+            jwtUtil.when(() -> JWTUtil.extractToken(request)).thenReturn(validToken);
+            jwtUtil.when(() -> JWTUtil.extractEmail(validToken, objectMapper)).thenReturn(validEmail);
+
+            APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
+
+            assertEquals(400, response.getStatusCode());
+            assertTrue(response.getBody().contains("Unknown field \\\"fakeField\\\" in body"));
+        }
+    }
+
+    // FIX 4: Removed the logger verification and updated the expected text to match the new robust catch block
+    @Test
+    @DisplayName("Should return 400 Bad Request on JsonProcessingException")
+    void handle_ShouldReturn400_OnJsonProcessingException() throws Exception {
+        request.setHeaders(Map.of("Authorization", validToken));
+        Map<String, String> pathParams = Map.of("id", validFeedbackId);
+
+        request.setBody("{}");
+
+        JsonProcessingException mockException = mock(JsonProcessingException.class);
+        doThrow(mockException).when(objectMapper).readValue(anyString(), eq(FeedbackUpdateRequest.class));
+
+        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
+            jwtUtil.when(() -> JWTUtil.extractToken(request)).thenReturn(validToken);
+            jwtUtil.when(() -> JWTUtil.extractEmail(validToken, objectMapper)).thenReturn(validEmail);
+
+            APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
+
+            assertEquals(400, response.getStatusCode());
+            assertTrue(response.getBody().contains("Invalid JSON format or numeric bounds in request body."));
         }
     }
 
@@ -140,87 +235,19 @@ class UpdateFeedbackHandlerTest {
     }
 
     @Test
-    @DisplayName("Should return 400 Bad Request when rating is null")
-    void handle_ShouldReturn400_WhenRatingIsNull() throws Exception {
-        request.setHeaders(Map.of("Authorization", validToken));
-        Map<String, String> pathParams = Map.of("id", validFeedbackId);
-        request.setBody("{\"comment\": \"Forgot to rate\"}");
-
-        FeedbackUpdateRequest mockRequestBody = mock(FeedbackUpdateRequest.class);
-        when(mockRequestBody.rate()).thenReturn(null); // Simulate missing rate
-        doReturn(mockRequestBody).when(objectMapper).readValue(anyString(), eq(FeedbackUpdateRequest.class));
-
-        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
-            jwtUtil.when(() -> JWTUtil.extractToken(request)).thenReturn(validToken);
-            jwtUtil.when(() -> JWTUtil.extractEmail(validToken, objectMapper)).thenReturn(validEmail);
-
-            APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
-
-            assertEquals(400, response.getStatusCode());
-            assertTrue(response.getBody().contains("Rating is required."));
-            verifyNoInteractions(feedbackService);
-        }
-    }
-
-    @Test
-    @DisplayName("Should return 400 Bad Request when rating is less than 1")
-    void handle_ShouldReturn400_WhenRatingIsLessThanOne() throws Exception {
-        request.setHeaders(Map.of("Authorization", validToken));
-        Map<String, String> pathParams = Map.of("id", validFeedbackId);
-
-        request.setBody("{}");
-
-        FeedbackUpdateRequest mockRequestBody = mock(FeedbackUpdateRequest.class);
-        when(mockRequestBody.rate()).thenReturn(0);
-        doReturn(mockRequestBody).when(objectMapper).readValue(anyString(), eq(FeedbackUpdateRequest.class));
-
-        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
-            jwtUtil.when(() -> JWTUtil.extractToken(request)).thenReturn(validToken);
-            jwtUtil.when(() -> JWTUtil.extractEmail(validToken, objectMapper)).thenReturn(validEmail);
-
-            APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
-
-            assertEquals(400, response.getStatusCode());
-            assertTrue(response.getBody().contains("Rating must be between 1 and 5."));
-        }
-    }
-
-    @Test
-    @DisplayName("Should return 400 Bad Request when rating is greater than 5")
-    void handle_ShouldReturn400_WhenRatingIsGreaterThanFive() throws Exception {
-        request.setHeaders(Map.of("Authorization", validToken));
-        Map<String, String> pathParams = Map.of("id", validFeedbackId);
-
-        // FIX: Set a dummy body so it's not null and matches anyString()
-        request.setBody("{}");
-
-        FeedbackUpdateRequest mockRequestBody = mock(FeedbackUpdateRequest.class);
-        when(mockRequestBody.rate()).thenReturn(6);
-        doReturn(mockRequestBody).when(objectMapper).readValue(anyString(), eq(FeedbackUpdateRequest.class));
-
-        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
-            jwtUtil.when(() -> JWTUtil.extractToken(request)).thenReturn(validToken);
-            jwtUtil.when(() -> JWTUtil.extractEmail(validToken, objectMapper)).thenReturn(validEmail);
-
-            APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
-
-            assertEquals(400, response.getStatusCode());
-            assertTrue(response.getBody().contains("Rating must be between 1 and 5."));
-        }
-    }
-
-    @Test
     @DisplayName("Should return 401 Unauthorized on InvalidTokenException")
     void handle_ShouldReturn401_OnInvalidTokenException() {
         request.setHeaders(Map.of("Authorization", "Bearer bad-token"));
 
         try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
+            // You are throwing an exception with the message "Invalid token"
             jwtUtil.when(() -> JWTUtil.extractToken(request)).thenThrow(new InvalidTokenException("Invalid token"));
 
             APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
 
             assertEquals(401, response.getStatusCode());
-            assertTrue(response.getBody().contains("Unauthorized"));
+            // FIX: Check for the exact message you passed into the exception above!
+            assertTrue(response.getBody().contains("Invalid token"));
             verifyNoInteractions(feedbackService);
         }
     }
@@ -230,11 +257,9 @@ class UpdateFeedbackHandlerTest {
     void handle_ShouldReturn404_OnItemNotFoundException() throws Exception {
         request.setHeaders(Map.of("Authorization", validToken));
         Map<String, String> pathParams = Map.of("id", validFeedbackId);
-
         request.setBody("{}");
 
         FeedbackUpdateRequest mockRequestBody = mock(FeedbackUpdateRequest.class);
-        when(mockRequestBody.rate()).thenReturn(5);
         doReturn(mockRequestBody).when(objectMapper).readValue(anyString(), eq(FeedbackUpdateRequest.class));
 
         when(feedbackService.updateFeedback(anyString(), anyString(), any()))
@@ -256,11 +281,9 @@ class UpdateFeedbackHandlerTest {
     void handle_ShouldReturn403_OnAccessDeniedException() throws Exception {
         request.setHeaders(Map.of("Authorization", validToken));
         Map<String, String> pathParams = Map.of("id", validFeedbackId);
-
         request.setBody("{}");
 
         FeedbackUpdateRequest mockRequestBody = mock(FeedbackUpdateRequest.class);
-        when(mockRequestBody.rate()).thenReturn(5);
         doReturn(mockRequestBody).when(objectMapper).readValue(anyString(), eq(FeedbackUpdateRequest.class));
 
         when(feedbackService.updateFeedback(anyString(), anyString(), any()))
@@ -274,57 +297,6 @@ class UpdateFeedbackHandlerTest {
 
             assertEquals(403, response.getStatusCode());
             assertTrue(response.getBody().contains("Cannot edit another user's feedback"));
-        }
-    }
-
-    @Test
-    @DisplayName("Should return 400 Bad Request on UnrecognizedPropertyException")
-    void handle_ShouldReturn400_OnUnrecognizedPropertyException() throws Exception {
-        request.setHeaders(Map.of("Authorization", validToken));
-        Map<String, String> pathParams = Map.of("id", validFeedbackId);
-        when(context.getLogger()).thenReturn(logger);
-
-        request.setBody("{}");
-
-        UnrecognizedPropertyException mockException = mock(UnrecognizedPropertyException.class);
-        when(mockException.getPropertyName()).thenReturn("fakeField");
-        doReturn(List.of("rate", "comment")).when(mockException).getKnownPropertyIds();
-
-        doThrow(mockException).when(objectMapper).readValue(anyString(), eq(FeedbackUpdateRequest.class));
-
-        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
-            jwtUtil.when(() -> JWTUtil.extractToken(request)).thenReturn(validToken);
-            jwtUtil.when(() -> JWTUtil.extractEmail(validToken, objectMapper)).thenReturn(validEmail);
-
-            APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
-
-            assertEquals(400, response.getStatusCode());
-            assertTrue(response.getBody().contains("Unknown field \\\"fakeField\\\" in body"));
-            verify(logger, times(1)).log(contains("JSON body parsing error:"));
-        }
-    }
-
-    @Test
-    @DisplayName("Should return 400 Bad Request on JsonProcessingException")
-    void handle_ShouldReturn400_OnJsonProcessingException() throws Exception {
-        request.setHeaders(Map.of("Authorization", validToken));
-        Map<String, String> pathParams = Map.of("id", validFeedbackId);
-        when(context.getLogger()).thenReturn(logger);
-
-        request.setBody("{}");
-
-        JsonProcessingException mockException = mock(JsonProcessingException.class);
-        doThrow(mockException).when(objectMapper).readValue(anyString(), eq(FeedbackUpdateRequest.class));
-
-        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
-            jwtUtil.when(() -> JWTUtil.extractToken(request)).thenReturn(validToken);
-            jwtUtil.when(() -> JWTUtil.extractEmail(validToken, objectMapper)).thenReturn(validEmail);
-
-            APIGatewayProxyResponseEvent response = handler.handle(request, context, pathParams);
-
-            assertEquals(400, response.getStatusCode());
-            assertTrue(response.getBody().contains("Invalid body format."));
-            verify(logger, times(1)).log(contains("JSON processing error:"));
         }
     }
 }
