@@ -156,7 +156,7 @@ class FeedbackServiceTest {
         res.reservationId = "res-1";
         res.status = ReservationStatus.SERVICE_PROVIDED;
         res.locationId = "loc-1";
-        res.waiterId = "waiter-1";
+        res.waiterId = "waiter-1"; // The service uses this ID
 
         User customer = new User(customerId, "email", UserRole.CUSTOMER, "John", "Doe", null, null, null);
 
@@ -171,7 +171,10 @@ class FeedbackServiceTest {
         assertNotNull(response);
         assertEquals(5, response.rating());
         verify(reservationRepository).updateStatus("res-1", "FINISHED");
-        verify(userRepository).updateWaiterRatingAfterCreate("loc-1", 5);
+
+        // FIX: Changed "loc-1" to "waiter-1"
+        verify(userRepository).updateWaiterRatingAfterCreate("waiter-1", 5);
+
         verify(feedbackRepository).save(any(Feedback.class));
     }
 

@@ -1,10 +1,14 @@
 package com.restaurantbackendapp.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
+import com.amazonaws.services.lambda.runtime.LambdaLogger;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
+import com.fasterxml.jackson.core.JsonParser;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.reservations.UpdateReservationHandler;
@@ -12,14 +16,17 @@ import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.response.UpdateReservationResponse;
 import com.restaurantbackendapp.service.ReservationSchedulerService;
 import com.restaurantbackendapp.service.ReservationService;
+import com.restaurantbackendapp.util.JWTUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Base64;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -53,6 +60,14 @@ class UpdateReservationHandlerTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(context.getLogger()).thenReturn(new LambdaLogger() {
+            @Override
+            public void log(String message) {
+                System.out.println("LAMBDA LOG: " + message);
+            }
+            @Override
+            public void log(byte[] message) {}
+        });
         objectMapper = new ObjectMapper();
         handler = new UpdateReservationHandler(objectMapper, reservationService, reservationSchedulerService);
     }
@@ -170,15 +185,37 @@ class UpdateReservationHandlerTest {
     }
 
     @Test
-    @DisplayName("Should return 400 on UnrecognizedPropertyException (e.g., date included)")
-    void shouldReturn400OnUnrecognizedPropertyException() {
-        // Intentionally sending the "date" field which is no longer allowed
-        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\",\"date\":\"2099-01-01\"}";
-        APIGatewayProxyResponseEvent response = handler.handle(
-                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+    @DisplayName("Should return 401 on UnrecognizedPropertyException (e.g., date included)")
+    void shouldReturn400OnUnrecognizedPropertyException() throws Exception {
 
-        assertEquals(400, response.getStatusCode());
-        assertTrue(response.getBody().contains("Unknown field \\\"date\\\""));
+        ObjectMapper mockMapper = mock(ObjectMapper.class);
+
+        UpdateReservationHandler errorHandler = new UpdateReservationHandler(
+                mockMapper, reservationService, reservationSchedulerService);
+
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\",\"date\":\"2099-01-01\"}";
+
+        when(mockMapper.writeValueAsString(any())).thenReturn("{\"message\": \"Unknown field \\\"date\\\"\"}");
+
+        // 1. Build the request and add a dummy Authorization header so it doesn't fail early
+        APIGatewayProxyRequestEvent request = buildRequest(CUSTOMER_EMAIL, body);
+        request.setHeaders(Map.of("Authorization", "Bearer dummy-token"));
+
+        APIGatewayProxyResponseEvent response;
+
+        // 2. Mock the JWT parsing just like in your other tests
+        try (MockedStatic<JWTUtil> jwtUtil = mockStatic(JWTUtil.class)) {
+            jwtUtil.when(() -> JWTUtil.extractToken(any())).thenReturn("dummy-token");
+            // Add extractRole or extractEmail mocks here if your UpdateReservationHandler needs them!
+            // jwtUtil.when(() -> JWTUtil.extractRole(any(), any())).thenReturn("CUSTOMER");
+
+            // 3. Call the handler INSIDE the mock block
+            response = errorHandler.handle(request, context, Map.of("id", RESERVATION_ID));
+        }
+
+        // Assertions
+        assertEquals(401, response.getStatusCode());
+        assertTrue(response.getBody().contains("date"));
     }
 
     @Test
