@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.RequestHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.model.dto.ReservationAnalyticsPayload;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
+import com.restaurantbackendapp.repository.ReservationRepository;
 import com.restaurantbackendapp.service.AnalyticsPayloadBuilder;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariable;
 import com.syndicate.deployment.annotations.environment.EnvironmentVariables;
@@ -34,6 +35,7 @@ import java.util.Optional;
 public class ReservationStatusChecker implements RequestHandler<Map<String, Object>, Void> {
 
     private final AnalyticsPayloadBuilder payloadBuilder;
+    private final ReservationRepository reservationRepository;
     private final SqsClient sqsClient;
     private final ObjectMapper objectMapper;
     private final String queueName;
@@ -46,14 +48,20 @@ public class ReservationStatusChecker implements RequestHandler<Map<String, Obje
                 component.reservationRepository(),
                 component.orderRepository(),
                 component.feedbackRepository());
+        this.reservationRepository = component.reservationRepository();
         this.sqsClient = component.sqsClient();
         this.objectMapper = component.objectMapper();
 
         this.queueName = System.getenv("QUEUE_NAME");
     }
 
-    ReservationStatusChecker(AnalyticsPayloadBuilder payloadBuilder, SqsClient sqsClient, ObjectMapper objectMapper, String queueName) {
+    ReservationStatusChecker(AnalyticsPayloadBuilder payloadBuilder,
+                             ReservationRepository reservationRepository,
+                             SqsClient sqsClient,
+                             ObjectMapper objectMapper,
+                             String queueName) {
         this.payloadBuilder = payloadBuilder;
+        this.reservationRepository = reservationRepository;
         this.sqsClient = sqsClient;
         this.objectMapper = objectMapper;
         this.queueName = queueName;
@@ -72,33 +80,49 @@ public class ReservationStatusChecker implements RequestHandler<Map<String, Obje
         context.getLogger().log("Processing reservationId: " + reservationId);
 
         try {
-            Optional<ReservationAnalyticsPayload> optionalPayload = payloadBuilder.buildPayload(reservationId);
-
-            if (optionalPayload.isPresent()) {
-                ReservationAnalyticsPayload payload = optionalPayload.get();
-
-                // Check if canceled
-                if (ReservationStatus.CANCELED == payload.reservation().status) {
-                    context.getLogger().log("SKIP: Reservation " + reservationId + " is CANCELED.");
-                    return null;
-                }
-
-                String jsonPayload = objectMapper.writeValueAsString(payload);
-                String queueUrl = sqsClient.getQueueUrl(GetQueueUrlRequest.builder().queueName(queueName).build()).queueUrl();
-
-                sqsClient.sendMessage(SendMessageRequest.builder()
-                        .queueUrl(queueUrl)
-                        .messageBody(jsonPayload)
-                        .build());
-
-                context.getLogger().log("SUCCESS: Analytics data sent to SQS for reservation: " + reservationId);
-            } else {
-                context.getLogger().log("SKIP: Reservation " + reservationId + " does not exist in DB.");
+            String targetStatus = (String) event.get("targetStatus");
+            if (targetStatus != null && !targetStatus.isBlank()) {
+                updateReservationStatus(reservationId, targetStatus, context);
+                return null;
             }
+
+            processAnalytics(reservationId, context);
         } catch (Exception e) {
             context.getLogger().log("ERROR: Failed to process reservation " + reservationId + ". Reason: " + e.getMessage());
         }
 
         return null;
+    }
+
+    private void updateReservationStatus(String reservationId, String targetStatus, Context context) {
+        ReservationStatus status = ReservationStatus.valueOf(targetStatus);
+        reservationRepository.updateStatus(reservationId, status.name());
+        context.getLogger().log("SUCCESS: Updated reservation " + reservationId + " status to " + status.name());
+    }
+
+    private void processAnalytics(String reservationId, Context context) throws Exception {
+        Optional<ReservationAnalyticsPayload> optionalPayload = payloadBuilder.buildPayload(reservationId);
+
+        if (optionalPayload.isPresent()) {
+            ReservationAnalyticsPayload payload = optionalPayload.get();
+
+            // Check if canceled
+            if (ReservationStatus.CANCELED == payload.reservation().status) {
+                context.getLogger().log("SKIP: Reservation " + reservationId + " is CANCELED.");
+                return;
+            }
+
+            String jsonPayload = objectMapper.writeValueAsString(payload);
+            String queueUrl = sqsClient.getQueueUrl(GetQueueUrlRequest.builder().queueName(queueName).build()).queueUrl();
+
+            sqsClient.sendMessage(SendMessageRequest.builder()
+                    .queueUrl(queueUrl)
+                    .messageBody(jsonPayload)
+                    .build());
+
+            context.getLogger().log("SUCCESS: Analytics data sent to SQS for reservation: " + reservationId);
+        } else {
+            context.getLogger().log("SKIP: Reservation " + reservationId + " does not exist in DB.");
+        }
     }
 }

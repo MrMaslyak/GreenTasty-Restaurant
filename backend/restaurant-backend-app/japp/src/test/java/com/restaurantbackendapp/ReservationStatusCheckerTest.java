@@ -7,6 +7,7 @@ import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.dto.ReservationAnalyticsPayload;
 import com.restaurantbackendapp.model.enums.ReservationStatus;
 import com.restaurantbackendapp.model.enums.UserRole;
+import com.restaurantbackendapp.repository.ReservationRepository;
 import com.restaurantbackendapp.service.AnalyticsPayloadBuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,9 @@ class ReservationStatusCheckerTest {
     private AnalyticsPayloadBuilder payloadBuilder;
 
     @Mock
+    private ReservationRepository reservationRepository;
+
+    @Mock
     private SqsClient sqsClient;
 
     @Mock
@@ -45,7 +49,7 @@ class ReservationStatusCheckerTest {
 
     @BeforeEach
     void setUp() {
-        checker = new ReservationStatusChecker(payloadBuilder, sqsClient, new ObjectMapper(), "reservation-finished-queue");
+        checker = new ReservationStatusChecker(payloadBuilder, reservationRepository, sqsClient, new ObjectMapper(), "reservation-finished-queue");
         when(context.getLogger()).thenReturn(logger);
     }
 
@@ -54,8 +58,17 @@ class ReservationStatusCheckerTest {
         Void result = checker.handleRequest(Map.of(), context);
 
         assertNull(result);
-        verifyNoInteractions(payloadBuilder);
+        verifyNoInteractions(payloadBuilder, reservationRepository);
         verify(logger).log("ERROR: No reservationId found in event payload.");
+    }
+
+    @Test
+    void handleRequestShouldUpdateStatusWhenTargetStatusProvided() {
+        checker.handleRequest(Map.of("reservationId", "res-1", "targetStatus", "IN_PROGRESS"), context);
+
+        verify(reservationRepository).updateStatus("res-1", "IN_PROGRESS");
+        verifyNoInteractions(payloadBuilder, sqsClient);
+        verify(logger).log(contains("SUCCESS: Updated reservation res-1 status to IN_PROGRESS"));
     }
 
     @Test
@@ -65,7 +78,7 @@ class ReservationStatusCheckerTest {
         checker.handleRequest(Map.of("reservationId", "res-1"), context);
 
         verify(payloadBuilder).buildPayload("res-1");
-        verifyNoInteractions(sqsClient);
+        verifyNoInteractions(sqsClient, reservationRepository);
         verify(logger).log("SKIP: Reservation res-1 does not exist in DB.");
     }
 
@@ -81,7 +94,7 @@ class ReservationStatusCheckerTest {
 
         checker.handleRequest(Map.of("reservationId", "res-2"), context);
 
-        verifyNoInteractions(sqsClient);
+        verifyNoInteractions(sqsClient, reservationRepository);
         verify(logger).log("SKIP: Reservation res-2 is CANCELED.");
     }
 
