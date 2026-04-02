@@ -42,9 +42,13 @@ public class StaffService {
 
         Integer ratingCount = waiter.ratingCount() == null ? 0 : waiter.ratingCount();
         Integer ratingSum = waiter.ratingSum() == null ? 0 : waiter.ratingSum();
+        Double rating = -1.0;
 
-        Double rating = ratingCount != 0 ? ratingSum / waiter.ratingCount() : -1.0;
-        DecimalFormat df = new DecimalFormat("0.00");
+        if (ratingSum != null && ratingCount > 0) {
+            double rawRating = (double) ratingSum / ratingCount;
+            rating = Math.round(rawRating * 10.0) / 10.0;
+        }
+
 
         return new WaiterWithRateResponse(
                 waiter.id(),
