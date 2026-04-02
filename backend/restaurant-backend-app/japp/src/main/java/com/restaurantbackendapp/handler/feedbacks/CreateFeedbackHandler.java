@@ -67,6 +67,11 @@ public class CreateFeedbackHandler implements RouteHandler {
 
             return createSimpleResponse(200, response, objectMapper,  HttpHeaders.DEFAULT_CORS);
 
+        } catch (InvalidFormatException e) {
+            // Catches "f" instead of numbers, or invalid Enum values
+            String fieldName = e.getPath().isEmpty() ? "field" : e.getPath().get(0).getFieldName();
+            return createSimpleResponse(400, Map.of("message", "Invalid data format for field: " + fieldName), objectMapper, HttpHeaders.DEFAULT_CORS);
+
         } catch (UnrecognizedPropertyException e){
             String unknownField = e.getPropertyName();
             String userMessage = String.format(
@@ -76,17 +81,13 @@ public class CreateFeedbackHandler implements RouteHandler {
             );
             context.getLogger().log("ERROR: " + e.getMessage());
             return createSimpleResponse(400, Map.of("message", userMessage), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        }catch (InvalidFormatException e) {
-            return createSimpleResponse(400,
-                    Map.of("message", "Invalid value for field: " + e.getPath().get(0).getFieldName()),
-                    objectMapper, HttpHeaders.DEFAULT_CORS);
-        }
-        catch (InvalidTokenException e) {
+        } catch (JsonProcessingException e) {
+            // Catches numbers that are too large (9999999999) or malformed JSON
+            return createSimpleResponse(400, Map.of("message", "Invalid JSON format or numeric value out of bounds in request body."), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (InvalidTokenException e) {
             return createSimpleResponse(401,
                     Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
-        } catch (JsonProcessingException e) {
-            context.getLogger().log("Sign-out error: " + e.getMessage());
-            throw new RuntimeException(e);
         } catch (IllegalArgumentException e) {
             return createSimpleResponse(400,
                     Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
