@@ -177,18 +177,17 @@ class CreateFeedbackHandlerTest {
             APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
 
             assertEquals(400, response.getStatusCode());
-            assertTrue(response.getBody().contains("Invalid value for field: rating"));
+            // FIX: Updated string to match the new message in the handler
+            assertTrue(response.getBody().contains("Invalid data format for field: rating"));
         }
     }
 
     @Test
-    @DisplayName("Should log and throw RuntimeException on generic JsonProcessingException")
-    void handle_ShouldThrowRuntimeException_OnGenericJsonProcessingException() throws Exception {
+    @DisplayName("Should return 400 Bad Request on generic JsonProcessingException")
+    void handle_ShouldReturn400_OnGenericJsonProcessingException() throws Exception {
         request.setHeaders(Map.of("Authorization", validToken));
-        when(context.getLogger()).thenReturn(logger);
 
         JsonProcessingException mockException = mock(JsonProcessingException.class);
-        when(mockException.getMessage()).thenReturn("Generic parse error");
 
         doThrow(mockException).when(objectMapper).readValue(anyString(), eq(FeedbackClientRequest.class));
 
@@ -197,12 +196,11 @@ class CreateFeedbackHandlerTest {
             jwtUtil.when(() -> JWTUtil.extractEmail(validToken, objectMapper)).thenReturn(validEmail);
             jwtUtil.when(() -> JWTUtil.extractRole(validToken, objectMapper)).thenReturn("CUSTOMER");
 
-            RuntimeException thrown = assertThrows(RuntimeException.class, () -> {
-                handler.handle(request, context, null);
-            });
+            // FIX: We no longer expect a crash. We expect a normal APIGateway response.
+            APIGatewayProxyResponseEvent response = handler.handle(request, context, null);
 
-            assertEquals(mockException, thrown.getCause());
-            verify(logger, times(1)).log(contains("Sign-out error: "));
+            assertEquals(400, response.getStatusCode());
+            assertTrue(response.getBody().contains("Invalid JSON format or numeric value out of bounds in request body."));
         }
     }
 

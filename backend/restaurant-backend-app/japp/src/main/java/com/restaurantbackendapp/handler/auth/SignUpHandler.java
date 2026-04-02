@@ -74,8 +74,11 @@ public class SignUpHandler implements RouteHandler {
             // Parse body
             context.getLogger().log("FULL REQUEST: " + request.toString());
             SignUpRequest body = objectMapper.readValue(request.getBody(), SignUpRequest.class);
+            String firstName = body.firstName != null ? body.firstName.trim() : null;
+            String lastName = body.lastName != null ? body.lastName.trim() : null;
+            body.firstName = firstName;
+            body.lastName = lastName;
             context.getLogger().log("Parsed email: " + body.email);
-
 
             // Validate input
             SignUpValidator.validate(body);
@@ -200,8 +203,7 @@ public class SignUpHandler implements RouteHandler {
             System.out.println(e.getMessage());
             return createSimpleResponse(409, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (JsonProcessingException e) {
-            context.getLogger().log("Sign-out error: " + e.getMessage());
-            throw new RuntimeException(e);
+            return createSimpleResponse(400, Map.of("message", "Invalid JSON format in request body."), objectMapper, HttpHeaders.DEFAULT_CORS);
         }
     }
 

@@ -2,6 +2,7 @@ package com.restaurantbackendapp.service;
 
 import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
+import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.model.Feedback;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.User;
@@ -26,6 +27,8 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
+import static com.restaurantbackendapp.util.ResponseHelper.createSimpleResponse;
 
 public class FeedbackService {
     private final FeedbackRepository feedbackRepository;
@@ -87,6 +90,9 @@ public class FeedbackService {
      * @throws AccessDeniedException If the feedback is anonymous or if it belongs to another user
      */
     public Feedback updateFeedback(String feedbackId, String userId, FeedbackUpdateRequest request) throws ItemNotFoundException, AccessDeniedException {
+        if (request.rate() != null && (request.rate() < 1 || request.rate() > 5)) {
+            throw new IllegalArgumentException("Rating must be between 1 and 5.");
+        }
         var feedback = feedbackRepository.findById(feedbackId)
                 .orElseThrow(() -> new ItemNotFoundException(String.format("Feedback with ID %s not found.", feedbackId)));
 
@@ -105,16 +111,22 @@ public class FeedbackService {
             throw new AccessDeniedException("Cannot modify another user's feedback.");
         }
 
-        updateRatingAfterUpdate(feedback, reservation, request.rate());
-        var updatedAt = feedbackRepository.update(feedbackId, request.comment(), request.rate());
+        Integer newRate = (request.rate() != null) ? request.rate() : feedback.rating();
+        String newComment = (request.comment() != null) ? request.comment() : feedback.comment();
+
+        if (request.rate() != null) {
+            updateRatingAfterUpdate(feedback, reservation, newRate);
+        }
+
+        var updatedAt = feedbackRepository.update(feedbackId, newComment, newRate);
         return new Feedback(
                 feedback.feedbackId(),
                 feedback.reservationId(),
                 feedback.locationId(),
                 feedback.avatarUrl(),
                 feedback.type(),
-                request.rate(),
-                request.comment(),
+                newRate,
+                newComment,
                 feedback.firstName(),
                 feedback.lastName(),
                 feedback.isAnonymous(),

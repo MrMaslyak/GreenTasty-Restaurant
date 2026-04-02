@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.InvalidTokenException;
@@ -55,34 +56,37 @@ public class UpdateFeedbackHandler implements RouteHandler {
             String feedbackId = pathParams.get("id");
 
             FeedbackUpdateRequest body = objectMapper.readValue(request.getBody(), FeedbackUpdateRequest.class);
-            if (body.rate() == null) {
-                return createSimpleResponse(400,
-                        Map.of("message", "Rating is required."), objectMapper, HttpHeaders.DEFAULT_CORS);
-            }
-            if (body.rate() > 5 || body.rate() < 1) {
-                return createSimpleResponse(400,
-                        Map.of("message", "Rating must be between 1 and 5."), objectMapper, HttpHeaders.DEFAULT_CORS);
-            }
             Feedback updated = feedbackService.updateFeedback(feedbackId, userId, body);
 
             return createSimpleResponse(200, updated, objectMapper, HttpHeaders.DEFAULT_CORS);
-        } catch (InvalidTokenException e) {
-            return createSimpleResponse(401, Map.of("message", "Unauthorized"), objectMapper, HttpHeaders.DEFAULT_CORS);
+        } catch (InvalidFormatException e) {
+            // Protects against letters in number fields
+            String fieldName = e.getPath().isEmpty() ? "field" : e.getPath().get(0).getFieldName();
+            return createSimpleResponse(400, Map.of("message", "Invalid data format for field: " + fieldName), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (UnrecognizedPropertyException e) {
+            String fieldsMessage = String.format("Unknown field \"%s\" in body. Allowed fields: %s.",
+                    e.getPropertyName(), String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList()));
+            return createSimpleResponse(400, Map.of("message", fieldsMessage), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (JsonProcessingException e) {
+            // Protects against numbers that are too large (999999999999)
+            return createSimpleResponse(400, Map.of("message", "Invalid JSON format or numeric bounds in request body."), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (IllegalArgumentException e) {
+            // CRITICAL: This catches the validation error from your Service!
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (InvalidTokenException | AccessDeniedException e) {
+            int status = e instanceof InvalidTokenException ? 401 : 403;
+            return createSimpleResponse(status, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+
         } catch (ItemNotFoundException e) {
             return createSimpleResponse(404, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
-        } catch (AccessDeniedException e) {
-            return createSimpleResponse(403, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
-        } catch (UnrecognizedPropertyException e) {
-            var fieldsMessage = String.format(
-                    "Unknown field \"%s\" in body. Allowed fields: %s.",
-                    e.getPropertyName(),
-                    String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
-            );
-            context.getLogger().log("JSON body parsing error: " + e.getClass().getName() + " " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", fieldsMessage), objectMapper, HttpHeaders.DEFAULT_CORS);
-        } catch (JsonProcessingException e) {
-            context.getLogger().log("JSON processing error: " + e.getClass().getName() + " " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", "Invalid body format."), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (Exception e) {
+            context.getLogger().log("CRITICAL ERROR: " + e.getMessage());
+            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HttpHeaders.DEFAULT_CORS);
         }
     }
 }
