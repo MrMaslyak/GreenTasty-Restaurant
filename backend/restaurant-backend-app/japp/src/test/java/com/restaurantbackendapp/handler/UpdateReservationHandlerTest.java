@@ -3,7 +3,6 @@ package com.restaurantbackendapp.handler;
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.restaurantbackendapp.exception.AccessDeniedException;
@@ -69,7 +68,8 @@ class UpdateReservationHandlerTest {
                 any(UpdateReservationHandler.UpdateFields.class)
         )).thenReturn(updateResponse());
 
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        // FIX: Removed "date" and "timeTo"
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
@@ -87,7 +87,8 @@ class UpdateReservationHandlerTest {
                 any(UpdateReservationHandler.UpdateFields.class)
         )).thenReturn(updateResponse());
 
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"4\"}";
+        // FIX: Removed "date" and "timeTo", added required waiter fields
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"4\",\"tableNumber\":5,\"locationId\":\"loc-1\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(WAITER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
@@ -104,7 +105,7 @@ class UpdateReservationHandlerTest {
                 any(UpdateReservationHandler.UpdateFields.class)
         )).thenReturn(updateResponse());
 
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
@@ -143,7 +144,7 @@ class UpdateReservationHandlerTest {
                 any(UpdateReservationHandler.UpdateFields.class)
         )).thenReturn(updateResponse());
 
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
@@ -154,12 +155,50 @@ class UpdateReservationHandlerTest {
         assertTrue(response.getHeaders().containsKey("Access-Control-Allow-Methods"));
     }
 
+    // ── 400 BAD REQUEST (JACKSON VALIDATIONS) ──────────────────────────────────
+
+    @Test
+    @DisplayName("Should return 400 on InvalidFormatException (e.g., tableNumber is a letter)")
+    void shouldReturn400OnInvalidFormatException() {
+        // Intentionally sending "f" for an Integer field
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"4\",\"tableNumber\":\"f\",\"locationId\":\"loc-1\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(WAITER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Invalid data format for field: tableNumber"));
+    }
+
+    @Test
+    @DisplayName("Should return 400 on UnrecognizedPropertyException (e.g., date included)")
+    void shouldReturn400OnUnrecognizedPropertyException() {
+        // Intentionally sending the "date" field which is no longer allowed
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\",\"date\":\"2099-01-01\"}";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Unknown field \\\"date\\\""));
+    }
+
+    @Test
+    @DisplayName("Should return 400 on JsonProcessingException (malformed JSON)")
+    void shouldReturn400OnJsonProcessingException() {
+        // Intentionally sending broken JSON syntax
+        String body = "{\"timeFrom\": \"12:00\", \"guestsNumber\": }";
+        APIGatewayProxyResponseEvent response = handler.handle(
+                buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
+
+        assertEquals(400, response.getStatusCode());
+        assertTrue(response.getBody().contains("Invalid JSON format in request body."));
+    }
+
     // ── 400 BAD REQUEST ────────────────────────────────────────────────────────
 
     @Test
     @DisplayName("Should return 400 when reservation ID is not in path params")
     void shouldReturn400WhenReservationIdIsNullInPathParams() {
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, new HashMap<>());
 
@@ -171,7 +210,7 @@ class UpdateReservationHandlerTest {
     @Test
     @DisplayName("Should return 400 when reservation ID is empty")
     void shouldReturn400WhenReservationIdIsEmpty() {
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", ""));
 
@@ -187,7 +226,7 @@ class UpdateReservationHandlerTest {
                 any(UpdateReservationHandler.UpdateFields.class)
         )).thenThrow(new IllegalArgumentException("Invalid time format"));
 
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"25:00\",\"guestsNumber\":\"2\"}";
+        String body = "{\"timeFrom\":\"25:00\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
@@ -205,7 +244,7 @@ class UpdateReservationHandlerTest {
                 new APIGatewayProxyRequestEvent.ProxyRequestContext();
         ctx.setAuthorizer(Map.of());
         request.setRequestContext(ctx);
-        request.setBody("{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\"}");
+        request.setBody("{\"timeFrom\":\"12:00\"}");
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", RESERVATION_ID));
 
@@ -224,7 +263,7 @@ class UpdateReservationHandlerTest {
                 any(UpdateReservationHandler.UpdateFields.class)
         )).thenThrow(new AccessDeniedException("Access denied"));
 
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest("other@example.com", body), context, Map.of("id", RESERVATION_ID));
 
@@ -243,7 +282,7 @@ class UpdateReservationHandlerTest {
                 any(UpdateReservationHandler.UpdateFields.class)
         )).thenThrow(new ItemNotFoundException("Reservation not found"));
 
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
@@ -260,7 +299,7 @@ class UpdateReservationHandlerTest {
                 any(UpdateReservationHandler.UpdateFields.class)
         )).thenThrow(new ItemNotFoundException("Table not found"));
 
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
@@ -279,7 +318,7 @@ class UpdateReservationHandlerTest {
                 any(UpdateReservationHandler.UpdateFields.class)
         )).thenThrow(new IllegalStateException("This table is already booked for the selected time"));
 
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 
@@ -296,7 +335,7 @@ class UpdateReservationHandlerTest {
                 any(UpdateReservationHandler.UpdateFields.class)
         )).thenReturn(updateResponse());
 
-        String body = "{\"date\":\"2099-01-01\",\"timeFrom\":\"12:00\",\"timeTo\":\"13:30\",\"guestsNumber\":\"2\"}";
+        String body = "{\"timeFrom\":\"12:00\",\"guestsNumber\":\"2\"}";
         APIGatewayProxyResponseEvent response = handler.handle(
                 buildRequest(CUSTOMER_EMAIL, body), context, Map.of("id", RESERVATION_ID));
 

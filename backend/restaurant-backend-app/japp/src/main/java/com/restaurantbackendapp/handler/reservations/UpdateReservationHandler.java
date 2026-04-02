@@ -5,6 +5,7 @@ import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
@@ -76,6 +77,7 @@ public class UpdateReservationHandler implements RouteHandler {
 
             UpdateFields fields = objectMapper.readValue(request.getBody(), fieldsClass);
             UpdateReservationResponse response = reservationService.updateReservation(pathParams.get("id"), callerId, fields);
+            // Extract the calculated timeTo from the response time format "HH:mm-HH:mm"
             String[] timeRange = response.time().split("-");
             if (timeRange.length == 2) {
                 reservationSchedulerService.scheduleReservationLifecycle(
@@ -89,26 +91,37 @@ public class UpdateReservationHandler implements RouteHandler {
                     response,
                     objectMapper, HttpHeaders.DEFAULT_CORS);
 
+        } catch (InvalidFormatException e) {
+            // FIX: This catches letters in number fields (like "tableNumber": "f")
+            String fieldName = e.getPath().isEmpty() ? "field" : e.getPath().get(0).getFieldName();
+            return createSimpleResponse(400, Map.of("message", "Invalid data format for field: " + fieldName), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (UnrecognizedPropertyException e) {
+            // FIX: Catches date or timeTo if the user tries to sneak them in
+            String unknownField = e.getPropertyName();
+            String userMessage = String.format("Unknown field \"%s\" in the body. Allowed fields: %s.",
+                    unknownField, String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList()));
+            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (JsonProcessingException e) {
+            // FIX: Returns 400 instead of throwing RuntimeException (500)
+            return createSimpleResponse(400, Map.of("message", "Invalid JSON format in request body."), objectMapper, HttpHeaders.DEFAULT_CORS);
+
         } catch (IllegalArgumentException e) {
             return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
-        } catch (UnrecognizedPropertyException e) {
-            String unknownField = e.getPropertyName();
-            String userMessage = String.format(
-                    "Unknown field \"%s\" in the query. Allowed fields: %s.",
-                    unknownField,
-                    String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
-            );
-            context.getLogger().log("ERROR: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HttpHeaders.DEFAULT_CORS);
-        } catch (JsonProcessingException e) {
-            context.getLogger().log("Sign-out error: " + e.getMessage());
-            throw new RuntimeException(e);
+
         } catch (AccessDeniedException e) {
             return createSimpleResponse(403, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+
         } catch (ItemNotFoundException e) {
             return createSimpleResponse(404, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+
         } catch (IllegalStateException e) {
             return createSimpleResponse(409, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (Exception e) {
+            context.getLogger().log("CRITICAL ERROR: " + e.getMessage());
+            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HttpHeaders.DEFAULT_CORS);
         }
     }
 
@@ -127,21 +140,17 @@ public class UpdateReservationHandler implements RouteHandler {
     // ── inner record ───────────────────────────────────────────────────────────
 
     public interface UpdateFields {
-        String date();
-
         String guestsNumber();
 
         String timeFrom();
-
-        String timeTo();
     }
 
-    public record UpdateFieldsCustomer(String date, String guestsNumber,
-                                       String timeFrom, String timeTo) implements UpdateFields {
+    public record UpdateFieldsCustomer(String guestsNumber,
+                                       String timeFrom) implements UpdateFields {
     }
 
-    public record UpdateFieldsWaiter(String date, String guestsNumber,
-                                     String timeFrom, String timeTo,
+    public record UpdateFieldsWaiter(String guestsNumber,
+                                     String timeFrom,
                                      Integer tableNumber, String locationId) implements UpdateFields {
     }
 }
