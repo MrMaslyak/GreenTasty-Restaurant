@@ -78,8 +78,15 @@ public class UpdateReservationHandler implements RouteHandler {
             UpdateFields fields = objectMapper.readValue(request.getBody(), fieldsClass);
             UpdateReservationResponse response = reservationService.updateReservation(pathParams.get("id"), callerId, fields);
             // Extract the calculated timeTo from the response time format "HH:mm-HH:mm"
-            String calculatedTimeTo = response.time().split("-")[1];
-            reservationSchedulerService.scheduleAnalyticsTrigger(response.reservationId(), response.date(), calculatedTimeTo);
+            String[] timeRange = response.time().split("-");
+            if (timeRange.length == 2) {
+                reservationSchedulerService.scheduleReservationLifecycle(
+                        response.reservationId(),
+                        response.date(),
+                        timeRange[0],
+                        timeRange[1]
+                );
+            }
             return createSimpleResponse(200,
                     response,
                     objectMapper, HttpHeaders.DEFAULT_CORS);

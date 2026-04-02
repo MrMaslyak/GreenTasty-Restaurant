@@ -10,6 +10,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import software.amazon.awssdk.services.scheduler.SchedulerClient;
 import software.amazon.awssdk.services.scheduler.model.*;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,8 +31,6 @@ class ReservationSchedulerServiceTest {
         schedulerService = new ReservationSchedulerService(schedulerClient);
     }
 
-    // ─── SCHEDULE ANALYTICS TRIGGER ──────────────────────────────────────────────
-
     @Test
     @DisplayName("Should create schedule with correctly formatted time for HH:mm input")
     void shouldCreateScheduleWithFormattedTime() {
@@ -43,6 +43,22 @@ class ReservationSchedulerServiceTest {
         assertEquals("ReservationFinished-res-123", request.name());
         assertEquals("at(2026-03-30T15:30:00)", request.scheduleExpression());
         assertEquals(ActionAfterCompletion.DELETE, request.actionAfterCompletion());
+    }
+
+    @Test
+    @DisplayName("Should create lifecycle schedules for status updates and analytics")
+    void shouldScheduleReservationLifecycle() {
+        schedulerService.scheduleReservationLifecycle("res-123", "2026-03-30", "14:00", "15:30");
+
+        ArgumentCaptor<CreateScheduleRequest> captor = ArgumentCaptor.forClass(CreateScheduleRequest.class);
+        verify(schedulerClient, org.mockito.Mockito.times(3)).createSchedule(captor.capture());
+
+        List<CreateScheduleRequest> requests = captor.getAllValues();
+        assertEquals("ReservationStarted-res-123", requests.get(0).name());
+        assertEquals("ReservationEnded-res-123", requests.get(1).name());
+        assertEquals("ReservationFinished-res-123", requests.get(2).name());
+        assertEquals("at(2026-03-30T14:00:00)", requests.get(0).scheduleExpression());
+        assertEquals("at(2026-03-30T15:30:00)", requests.get(1).scheduleExpression());
     }
 
     @Test
@@ -74,25 +90,29 @@ class ReservationSchedulerServiceTest {
         assertEquals("at(2026-03-30T18:00:00)", updateRequest.scheduleExpression());
     }
 
-    // ─── DELETE SCHEDULE ─────────────────────────────────────────────────────────
-
     @Test
-    @DisplayName("Should delete schedule successfully")
+    @DisplayName("Should delete all lifecycle schedules successfully")
     void shouldDeleteScheduleSuccessfully() {
         schedulerService.deleteSchedule("res-123");
 
         ArgumentCaptor<DeleteScheduleRequest> captor = ArgumentCaptor.forClass(DeleteScheduleRequest.class);
-        verify(schedulerClient).deleteSchedule(captor.capture());
-        assertEquals("ReservationFinished-res-123", captor.getValue().name());
+        verify(schedulerClient, org.mockito.Mockito.times(3)).deleteSchedule(captor.capture());
+
+        List<String> names = captor.getAllValues().stream().map(DeleteScheduleRequest::name).toList();
+        assertEquals(List.of(
+                "ReservationFinished-res-123",
+                "ReservationStarted-res-123",
+                "ReservationEnded-res-123"
+        ), names);
     }
 
     @Test
-    @DisplayName("Should handle ResourceNotFoundException when deleting non-existent schedule")
+    @DisplayName("Should handle ResourceNotFoundException when deleting non-existent schedules")
     void shouldHandleNotFoundOnDelete() {
         when(schedulerClient.deleteSchedule(any(DeleteScheduleRequest.class)))
                 .thenThrow(ResourceNotFoundException.builder().message("Not found").build());
 
         assertDoesNotThrow(() -> schedulerService.deleteSchedule("res-missing"));
-        verify(schedulerClient).deleteSchedule(any(DeleteScheduleRequest.class));
+        verify(schedulerClient, org.mockito.Mockito.times(3)).deleteSchedule(any(DeleteScheduleRequest.class));
     }
 }

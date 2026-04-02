@@ -59,7 +59,7 @@ public class CreateClientReservationHandler implements RouteHandler {
             String role = JWTUtil.extractRole(JWTUtil.extractToken(request), objectMapper);
             if (customerId == null || customerId.isEmpty()) {
                 return createSimpleResponse(401,
-                        Map.of("message", "Unauthorized"), objectMapper,  HttpHeaders.DEFAULT_CORS);
+                        Map.of("message", "Unauthorized"), objectMapper, HttpHeaders.DEFAULT_CORS);
             }
             if (!UserRole.CUSTOMER.toString().equalsIgnoreCase(role)) {
                 return createSimpleResponse(403, Map.of("message", "Forbidden: Only customer can access this endpoint."), objectMapper, HttpHeaders.DEFAULT_CORS);
@@ -67,11 +67,16 @@ public class CreateClientReservationHandler implements RouteHandler {
 
             ReservationClientRequest req = objectMapper.readValue(request.getBody(), ReservationClientRequest.class);
             CreateReservationResponse response = reservationService.createReservationByCustomer(customerId, req);
-            reservationSchedulerService.scheduleAnalyticsTrigger(response.reservationId(), req.date, req.timeTo);
+            reservationSchedulerService.scheduleReservationLifecycle(
+                    response.reservationId(),
+                    req.date,
+                    req.timeFrom,
+                    req.timeTo
+            );
 
-            return createSimpleResponse(200, response, objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(200, response, objectMapper, HttpHeaders.DEFAULT_CORS);
 
-        } catch (UnrecognizedPropertyException e){
+        } catch (UnrecognizedPropertyException e) {
             String unknownField = e.getPropertyName();
             String userMessage = String.format(
                     "Unknown field \"%s\" in the query. Allowed fields: %s.",
@@ -79,19 +84,19 @@ public class CreateClientReservationHandler implements RouteHandler {
                     String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
             );
             context.getLogger().log("ERROR: " + e.getMessage());
-            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper,  HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (ItemNotFoundException e) {
             return createSimpleResponse(404,
-                    Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
+                    Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (InvalidTokenException e) {
             return createSimpleResponse(401,
-                    Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
+                    Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (JsonProcessingException e) {
             context.getLogger().log("Sign-out error: " + e.getMessage());
             throw new RuntimeException(e);
         } catch (IllegalArgumentException e) {
             return createSimpleResponse(400,
-                    Map.of("message", e.getMessage()), objectMapper,  HttpHeaders.DEFAULT_CORS);
+                    Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         } catch (IllegalStateException e) {
             return createSimpleResponse(409, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
         }

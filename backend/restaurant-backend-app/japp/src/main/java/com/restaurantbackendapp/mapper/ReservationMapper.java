@@ -23,9 +23,7 @@ public class ReservationMapper {
         item.put("tableId", DynamoDbMapper.str(reservation.tableId));
         item.put("startTime", DynamoDbMapper.str(reservation.startTime));
         item.put("endTime", DynamoDbMapper.str(reservation.endTime));
-        //WARNING: we persist only CANCELED/RESERVED/FINISHED in the database, other statuses will be ignored
-        ReservationStatus status = statusToDBFormat(reservation.status);
-        item.put("status", DynamoDbMapper.str(status.toString()));
+        item.put("status", DynamoDbMapper.str(reservation.status.toString()));
         item.put("createdAt", DynamoDbMapper.str(reservation.createdAt));
         item.put("createdBy", DynamoDbMapper.str(reservation.createdBy.toString()));
         item.put("isAnonymous", DynamoDbMapper.bool(Boolean.TRUE.equals(reservation.isAnonymous)));
@@ -57,8 +55,8 @@ public class ReservationMapper {
         String waiterId = DynamoDbAttributeHelper.getStringOrEmpty(item, "waiterId");
         Integer guestsCount = DynamoDbAttributeHelper.getIntegerOrNull(item, "guestsCount");
 
-
-        if (status != ReservationStatus.CANCELED && status != ReservationStatus.FINISHED) {
+        // Keep backward compatibility for old records that still store RESERVED only.
+        if (status == ReservationStatus.RESERVED) {
             var start = LocalDateTime.parse(startTime, DateTimeFormatter.ISO_DATE_TIME);
             var end = LocalDateTime.parse(endTime, DateTimeFormatter.ISO_DATE_TIME);
             status = deriveStatus(start, end);
@@ -78,19 +76,5 @@ public class ReservationMapper {
             return ReservationStatus.SERVICE_PROVIDED;
         }
         return ReservationStatus.RESERVED;
-    }
-
-    /**
-     * Translate status to a value that can be stored in the database
-     * WARNING: we persist only CANCELED/RESERVED/FINISHED in the database, other statuses will be converted to RESERVED
-     *
-     * @param initial the status to process
-     * @return RESERVED if status is IN_PROGRESS or SERVICE_PROVIDED, initial value otherwise
-     */
-    private static ReservationStatus statusToDBFormat(ReservationStatus initial) {
-        if (initial == ReservationStatus.IN_PROGRESS || initial == ReservationStatus.SERVICE_PROVIDED) {
-            return ReservationStatus.RESERVED;
-        }
-        return initial;
     }
 }

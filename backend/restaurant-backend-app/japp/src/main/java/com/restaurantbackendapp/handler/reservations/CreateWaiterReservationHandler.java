@@ -70,9 +70,10 @@ public class CreateWaiterReservationHandler implements RouteHandler {
 
             ReservationWaiterRequest req = objectMapper.readValue(request.getBody(), ReservationWaiterRequest.class);
             CreateReservationResponse response = reservationService.createReservationByWaiter(req);
-            reservationSchedulerService.scheduleAnalyticsTrigger(
+            reservationSchedulerService.scheduleReservationLifecycle(
                     response.reservationId(),
                     req.date,
+                    req.timeFrom,
                     req.timeTo
             );
 
