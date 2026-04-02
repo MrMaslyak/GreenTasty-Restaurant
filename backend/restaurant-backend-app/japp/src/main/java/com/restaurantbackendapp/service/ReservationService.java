@@ -164,16 +164,21 @@ public class ReservationService {
                 req.locationId, req.tableNumber, req.guestsNumber, req.date, req.timeFrom, req.timeTo
         );
 
-        boolean isWaiter = req.clientType == ClientType.WAITER;
-        String customerIdToSave = isWaiter
-                ? UserRole.WAITER.name()
-                : req.customerId;
+        String customerId = UserRole.WAITER.name();
 
-        Reservation reservation = createReservation(customerIdToSave, UserRole.WAITER, table, isWaiter, req);
+        if (req.clientType == ClientType.CUSTOMER) {
+            User user = userRepository.findById(req.customerId)
+                    .orElseThrow(() -> new ItemNotFoundException("Customer not found with id: " + req.customerId));
+            customerId = user.email();
+        }
+
+        boolean isWaiter = req.clientType == ClientType.WAITER;
+
+        Reservation reservation = createReservation(customerId, UserRole.WAITER, table, isWaiter, req);
 
         reservationRepository.save(reservation);
 
-        return createReservationResponse(reservation.reservationId, customerIdToSave, reservation, req);
+        return createReservationResponse(reservation.reservationId, customerId, reservation, req);
     }
 
     public UpdateReservationResponse updateReservation(String reservationId, String callerId,

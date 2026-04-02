@@ -17,6 +17,7 @@ import com.restaurantbackendapp.router.RouteHandler;
 import com.restaurantbackendapp.service.ReservationSchedulerService;
 import com.restaurantbackendapp.service.ReservationService;
 import com.restaurantbackendapp.util.JWTUtil;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 
 import javax.inject.Inject;
 import java.util.Map;
@@ -77,31 +78,38 @@ public class CreateWaiterReservationHandler implements RouteHandler {
 
             return createSimpleResponse(200, response, objectMapper, HttpHeaders.DEFAULT_CORS);
 
+        } catch (InvalidFormatException e) {
+            // Catches invalid Enum values like "CUSTOMERf"
+            String fieldName = e.getPath().isEmpty() ? "field" : e.getPath().get(0).getFieldName();
+            String message = String.format("Invalid value for '%s'. Accepted values are: %s",
+                    fieldName, java.util.Arrays.toString(e.getTargetType().getEnumConstants()));
+            return createSimpleResponse(400, Map.of("message", message), objectMapper, HttpHeaders.DEFAULT_CORS);
+
         } catch (UnrecognizedPropertyException e) {
-            String unknownField = e.getPropertyName();
-            String userMessage = String.format(
-                    "Unknown field \"%s\" in the query. Allowed fields: %s.",
-                    unknownField,
-                    String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList())
-            );
-            context.getLogger().log("ERROR: " + e.getMessage());
+            // Catches fields that don't exist in the Java class
+            String userMessage = String.format("Unknown field \"%s\". Allowed fields: %s.",
+                    e.getPropertyName(), String.join(", ", e.getKnownPropertyIds().stream().map(Object::toString).toList()));
             return createSimpleResponse(400, Map.of("message", userMessage), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (JsonProcessingException | IllegalArgumentException e) {
+            // Catches malformed JSON or manual business logic validations
+            return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+
         } catch (ItemNotFoundException e) {
-            return createSimpleResponse(404,
-                    Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
-        } catch (AccessDeniedException e) {
-            return createSimpleResponse(403, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
-        } catch (InvalidTokenException e) {
-            return createSimpleResponse(401,
-                    Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
-        } catch (JsonProcessingException e) {
-            context.getLogger().log("Sign-out error: " + e.getMessage());
-            throw new RuntimeException(e);
-        } catch (IllegalArgumentException e) {
-            return createSimpleResponse(400,
-                    Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+            return createSimpleResponse(404, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (AccessDeniedException | InvalidTokenException e) {
+            int status = (e instanceof AccessDeniedException) ? 403 : 401;
+            return createSimpleResponse(status, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+
         } catch (IllegalStateException e) {
+            // Usually for booking conflicts (409 Conflict)
             return createSimpleResponse(409, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (Exception e) {
+            // Ultimate safety net to prevent 500s without logs
+            context.getLogger().log("CRITICAL ERROR: " + e.getMessage());
+            return createSimpleResponse(500, Map.of("message", "Internal server error"), objectMapper, HttpHeaders.DEFAULT_CORS);
         }
     }
 
