@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.HttpHeaders;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.router.RouteHandler;
@@ -49,6 +50,9 @@ public class GetLocationFeedbacksHandler implements RouteHandler {
             PageFeedbackListResponse responseBody = feedbackService.getFeedbacks(locationId, queryParams, sortParams);
 
             return createSimpleResponse(200, responseBody, objectMapper, HttpHeaders.DEFAULT_CORS);
+
+        } catch (ItemNotFoundException e) {
+            return createSimpleResponse(404, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
 
         } catch (IllegalArgumentException e) {
             return createSimpleResponse(400, Map.of("message", e.getMessage()), objectMapper, HttpHeaders.DEFAULT_CORS);
