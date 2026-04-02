@@ -3,6 +3,7 @@ package com.restaurantbackendapp.service;
 import com.restaurantbackendapp.exception.AccessDeniedException;
 import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.model.Feedback;
+import com.restaurantbackendapp.model.Location;
 import com.restaurantbackendapp.model.Reservation;
 import com.restaurantbackendapp.model.User;
 import com.restaurantbackendapp.model.enums.FeedbackType;
@@ -12,6 +13,7 @@ import com.restaurantbackendapp.model.request.FeedbackClientRequest;
 import com.restaurantbackendapp.model.request.FeedbackUpdateRequest;
 import com.restaurantbackendapp.model.response.CreateFeedbackResponse;
 import com.restaurantbackendapp.model.response.FeedbackInformation;
+import com.restaurantbackendapp.model.response.LocationResponse;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.repository.FeedbackRepository;
 import com.restaurantbackendapp.repository.LocationRepository;
@@ -57,7 +59,23 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("Should throw exception if feedback type is missing in query params")
     void getFeedbacksShouldFailForMissingType() {
+        // 1. Use the correct Record type that the repository returns
+        LocationResponse mockLocation = new LocationResponse(
+                "loc-1",
+                "123 Main St",
+                "Description",
+                50,
+                0.5,
+                "http://image.url",
+                4.5
+        );
+
+        // 2. Now the types match, and 'thenReturn' will work
+        when(locationRepository.getLocationById("loc-1")).thenReturn(mockLocation);
+
         Map<String, String> params = Collections.emptyMap();
+
+        // Now it passes the ID check and throws the expected IllegalArgumentException
         assertThrows(IllegalArgumentException.class, () ->
                 feedbackService.getFeedbacks("loc-1", params, Collections.emptyList()));
     }
@@ -65,7 +83,15 @@ class FeedbackServiceTest {
     @Test
     @DisplayName("Should return paged response for valid location and type")
     void getFeedbacksShouldReturnPagedResponse() throws ItemNotFoundException {
+        // 1. Create the correct response record
+        LocationResponse mockLocation = new LocationResponse(
+                "loc-1", "123 Main St", "Desc", 50, 0.5, "url", 4.5
+        );
+
+        when(locationRepository.getLocationById("loc-1")).thenReturn(mockLocation);
+
         Map<String, String> params = Map.of("type", "CUISINE_EXPERIENCE", "page", "0", "size", "10");
+
         when(feedbackRepository.getFeedbacksByLocationIdIndex(anyString(), eq(FeedbackType.CUISINE_EXPERIENCE)))
                 .thenReturn(Collections.emptyList());
 
