@@ -47,7 +47,10 @@ public class FeedbackService {
         this.userRepository = userRepository;
     }
 
-    public PageFeedbackListResponse getFeedbacks(String locationId, Map<String, String> queryParams, List<String> sortParams) {
+    public PageFeedbackListResponse getFeedbacks(String locationId, Map<String, String> queryParams, List<String> sortParams) throws ItemNotFoundException {
+        if (locationRepository.getLocationById(locationId) == null) {
+            throw new ItemNotFoundException("Location with ID " + locationId + " not found");
+        }
         String typeStr = queryParams != null ? queryParams.get("type") : null;
         FeedbackType type = tryParseFeedbackType(typeStr);
         if (type == null) {

@@ -64,7 +64,7 @@ class FeedbackServiceTest {
 
     @Test
     @DisplayName("Should return paged response for valid location and type")
-    void getFeedbacksShouldReturnPagedResponse() {
+    void getFeedbacksShouldReturnPagedResponse() throws ItemNotFoundException {
         Map<String, String> params = Map.of("type", "CUISINE_EXPERIENCE", "page", "0", "size", "10");
         when(feedbackRepository.getFeedbacksByLocationIdIndex(anyString(), eq(FeedbackType.CUISINE_EXPERIENCE)))
                 .thenReturn(Collections.emptyList());

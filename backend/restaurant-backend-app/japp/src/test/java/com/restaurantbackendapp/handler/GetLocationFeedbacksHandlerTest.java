@@ -4,6 +4,7 @@ import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyRequestEvent;
 import com.amazonaws.services.lambda.runtime.events.APIGatewayProxyResponseEvent;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.restaurantbackendapp.exception.ItemNotFoundException;
 import com.restaurantbackendapp.handler.locations.GetLocationFeedbacksHandler;
 import com.restaurantbackendapp.model.response.feedback_by_location.PageFeedbackListResponse;
 import com.restaurantbackendapp.service.FeedbackService;
@@ -45,7 +46,7 @@ class GetLocationFeedbacksHandlerTest {
 
     @Test
     @DisplayName("Should return 200 and successful response from service")
-    void testHandleSuccessfulRequest() throws IOException {
+    void testHandleSuccessfulRequest() throws ItemNotFoundException {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         Map<String, String> queryParams = Map.of("type", "CUISINE_EXPERIENCE", "page", "0", "size", "20");
         request.setQueryStringParameters(queryParams);
@@ -70,7 +71,7 @@ class GetLocationFeedbacksHandlerTest {
 
     @Test
     @DisplayName("Should return 400 when service throws IllegalArgumentException")
-    void testHandleIllegalArgumentException() {
+    void testHandleIllegalArgumentException() throws ItemNotFoundException {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         Map<String, String> pathParams = Map.of("id", TEST_LOCATION_ID);
 
@@ -88,7 +89,7 @@ class GetLocationFeedbacksHandlerTest {
 
     @Test
     @DisplayName("Should include correct CORS headers in response")
-    void testResponseIncludesCorsHeaders() {
+    void testResponseIncludesCorsHeaders() throws ItemNotFoundException {
         APIGatewayProxyRequestEvent request = new APIGatewayProxyRequestEvent();
         Map<String, String> pathParams = Map.of("id", TEST_LOCATION_ID);
 
