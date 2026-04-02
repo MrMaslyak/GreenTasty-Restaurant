@@ -198,7 +198,7 @@ public class ReservationService {
         }
 
         // 1. We no longer require fields.date() since it cannot be changed
-        if (fields.timeFrom() == null || fields.timeTo() == null || fields.guestsNumber() == null) {
+        if (fields.timeFrom() == null || fields.guestsNumber() == null) {
             throw new IllegalArgumentException("Reservation fields can't be null or empty");
         }
 

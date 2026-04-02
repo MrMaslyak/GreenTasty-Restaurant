@@ -222,7 +222,6 @@ class ReservationServiceTest {
         RestaurantTable table = new RestaurantTable("t-10", "loc-1", 4, 10, "w-1");
         UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
         when(fields.timeFrom()).thenReturn("18:00");
-        when(fields.timeTo()).thenReturn("19:30");
         when(fields.guestsNumber()).thenReturn("2");
 
         when(reservationRepository.findById(resId)).thenReturn(Optional.of(existing));
@@ -266,7 +265,6 @@ class ReservationServiceTest {
         UpdateReservationHandler.UpdateFields fields = mock(UpdateReservationHandler.UpdateFields.class);
         when(fields.guestsNumber()).thenReturn("10"); // 10 guests for table of 2
         when(fields.timeFrom()).thenReturn("18:00");
-        when(fields.timeTo()).thenReturn("19:30");
 
         when(reservationRepository.findById("res-1")).thenReturn(Optional.of(existing));
         when(tableRepository.findById("t-1")).thenReturn(Optional.of(table));
@@ -312,7 +310,6 @@ class ReservationServiceTest {
         when(fields.timeFrom()).thenReturn(start);
 
         // Make these lenient since they are only used for the initial null-check
-        lenient().when(fields.timeTo()).thenReturn("19:30");
         lenient().when(fields.guestsNumber()).thenReturn("2");
         // Removed fields.date() completely!
 
@@ -336,7 +333,6 @@ class ReservationServiceTest {
 
         UpdateReservationHandler.UpdateFieldsWaiter fields = mock(UpdateReservationHandler.UpdateFieldsWaiter.class);
         when(fields.timeFrom()).thenReturn("18:00");
-        when(fields.timeTo()).thenReturn("19:30");
         when(fields.guestsNumber()).thenReturn("2");
 
         when(fields.tableNumber()).thenReturn(null);
@@ -362,8 +358,6 @@ class ReservationServiceTest {
         when(fields.tableNumber()).thenReturn(50);
         when(fields.locationId()).thenReturn("loc-1");
         when(fields.timeFrom()).thenReturn("18:00");
-
-        when(fields.timeTo()).thenReturn("19:30");
 
         when(fields.guestsNumber()).thenReturn("2");
 
@@ -396,7 +390,6 @@ class ReservationServiceTest {
         when(fields.timeFrom()).thenReturn("invalid-time");
 
         // Use lenient() for the other fields just in case they are checked during null validation
-        lenient().when(fields.timeTo()).thenReturn("19:30");
         lenient().when(fields.guestsNumber()).thenReturn("2");
         // We completely removed the fields.date() stub because the service no longer calls it!
 
@@ -624,9 +617,7 @@ class ReservationServiceTest {
         lenient().when(fields.guestsNumber()).thenReturn(guests);
         lenient().when(fields.locationId()).thenReturn(locId);
         lenient().when(fields.tableNumber()).thenReturn(tableNum);
-        lenient().when(fields.date()).thenReturn("2026-12-01");
         lenient().when(fields.timeFrom()).thenReturn("18:00");
-        lenient().when(fields.timeTo()).thenReturn("19:30");
 
         return fields;
     }
@@ -636,9 +627,7 @@ class ReservationServiceTest {
 
         // Use lenient() for shared mock setups
         lenient().when(fields.guestsNumber()).thenReturn(guests);
-        lenient().when(fields.date()).thenReturn(date);
         lenient().when(fields.timeFrom()).thenReturn(time);
-        lenient().when(fields.timeTo()).thenReturn("19:30");
 
         return fields;
     }
