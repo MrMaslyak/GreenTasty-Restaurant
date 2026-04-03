@@ -143,14 +143,18 @@ public class UpdateReservationHandler implements RouteHandler {
         String guestsNumber();
 
         String timeFrom();
+
+        String date();
+
+        String timeTo();
     }
 
     public record UpdateFieldsCustomer(String guestsNumber,
-                                       String timeFrom) implements UpdateFields {
+                                       String timeFrom, String timeTo, String date) implements UpdateFields {
     }
 
     public record UpdateFieldsWaiter(String guestsNumber,
                                      String timeFrom,
-                                     Integer tableNumber, String locationId) implements UpdateFields {
+                                     Integer tableNumber, String locationId, String timeTo, String date) implements UpdateFields {
     }
 }

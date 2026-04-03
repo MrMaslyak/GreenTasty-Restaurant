@@ -294,19 +294,15 @@ class GetLocationFeedbacksIntegrationTest {
 
     @Test
     @Order(8)
-    @DisplayName("Should return empty result when no feedbacks exist for location")
-    void shouldReturnEmptyResultWhenNoFeedbacksExist() {
+    @DisplayName("Should return 404 when location does not exist")
+    void shouldReturn404WhenLocationDoesNotExist() {
         String nonExistentLocation = "loc-nonexistent";
         APIGatewayProxyRequestEvent request = buildRequest("CUISINE_EXPERIENCE", 0, 20);
 
         APIGatewayProxyResponseEvent response = handler.handle(request, context, Map.of("id", nonExistentLocation));
 
-        assertEquals(200, response.getStatusCode());
-        PageFeedbackListResponse responseBody = parseResponse(response.getBody());
-
-        assertNotNull(responseBody);
-        assertEquals(0, responseBody.numberOfElements());
-        assertEquals(0, responseBody.totalPages());
+        assertEquals(404, response.getStatusCode());
+        assertTrue(response.getBody().contains("not found"));
     }
 
     // ===== ERROR CASES =====
