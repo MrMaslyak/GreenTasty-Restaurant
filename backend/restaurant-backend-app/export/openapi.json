@@ -144,17 +144,31 @@
                 "$ref": "#/components/schemas/SignInRequest"
               },
               "examples": {
-                "Valid SignInRequest": {
-                  "summary": "Valid SignInRequest",
+                "Admin": {
+                  "summary": "Admin sign-in",
                   "value": {
-                    "email": "jhon_smith@example.com",
-                    "password": "Y2kjqKHXs32.d"
+                    "email": "admin1@restaurant.com",
+                    "password": "Test123!"
+                  }
+                },
+                "Waiter": {
+                  "summary": "Waiter sign-in",
+                  "value": {
+                    "email": "waiter1@restaurant.com",
+                    "password": "Test123!"
+                  }
+                },
+                "Customer": {
+                  "summary": "Customer sign-in",
+                  "value": {
+                    "email": "bob.smith@example.com",
+                    "password": "Test123!"
                   }
                 },
                 "Modified value": {
                   "summary": "Modified value",
                   "value": {
-                    "email": "jhon_smith@example.com",
+                    "email": "bob.smith@example.com",
                     "password": "wrong_password123"
                   }
                 }
@@ -599,23 +613,47 @@
     },
     "/feedbacks": {
       "post": {
-        "tags": ["Feedback"],
+        "tags": [
+          "Feedback"
+        ],
         "summary": "Create new feedback",
-        "security": [{ "tm5-user-pool-authorizer": [] }],
+        "security": [
+          {
+            "tm5-user-pool-authorizer": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": ["reservationId", "rate", "feedbackType"],
+                "required": [
+                  "reservationId",
+                  "rate",
+                  "feedbackType"
+                ],
                 "properties": {
-                  "reservationId": { "type": "string", "example": "res-123" },
-                  "rate": { "type": "integer", "minimum": 1, "maximum": 5, "example": 5 },
-                  "comment": { "type": "string", "example": "Great food!" },
+                  "reservationId": {
+                    "type": "string",
+                    "example": "res-123"
+                  },
+                  "rate": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5,
+                    "example": 5
+                  },
+                  "comment": {
+                    "type": "string",
+                    "example": "Great food!"
+                  },
                   "feedbackType": {
                     "type": "string",
-                    "enum": ["CUISINE_EXPERIENCE", "SERVICE_QUALITY"],
+                    "enum": [
+                      "CUISINE_EXPERIENCE",
+                      "SERVICE_QUALITY"
+                    ],
                     "example": "CUISINE_EXPERIENCE"
                   }
                 }
@@ -722,12 +760,12 @@
                   },
                   "missingRating": {
                     "value": {
-                      "message": "Rating is required."
+                      "message": "Rate is required."
                     }
                   },
                   "invalidRating": {
                     "value": {
-                      "message": "Rating must be between 1 and 5."
+                      "message": "Rate must be between 1 and 5."
                     }
                   },
                   "invalidBodyFormat": {
@@ -737,7 +775,7 @@
                   },
                   "unrecognizedProperty": {
                     "value": {
-                      "message": "Unknown field \"status\" in body. Allowed fields: rating, comment."
+                      "message": "Unknown field \"status\" in body. Allowed fields: rate, comment."
                     }
                   }
                 }
@@ -1008,7 +1046,7 @@
                 "tableNumber": "1",
                 "date": "2026-04-03",
                 "guestsNumber": "4",
-                "timeFrom": "12:15",
+                "timeFrom": "12:30",
                 "timeTo": "14:00"
               }
             }
@@ -1025,11 +1063,11 @@
                 },
                 "example": {
                   "reservationId": "0c48d2c6-f27a-4686-b264-c2f9f34fca31",
-                  "customerId": "customer@example.com",
+                  "customerId": "bob.smith@example.com",
                   "waiterId": "waiter-001",
                   "tableId": "tbl-001",
                   "date": "2026-04-03",
-                  "time": "12:15-14:00",
+                  "time": "12:30-14:00",
                   "guests": 4,
                   "status": "RESERVED"
                 }
@@ -1171,12 +1209,12 @@
                 "Customer Reservation": {
                   "value": {
                     "clientType": "CUSTOMER",
-                    "customerId": "client@example.com",
+                    "customerId": "bob.smith@example.com",
                     "locationId": "loc-001",
                     "tableNumber": "1",
                     "date": "2026-04-03",
                     "guestsNumber": "4",
-                    "timeFrom": "12:15",
+                    "timeFrom": "12:30",
                     "timeTo": "14:00"
                   }
                 },
@@ -1208,11 +1246,11 @@
                   "Customer Reservation": {
                     "value": {
                       "reservationId": "f5b1ba95-aedc-43a9-a43e-5f4c4ef31d01",
-                      "customerId": "client@example.com",
+                      "customerId": "bob.smith@example.com",
                       "waiterId": "waiter-001",
                       "tableId": "tbl-001",
                       "date": "2026-04-03",
-                      "time": "12:15-14:00",
+                      "time": "12:30-14:00",
                       "guests": 4,
                       "status": "RESERVED"
                     }
@@ -1375,7 +1413,7 @@
                 "value": "John"
               },
               "ByEmail": {
-                "value": "john.smith@example.com"
+                "value": "jhon_smith1@example.com"
               }
             }
           }
@@ -1395,7 +1433,7 @@
                   "MatchedCustomers": {
                     "value": [
                       {
-                        "email": "john.smith@example.com",
+                        "email": "jhon_smith1@example.com",
                         "firstName": "John",
                         "lastName": "Smith"
                       }
@@ -1952,7 +1990,7 @@
               "type": "string",
               "format": "date"
             },
-            "example": "2026-03-20"
+            "example": "2026-04-03"
           },
           {
             "name": "endDate",
@@ -1963,7 +2001,7 @@
               "type": "string",
               "format": "date"
             },
-            "example": "2026-03-27"
+            "example": "2026-04-03"
           }
         ],
         "responses": {
@@ -2031,7 +2069,7 @@
     "/main/menu": {
       "get": {
         "tags": [
-          "Menu"
+          "Dishes"
         ],
         "summary": "Get formatted dishes data",
         "description": "Getting the menu.",
@@ -2053,7 +2091,7 @@
     "/main/menu/{id}": {
       "get": {
         "tags": [
-          "Menu"
+          "Dishes"
         ],
         "summary": "Get detailed information about a dish",
         "description": "Get detailed information of a dish by its id.",
@@ -2100,7 +2138,7 @@
     "/main/menu/static": {
       "post": {
         "tags": [
-          "Menu"
+          "Dishes"
         ],
         "summary": "Generate and export the menu",
         "description": "Generates the menu and export it as a pdf file in a table format.",
@@ -2349,15 +2387,16 @@
       "FeedbackUpdateRequest": {
         "type": "object",
         "required": [
-          "rating"
+          "rate"
         ],
         "properties": {
-          "rating": {
-            "type": "integer",
+          "rate": {
+            "type": "number",
+            "format": "double",
             "minimum": 1,
             "maximum": 5,
             "description": "The new rating value.",
-            "example": 5
+            "example": 3.0
           },
           "comment": {
             "type": "string",
@@ -2422,12 +2461,12 @@
           "createdAt": {
             "type": "string",
             "format": "date-time",
-            "example": "2026-03-30T10:00:00Z"
+            "example": "2026-04-03T10:00:00Z"
           },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
-            "example": "2026-03-30T15:30:00Z"
+            "example": "2026-04-03T15:30:00Z"
           }
         }
       },
@@ -3045,13 +3084,13 @@
             "type": "string",
             "format": "date",
             "description": "Start date of the report period (YYYY-MM-DD)",
-            "example": "2026-03-20"
+            "example": "2026-04-03"
           },
           "endDate": {
             "type": "string",
             "format": "date",
             "description": "End date of the report period (YYYY-MM-DD)",
-            "example": "2026-03-27"
+            "example": "2026-04-03"
           },
           "exportFormat": {
             "type": "string",
